@@ -75,6 +75,9 @@
 </main>
 
 <script src="bodies.js"></script>
+<!-- gifenc 1.0.3 (MIT): its CommonJS build wrapped in a function scope (see the file header), so it loads
+     as a classic script from file:// (browsers refuse module imports there) and defines only `gifenc`. -->
+<script src="vendor/gifenc.iife.js"></script>
 <script>
 'use strict';
 
@@ -213,7 +216,9 @@ const probit = p => Math.SQRT2 * erfinv(2 * clamp(p, 0.001, 0.999) - 1);
 // Geometry: camera, star direction and body orientation, all in the ecliptic frame
 // (x, y in the body's orbital plane, z = ecliptic north). The light IS the host star.
 // ============================================================================
-function viewGeometry(b, K, hours) {
+// cloudHours sets the clouds' drift against the surface; holding it fixed makes them turn with the
+// surface (the GIF export does this so the loop closes).
+function viewGeometry(b, K, hours, cloudHours = hours) {
   const s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
   let c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                          // body → camera
   c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
@@ -239,7 +244,7 @@ function viewGeometry(b, K, hours) {
     const xs = toView(x), ys = toView(pole), zs = toView(cross(x, pole));
     return new Float32Array([xs[0], ys[0], zs[0], xs[1], ys[1], zs[1], xs[2], ys[2], zs[2]]); // GLSL: d = R·v
   };
-  return { L: toView(s), rot: basis(meridian), cloudRot: basis(rotateAbout(meridian, pole, 0.7 + 0.05 * 2 * Math.PI * hours / Math.max(spin.rotation_period_hours, 1))) };
+  return { L: toView(s), rot: basis(meridian), cloudRot: basis(rotateAbout(meridian, pole, 0.7 + 0.05 * 2 * Math.PI * cloudHours / Math.max(spin.rotation_period_hours, 1))) };
 }
 
 // ============================================================================
@@ -257,7 +262,7 @@ function packProfile(values) {
   const out = new Float32Array(PROFILE_SLOTS); out.set(values.slice(0, PROFILE_SLOTS)); return out;
 }
 
-function interpret(b, K, hours) {
+function interpret(b, K, hours, cloudHours = hours) {
   const C = {}; for (const k in K) if (typeof K[k] === 'string' && K[k][0] === '#') C[k] = hex(K[k]);
   const U = { uSeed: b.view_seed >>> 0 };
   const rel = clamp((Math.log10(b.radius_km) - 3) / (Math.log10(150000) - 3), 0, 1);
@@ -271,7 +276,7 @@ function interpret(b, K, hours) {
     return { U, palette: [U.uStarCol, [1, 1, 1]] };
   }
 
-  const geo = viewGeometry(b, K, hours);
+  const geo = viewGeometry(b, K, hours, cloudHours);
   const ill = b.illumination;
   U.uRot = geo.rot; U.uCloudRot = geo.cloudRot; U.uL = geo.L;
   U.uScale = 0.86 * (1 - K.sizeByRadius) + (0.22 + 0.64 * rel) * K.sizeByRadius;
@@ -903,8 +908,8 @@ function skyUniforms(body, K, hero) {
 function renderBody(body, w, h, opts) {
   if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
   gl.viewport(0, 0, w, h);
-  const K = knobs;
-  const { U, palette } = interpret(body, K, opts.hours);
+  const K = opts.K || knobs;
+  const { U, palette } = interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours);
   const global = {
     uRes: [w, h], uZero: 0,
     uFreq: K.freq, uLac: K.lac, uGain: K.gain, uWarp: K.warp, uRidge: K.ridge, uOct: K.oct,
@@ -1100,9 +1105,109 @@ function renderHeroInfo() {
   document.getElementById('heroInfo').innerHTML = `
     <h2>${b.name}</h2>
     <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
-    <div class="btns">${['Final', 'Elevation', 'Temperature', 'Layer classes'].map((n, i) => `<button data-dbg="${i}" ${i === debugView ? 'style="border-color:var(--acc)"' : ''}>${n}</button>`).join('')}<button id="measure">Measure σ</button></div>`;
+    <div class="btns">${['Final', 'Elevation', 'Temperature', 'Layer classes'].map((n, i) => `<button data-dbg="${i}" ${i === debugView ? 'style="border-color:var(--acc)"' : ''}>${n}</button>`).join('')}<button id="measure">Measure σ</button></div>
+    <div class="btns"><select id="gifSize">${GIF_SIZES.map((s, i) => `<option value="${i}" ${i === gifSize ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
+      <button id="exportGif" ${b.kind === 'star' ? 'disabled title="Stars are drawn without rotation: nothing would move."' : ''}>${gifJob ? 'Cancel GIF' : 'Export GIF'}</button></div>`;
   document.querySelectorAll('[data-dbg]').forEach(btn => btn.onclick = () => { debugView = +btn.dataset.dbg; heroDirty = true; renderHeroInfo(); });
   document.getElementById('measure').onclick = measureSigma;
+  document.getElementById('gifSize').onchange = ev => { gifSize = +ev.target.value; };
+  document.getElementById('exportGif').onclick = () => (gifJob ? (gifJob.cancelled = true) : exportGif(b));
+}
+
+// ============================================================================
+// GIF export: one seamless 360° turn of the hero, rendered offline at exact angles.
+// ============================================================================
+const GIF_FPS = 20;  // 5/100 s per frame (browsers treat delays under 2/100 s as 10/100)
+const GIF_SIZES = [
+  { label: '320×240', h: 240, scale: 1 }, { label: '320×240 ×2', h: 240, scale: 2 }, { label: '640×480', h: 480, scale: 1 },
+];
+let gifSize = 0, gifJob = null;
+
+// One turn of what the viewer sees: the surface spinning (a parent-locked moon turns once per orbit), or,
+// for star-locked bodies that never turn, the camera circling once. On-screen turns between 2 and 20 s
+// keep their speed; slower ones (and camera orbits) loop in 10 s, faster ones in 2 s.
+function gifPlan(b) {
+  if (b.spin.tidal_lock === 'star') return { mode: 'orbit', seconds: 10 };
+  const periodHours = b.spin.tidal_lock === 'parent' ? b.orbit.period_days * 24 : Math.abs(b.spin.rotation_period_hours);
+  const onScreen = knobs.timeScale > 0 ? periodHours / knobs.timeScale : Infinity;
+  return { mode: 'spin', periodHours, seconds: onScreen > 20 ? 10 : Math.max(2, onScreen) };
+}
+
+function gifFrame(b, plan, k, n, w, h, startHours) {
+  // Frames sit at k/n of a turn, k < n, so frame n would be frame 0 again: the loop closes. Clouds keep the
+  // drift they had at the start and turn with the surface.
+  const turn = k / n;
+  const opts = plan.mode === 'spin'
+    ? { hours: startHours + turn * plan.periodHours }
+    : { hours: startHours, K: { ...knobs, phase: knobs.phase + 360 * turn } };
+  renderBody(b, w, h, { bg: 1, debug: debugView, cloudHours: startHours, ...opts });
+  const px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const rgba = new Uint8Array(w * h * 4), row = w * 4;  // WebGL rows run bottom-up
+  for (let y = 0; y < h; y++) rgba.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+  for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
+  return rgba;
+}
+
+async function exportGif(b) {
+  const size = GIF_SIZES[gifSize], plan = gifPlan(b);
+  const h = size.h, w = Math.round(h * 4 / 3), n = Math.max(2, Math.round(plan.seconds * GIF_FPS));
+  const startHours = simHours, status = document.getElementById('status');
+  const job = gifJob = { cancelled: false };
+  renderHeroInfo();
+  const tick = () => new Promise(resolve => setTimeout(resolve));
+  try {
+    // Pass 1: the colors. Indexed and posterized output usually fits 256 exactly; otherwise quantize one
+    // global palette from pixels sampled across every frame (per-frame palettes would flicker).
+    const exact = new Map(), samples = [];
+    let overflow = false;
+    for (let k = 0; k < n; k++) {
+      if (job.cancelled) return;
+      const rgba = gifFrame(b, plan, k, n, w, h, startHours);
+      for (let i = 0; i < rgba.length; i += 4) {
+        const key = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
+        if (!overflow && !exact.has(key)) { exact.set(key, exact.size); overflow = exact.size > 256; }
+      }
+      const stride = Math.max(1, Math.floor(n * w * h / 400000)) * 4;
+      for (let i = 0; i < rgba.length; i += stride) samples.push(rgba[i], rgba[i + 1], rgba[i + 2], 255);
+      status.textContent = `GIF ${b.name}: palette ${k + 1}/${n}`;
+      await tick();
+    }
+    const palette = overflow
+      ? gifenc.quantize(new Uint8Array(samples), 256)
+      : [...exact.keys()].map(key => [key >> 16, (key >> 8) & 255, key & 255]);
+    // Pass 2: index and encode (rendering is deterministic, so frames needn't be held in memory).
+    const gif = gifenc.GIFEncoder(), W = w * size.scale, H = h * size.scale;
+    for (let k = 0; k < n; k++) {
+      if (job.cancelled) return;
+      const rgba = gifFrame(b, plan, k, n, w, h, startHours);
+      let index = new Uint8Array(w * h);
+      if (overflow) index = gifenc.applyPalette(rgba, palette);
+      else for (let i = 0, p = 0; i < rgba.length; i += 4, p++) index[p] = exact.get((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+      if (size.scale > 1) index = upscaleIndex(index, w, h, size.scale);
+      gif.writeFrame(index, W, H, { palette: k === 0 ? palette : undefined, delay: 1000 / GIF_FPS, repeat: 0 });
+      status.textContent = `GIF ${b.name}: encoding ${k + 1}/${n}`;
+      await tick();
+    }
+    gif.finish();
+    const bytes = gif.bytes(), seconds = +(n / GIF_FPS).toFixed(2);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+    link.download = `${b.name.replace(/[^\w-]+/g, '_')}-${(b.view_seed >>> 0).toString(16).padStart(8, '0')}-${seconds}s-${W}x${H}.gif`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    status.textContent = `GIF ${link.download}: ${n} frames, ${palette.length} colors, ${(bytes.length / 1048576).toFixed(2)} MB`
+      + (plan.mode === 'orbit' ? ' (star-locked: the camera circles the body)' : '');
+  } finally {
+    if (job.cancelled) status.textContent = `GIF ${b.name}: cancelled`;
+    gifJob = null; heroDirty = true; renderHeroInfo();
+  }
+}
+
+function upscaleIndex(index, w, h, s) {
+  const out = new Uint8Array(w * h * s * s), W = w * s;
+  for (let y = 0; y < h * s; y++) for (let x = 0; x < W; x++) out[y * W + x] = index[((y / s) | 0) * w + ((x / s) | 0)];
+  return out;
 }
 
 function measureSigma() {
@@ -1123,10 +1228,10 @@ function frame(now) {
   if (knobs.animate !== 2) { simHours += dt * knobs.timeScale; heroDirty = true; }
   if (knobs.animate === 1 && tileQueue.length === 0) tileQueue = bodies.map((_, i) => i);
   const t0 = performance.now();
-  if (heroDirty) { renderHero(); heroDirty = false; }
+  if (heroDirty && !gifJob) { renderHero(); heroDirty = false; }
   const tile = knobs.tileRes;
   let n = 0;
-  while (tileQueue.length && (performance.now() - t0 < 24 || n === 0)) {
+  while (!gifJob && tileQueue.length && (performance.now() - t0 < 24 || n === 0)) {
     const i = tileQueue.shift(); const c = cards[i]; if (!c) continue;
     if (c.cv.width !== tile) { c.cv.width = tile; c.cv.height = tile; }
     renderBody(bodies[i], tile, tile, { bg: 0, hours: simHours, debug: 0 });
