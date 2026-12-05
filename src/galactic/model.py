@@ -170,6 +170,8 @@ class Rings:
     mass_kg: float
     albedo: float  # darkens as infalling meteoroids pollute the ice
     age_myr: float | None  # None when unknown (catalog rings)
+    # Gaps cleared by moon resonances: (radius, width, depth) in planet radii; depth 1 = empty.
+    gaps: tuple[tuple[float, float, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,10 +208,29 @@ class Body:
 
 
 @dataclass(frozen=True, slots=True)
+class GalacticSetting:
+    """Where the system sits in its galaxy, and the night sky that follows (galaxy.py)."""
+
+    radius_kpc: float  # from the galactic centre
+    azimuth_deg: float
+    height_pc: float  # above (or below) the midplane
+    stellar_density: float  # relative to the solar neighbourhood
+    gas_density: float  # relative to the solar neighbourhood
+    arm_proximity: float  # 1 inside a spiral arm, → 0 between arms
+    starfield_density: float  # stars visible in the night sky, relative to Earth's
+    nebula_strength: float  # 0..2: how much glowing or dark gas fills the sky
+    emission_fraction: float  # share of nebulosity that is red HII emission (vs blue reflection / dark dust)
+
+
+@dataclass(frozen=True, slots=True)
 class StarSystem:
     name: str
     seed: int
     age_years: float
     star: Star
     planets: tuple[Body, ...] = field(default=())
-    stellar_density: float = 1.0  # local star density relative to the solar neighbourhood
+    galaxy: GalacticSetting | None = None
+
+    @property
+    def stellar_density(self) -> float:
+        return self.galaxy.stellar_density if self.galaxy else 1.0

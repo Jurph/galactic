@@ -212,6 +212,29 @@ def make_rings(origin: str, composition: str, mass_kg: float, age_myr: float, *,
                  mass_kg=mass_kg, albedo=albedo, age_myr=age_myr)
 
 
+# Inner Lindblad resonances (p:q) where a moon clears ring material, strongest first. Saturn's Cassini
+# Division sits at Mimas's 2:1 (a·2^(-2/3) = 1.94 R♄; observed 1.95–2.03).
+RESONANCES = ((2, 1, 1.0), (3, 2, 0.6), (3, 1, 0.5), (4, 3, 0.4))
+MIMAS_MASS_RATIO = 6.6e-8  # Mimas / Saturn; its 2:1 gap is ~0.08 R♄ wide
+MAX_RING_GAPS = 4
+
+
+def with_resonance_gaps(rings: Rings | None, moons: list[tuple[float, float]], planet_mass_kg: float) -> Rings | None:
+    """Add gaps where the planet's moons resonate inside the rings. `moons` are (semi-major axis in
+    planet radii, mass in kg). Width scales with the cube root of the moon's mass."""
+    if rings is None:
+        return None
+    gaps = []
+    for semi_major_axis, mass in moons:
+        width = min(0.12, 0.08 * (mass / planet_mass_kg / MIMAS_MASS_RATIO) ** (1 / 3))
+        for p, q, depth in RESONANCES:
+            radius = semi_major_axis * (q / p) ** (2 / 3)
+            if rings.inner_radius_planet_radii < radius < rings.outer_radius_planet_radii and width > 0.003:
+                gaps.append((radius, width, depth))
+    gaps.sort(key=lambda g: -g[1] * g[2])  # widest and deepest first
+    return replace(rings, gaps=tuple(gaps[:MAX_RING_GAPS]))
+
+
 def _native_moons(rng: SeededRandom, planet_type: str, mass_kg: float, lost: bool) -> list[MoonPlan]:
     if planet_type not in ("GG", "IG"):
         return []  # solid planets' moons come from impacts and captures

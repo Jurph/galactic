@@ -158,8 +158,8 @@ const KNOBS = [
     ['ringBands', 'Ringlets & gaps', 0, 1, 0.02, 0.6, 'Radial structure contrast.'],
   ]],
   ['Background (hero)', [
-    ['neb', 'Nebula', 0, 1.5, 0.05, 0.4],
-    ['stars', 'Starfield', 0, 1, 0.02, 0.25],
+    ['neb', 'Nebula ×', 0, 3, 0.05, 1, 'Multiplies the system’s nebula strength (gas density and spiral-arm proximity).'],
+    ['stars', 'Starfield ×', 0, 3, 0.05, 1, 'Multiplies the system’s starfield density (local star density).'],
   ]],
   ['Material palette', [
     ['mRock', 'Silicate', '#8a8378'], ['mRust', 'Hematite', '#a8522e'], ['mIron', 'Metal', '#4a4542'],
@@ -172,7 +172,7 @@ const KNOBS = [
     ['mRayleigh', 'Rayleigh sky', '#5a8fe0'],
     ['gClassI', 'Giant I (ammonia)', '#d2b48a'], ['gClassII', 'Giant II (water)', '#e6eaee'], ['gClassIII', 'Giant III (clear)', '#4a6ab0'],
     ['gClassIV', 'Giant IV (alkali)', '#4a3a40'], ['gClassV', 'Giant V (silicate)', '#a09890'], ['gMethane', 'Giant methane', '#6ac8e0'],
-    ['gChromo', 'Giant chromophore', '#b0602a'], ['nebA', 'Nebula A', '#3a1030'], ['nebB', 'Nebula B', '#10204a'],
+    ['gChromo', 'Giant chromophore', '#b0602a'], ['nebA', 'Nebula: HII emission', '#5a1030'], ['nebB', 'Nebula: reflection', '#10204a'],
     ['rIce', 'Ring: ice', '#d8cbb0'], ['rRock', 'Ring: rock', '#8a7f74'], ['rDust', 'Ring: dust', '#6a5a50'],
   ]],
 ];
@@ -350,6 +350,8 @@ function applyRings(U, b, K, C) {
   U.uRingIn = r.inner_radius_planet_radii; U.uRingOut = r.outer_radius_planet_radii;
   U.uRingTau = r.optical_depth * K.ringOpacity; U.uRingAlbedo = r.albedo;
   U.uRingGain = K.ringGain; U.uRingBands = K.ringBands; U.cRing = C[RING_COLOR[r.composition]];
+  const gaps = (r.gaps || []).slice(0, 4);
+  U.uRingGaps = new Float32Array(12); gaps.forEach((g, i) => U.uRingGaps.set(g, i * 3)); U.uRingGapN = gaps.length;
   U.uScale = Math.min(U.uScale, 0.95 / r.outer_radius_planet_radii); // keep the whole ring system in frame
 }
 
@@ -377,8 +379,12 @@ uniform float uVeg, uRelief, uCrater, uCraterFreq, uLineae, uShell, uInk, uSpec,
 uniform float uCloudCov, uCloudAlpha, uCloudFreq, uCloudWarp, uCloudSoft, uCloudContrast, uCloudStretch, uCloudShell;
 uniform vec3 cCloud, cAtmo; uniform float uAtmo, uAtmoThick;
 uniform float uRingIn, uRingOut, uRingTau, uRingAlbedo, uRingGain, uRingBands; uniform vec3 cRing;
+uniform vec3 uRingGaps[4]; uniform int uRingGapN;  // model gaps: (radius, width, depth) in planet radii
 uniform vec3 cNebA, cNebB; uniform float uNeb, uStars;
 uniform int uColorMode, uDither, uPalN; uniform float uLevels, uDitherAmt, uPalStep; uniform vec3 uPal[64];
+// Always 0. Added to loop bounds so the compiler can't see a constant trip count: ANGLE→Direct3D's
+// shader compiler otherwise unrolls and inlines every loop, and the cold compile took ~110 s.
+uniform int uZero;
 
 // ---- integer hash + Perlin gradient noise (deterministic per seed) ----
 uvec3 pcg3d(uvec3 v){
@@ -395,20 +401,17 @@ vec3 grad(ivec3 c, uint s){
 float perlin(vec3 p, uint s){
   ivec3 i = ivec3(floor(p)); vec3 f = fract(p);
   vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float n000 = dot(grad(i, s), f);
-  float n100 = dot(grad(i + ivec3(1,0,0), s), f - vec3(1,0,0));
-  float n010 = dot(grad(i + ivec3(0,1,0), s), f - vec3(0,1,0));
-  float n110 = dot(grad(i + ivec3(1,1,0), s), f - vec3(1,1,0));
-  float n001 = dot(grad(i + ivec3(0,0,1), s), f - vec3(0,0,1));
-  float n101 = dot(grad(i + ivec3(1,0,1), s), f - vec3(1,0,1));
-  float n011 = dot(grad(i + ivec3(0,1,1), s), f - vec3(0,1,1));
-  float n111 = dot(grad(i + ivec3(1,1,1), s), f - vec3(1,1,1));
-  return mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y), mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
+  float n[8];  // corners indexed by bits x=1, y=2, z=4; one hash call site keeps compiles fast
+  for (int c = 0; c < 8 + uZero; c++){
+    ivec3 o = ivec3(c & 1, (c >> 1) & 1, (c >> 2) & 1);
+    n[c] = dot(grad(i + o, s), f - vec3(o));
+  }
+  return mix(mix(mix(n[0], n[1], u.x), mix(n[2], n[3], u.x), u.y), mix(mix(n[4], n[5], u.x), mix(n[6], n[7], u.x), u.y), u.z);
 }
 float fbm(vec3 p, uint s, int oct, float ridge){
   float a = 1.0, sum = 0.0, norm = 0.0;
-  for (int k = 0; k < 10; k++){
-    if (k >= oct) break;
+  int octaves = min(oct, 10) + uZero;
+  for (int k = 0; k < octaves; k++){
     float n = perlin(p, s + uint(k) * 0x9E3779B9u);
     if (ridge > 0.0){ float r = 1.0 - abs(n) * 2.0; n = mix(n, (r - 0.6) * 0.6, ridge); }
     sum += a * n; norm += a; a *= uGain; p = p * uLac + vec3(19.1, 7.3, 3.7);
@@ -417,7 +420,8 @@ float fbm(vec3 p, uint s, int oct, float ridge){
 }
 float craters(vec3 p, uint s){
   ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float h = 0.0;
-  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+  int lo = -1 - uZero, hi = 1 + uZero;
+  for (int z = lo; z <= hi; z++) for (int y = lo; y <= hi; y++) for (int x = lo; x <= hi; x++){
     ivec3 o = ivec3(x, y, z);
     uvec3 hh = pcg3d(uvec3(i + o + 32768) ^ uvec3(s, s * 0x85EBCA6Bu, s * 0xC2B2AE35u));
     if (float(hh.z >> 24u) / 255.0 > 0.55) continue;
@@ -432,24 +436,23 @@ float craters(vec3 p, uint s){
 float terrain(vec3 d){
   vec3 p = d * uFreq;
   if (uWarp > 0.0){
-    vec3 q = vec3(fbm(p + vec3(1.7, 9.2, 3.1), uSeed ^ 0xA511E9B3u, 3, 0.0),
-                  fbm(p + vec3(8.3, 2.8, 5.5), uSeed ^ 0x63D83595u, 3, 0.0),
-                  fbm(p + vec3(4.4, 6.6, 1.1), uSeed ^ 0x2F6B1C8Du, 3, 0.0));
+    vec3 offsets[3] = vec3[3](vec3(1.7, 9.2, 3.1), vec3(8.3, 2.8, 5.5), vec3(4.4, 6.6, 1.1));
+    uint seeds[3] = uint[3](0xA511E9B3u, 0x63D83595u, 0x2F6B1C8Du);
+    vec3 q = vec3(0.0);
+    for (int axis = 0; axis < 3 + uZero; axis++) q[axis] = fbm(p + offsets[axis], uSeed ^ seeds[axis], 3, 0.0);
     p += uWarp * 2.0 * q;
   }
   float e = 0.5 + fbm(p, uSeed, uOct, uRidge);
-  if (uCrater > 0.0) e += uCrater * 0.04 * (craters(d * uCraterFreq, uSeed ^ 0x01234567u) + 0.6 * craters(d * uCraterFreq * 2.7, uSeed ^ 0x07654321u));
+  if (uCrater > 0.0){
+    float scale = 1.0, weight = 1.0, h = 0.0;
+    for (int layer = 0; layer < 2 + uZero; layer++){
+      h += weight * craters(d * uCraterFreq * scale, uSeed ^ (0x01234567u + uint(layer) * 0x06420000u));
+      scale *= 2.7; weight *= 0.6;
+    }
+    e += uCrater * 0.04 * h;
+  }
   return e;
 }
-vec3 bumpNormal(vec3 d, float e){
-  vec3 up = abs(d.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
-  vec3 t1 = normalize(cross(up, d)); vec3 t2 = cross(d, t1);
-  float eps = 0.0035;
-  float e1 = terrain(normalize(d + eps * t1)); float e2 = terrain(normalize(d + eps * t2));
-  vec3 g = ((e1 - e) * t1 + (e2 - e) * t2) / eps;
-  return normalize(d - uRelief * 0.08 * g);
-}
-
 // ---- lighting: the host star, scaled by exposure ----
 vec3 shade(vec3 col, vec3 nG, vec3 nB, float ocean, float emit, vec3 emitCol){
   float diff = clamp((dot(nB, uL) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
@@ -517,19 +520,25 @@ Surf rockySurface(vec3 d, vec3 nW, float e){
 vec3 renderRocky(vec2 xy, float r2, out bool hit, out Surf surf){
   hit = false;
   int top = uShell > 0.0 ? 3 : 0;
-  for (int k = 3; k >= 0; k--){
-    if (k > top) continue;
+  for (int k = top; k >= 0; k--){
     float r = 1.0 + float(k) * uShell;
     if (r2 >= r * r) continue;
     vec3 nG = vec3(xy, sqrt(r * r - r2)) / r;
     vec3 d = uRot * nG;
-    float e = terrain(d);
+    // Elevation and the two tangent samples for the bump normal share one terrain() call site.
+    vec3 up = abs(d.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
+    vec3 t1 = normalize(cross(up, d)), t2 = cross(d, t1);
+    float eps = 0.0035, h[3];
+    int samples = (uRelief > 0.0 ? 3 : 1) + uZero;
+    for (int i = 0; i < samples; i++) h[i] = terrain(i == 0 ? d : normalize(d + eps * (i == 1 ? t1 : t2)));
+    float e = h[0];
     Surf s = rockySurface(d, nG, e);
     if (s.cls < k) continue;
     hit = true; surf = s;
     if (uDebug == 1) return vec3(clamp(e, 0.0, 1.0));
     vec3 nB = nG;
-    if (s.ocean < 0.5 && uRelief > 0.0) nB = transpose(uRot) * bumpNormal(d, e);
+    if (s.ocean < 0.5 && uRelief > 0.0)
+      nB = transpose(uRot) * normalize(d - uRelief * 0.08 * ((h[1] - e) * t1 + (h[2] - e) * t2) / eps);
     vec3 c = s.col * (1.0 - uInk * (1.0 - clamp(s.edge, 0.0, 1.0)));
     return shade(c, nG, nB, s.ocean, s.emit * uLavaGlow, cLava);
   }
@@ -539,7 +548,9 @@ vec3 renderRocky(vec2 xy, float r2, out bool hit, out Surf surf){
 // ---- gas giants ----
 vec3 gasColor(vec3 d){
   vec3 p = vec3(d.x, d.y * uBandStretch, d.z) * uFreq;
-  vec3 q = vec3(fbm(p + 5.2, uSeed ^ 0xA54FF53Au, 3, 0.0), fbm(p + 1.3, uSeed ^ 0x510E527Fu, 3, 0.0), fbm(p + 9.1, uSeed ^ 0x9B05688Cu, 3, 0.0));
+  vec3 q = vec3(0.0);
+  for (int axis = 0; axis < 3 + uZero; axis++)
+    q[axis] = fbm(p + vec3(5.2, 1.3, 9.1)[axis], uSeed ^ uvec3(0xA54FF53Au, 0x510E527Fu, 0x9B05688Cu)[axis], 3, 0.0);
   float w = fbm(p + uTurb * 2.0 * q, uSeed ^ 0x3C6EF372u, uOct, 0.0);
   float t = d.y * uBands + uBandWarp * w * 4.0;
   float f = fract(t * 0.25) * 4.0;
@@ -598,8 +609,7 @@ vec3 post(vec3 c){
   } else if (uColorMode == 2){
     c += b * uDitherAmt * uPalStep;
     float best = 1e9; vec3 bc = vec3(0.0);
-    for (int i = 0; i < 64; i++){
-      if (i >= uPalN) break;
+    for (int i = 0; i < uPalN; i++){
       vec3 dd = (c - uPal[i]) * vec3(0.55, 0.77, 0.33);
       float dist = dot(dd, dd);
       if (dist < best){ best = dist; bc = uPal[i]; }
@@ -611,12 +621,28 @@ vec3 post(vec3 c){
 vec3 heat(float t){ return clamp(vec3(1.5 * t, 1.5 * t - 0.5, 2.0 * t - 1.5) + vec3(0.0, 0.0, 0.4 - t), 0.0, 1.0); }
 
 // ---- rings: a thin slab in the planet's equatorial plane (planet frame y = 0) ----
-float ringTau(float r){
+// Radial structure: broad zones, sharp ringlets (art), and the model's resonance gaps (physics).
+float ringStructure(float r){
+  float zones = 1.0 + 1.8 * fbm(vec3(r * 4.0, 0.31, 0.77), uSeed ^ 0x2545F491u, 3, 0.0);
+  float ringlets = 1.0 - abs(sin(r * 140.0 + 6.0 * perlin(vec3(r * 25.0, 1.7, 0.2), uSeed ^ 0x68E31DA4u)));
+  float s = mix(1.0, zones * (0.6 + 0.8 * ringlets), uRingBands);
+  for (int g = 0; g < uRingGapN; g++){
+    vec3 gap = uRingGaps[g];
+    s *= 1.0 - gap.z * exp(-pow((r - gap.x) / (0.5 * gap.y), 4.0));
+  }
+  return clamp(s, 0.0, 2.5);
+}
+float ringTauFrom(float r, float structure){
   if (uRingOut <= 0.0 || r < uRingIn || r > uRingOut) return 0.0;
   float x = (r - uRingIn) / (uRingOut - uRingIn);
-  float structure = clamp(1.0 + uRingBands * 3.0 * fbm(vec3(r * 18.0, 0.31, 0.77), uSeed ^ 0x2545F491u, 4, 0.0), 0.0, 2.5);
   float tau = uRingTau * structure * smoothstep(0.0, 0.04, x) * smoothstep(1.0, 0.96, x);
   return tau + min(tau * uRingGain, 0.15);  // art lift so dusty rings read at all
+}
+float ringTau(float r){ return ringTauFrom(r, ringStructure(r)); }
+// Gentle radial color variation (composition and particle size change across real rings).
+vec3 ringTint(float r){
+  float n = fbm(vec3(r * 9.0, 4.4, 2.2), uSeed ^ 0x1B56C4E9u, 2, 0.0);
+  return mix(vec3(1.0), vec3(1.08, 0.96, 0.82), clamp(0.5 + 2.0 * n, 0.0, 1.0)) * (0.9 + 0.3 * n);
 }
 // Light path: does a world-space point see the star past the planet (unit sphere at the origin)?
 float planetShadow(vec3 pw){
@@ -639,7 +665,9 @@ vec4 ringSample(vec2 xy, out float t){
   vec3 a = uRot * vec3(xy, 0.0), view = uRot * vec3(0.0, 0.0, 1.0);
   if (abs(view.y) < 1e-4) return vec4(0.0);  // exactly edge-on
   t = -a.y / view.y;
-  float tau = ringTau(length((a + t * view).xz));
+  float radius = length((a + t * view).xz);
+  float structure = ringStructure(radius);
+  float tau = ringTauFrom(radius, structure);
   if (tau <= 0.0) return vec4(0.0);
   float alpha = 1.0 - exp(-tau / max(abs(view.y), 0.03));
   vec3 l = uRot * uL;
@@ -650,7 +678,10 @@ vec4 ringSample(vec2 xy, out float t){
   bool sunlitFace = (l.y > 0.0) == (view.y > 0.0);
   float light = sunlitFace ? scatter : scatter * 0.35 * exp(-tau);
   float lit = 1.0 - planetShadow(vec3(xy, t));
-  vec3 c = cRing * (uRingAlbedo / 0.5) * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * light * lit);
+  // Opaque rings hide density changes, but particle size and albedo vary with them (Saturn's bright B
+  // ring vs dark C ring), so brightness follows the same radial structure.
+  float banding = 0.55 + 0.3 * structure;
+  vec3 c = cRing * ringTint(radius) * banding * (uRingAlbedo / 0.5) * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * light * lit);
   return vec4(c, alpha);
 }
 
@@ -659,7 +690,11 @@ void main(){
   vec2 xy = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y) * uScale);
   float r2 = dot(xy, xy);
   vec3 col = background(frag);
-  if (uKind == 0){ outColor = vec4(post(col + renderStar(xy, r2)), 1.0); return; }
+  if (uKind == 0){  // the photosphere is opaque; only the corona outside it adds to the background
+    vec3 star = renderStar(xy, r2);
+    outColor = vec4(post(r2 < 1.0 ? star : col + star), 1.0);
+    return;
+  }
   float tRing;
   vec4 ring = ringSample(xy, tRing);
   bool ringInFront = ring.a > 0.0 && tRing > (r2 < 1.0 ? sqrt(1.0 - r2) : 0.0);
@@ -689,7 +724,9 @@ void main(){
         vec3 nc = vec3(xy, sqrt(rc2 * rc2 - r2)) / rc2;
         vec3 dc = uCloudRot * nc;
         vec3 p = vec3(dc.x, dc.y * uCloudStretch, dc.z) * uCloudFreq;
-        vec3 q = vec3(fbm(p + 3.3, uSeed ^ 0x1B873593u, 3, 0.0), fbm(p + 7.7, uSeed ^ 0xCC9E2D51u, 3, 0.0), fbm(p + 1.9, uSeed ^ 0xE6546B64u, 3, 0.0));
+        vec3 q = vec3(0.0);
+        for (int axis = 0; axis < 3 + uZero; axis++)
+          q[axis] = fbm(p + vec3(3.3, 7.7, 1.9)[axis], uSeed ^ uvec3(0x1B873593u, 0xCC9E2D51u, 0xE6546B64u)[axis], 3, 0.0);
         float n = 0.5 + 1.2 * fbm(p + uCloudWarp * 2.0 * q, uSeed ^ 0x7F4A7C15u, 6, 0.0);
         float a = uCloudCov >= 0.99 ? 1.0 : smoothstep(1.0 - uCloudCov, 1.0 - uCloudCov + uCloudSoft + 1e-3, n);
         a *= uCloudAlpha;
@@ -715,26 +752,34 @@ const gl = glc.getContext('webgl2', { preserveDrawingBuffer: true, antialias: fa
 const errBox = document.getElementById('err');
 if (!gl) errBox.textContent = 'WebGL2 is not available in this browser.';
 
-function compile(type, src) {
-  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-  return s;
-}
+// Compile without blocking: with KHR_parallel_shader_compile the driver compiles in the background
+// and the page stays responsive. Status is only queried once the link has finished.
+const parallelCompile = gl.getExtension('KHR_parallel_shader_compile');
 const prog = gl.createProgram();
-try {
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-} catch (e) { errBox.textContent = 'Shader error:\n' + e.message; throw e; }
-gl.useProgram(prog);
-gl.bindVertexArray(gl.createVertexArray());
+const shaders = [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].map(([type, src]) => {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s); return s;
+});
+gl.linkProgram(prog);
+function whenProgramReady(onReady) {
+  if (parallelCompile && !gl.getProgramParameter(prog, parallelCompile.COMPLETION_STATUS_KHR)) {
+    requestAnimationFrame(() => whenProgramReady(onReady));
+    return;
+  }
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    errBox.textContent = 'Shader error:\n' + shaders.map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(prog);
+    return;
+  }
+  gl.useProgram(prog);
+  gl.bindVertexArray(gl.createVertexArray());
+  onReady();
+}
 
-const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis']);
+const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN']);
 const locCache = {};
 const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
 function setUniform(name, v) {
   if (name === 'uProfile' || name === 'uProfileCold') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
+  if (name === 'uRingGaps') { const l = loc('uRingGaps[0]'); if (l !== null) gl.uniform3fv(l, v); return; }
   const l = loc(name); if (l === null) return;
   if (name === 'uSeed') gl.uniform1ui(l, v >>> 0);
   else if (v instanceof Float32Array && v.length === 9) gl.uniformMatrix3fv(l, false, v);
@@ -755,6 +800,7 @@ const ZERO_BODY = {
   uCloudCov: 0, uCloudAlpha: 0, uCloudContrast: 0, uCloudStretch: 1, cCloud: [0, 0, 0], cAtmo: [0, 0, 0], uAtmo: 0, uAtmoThick: 0.01,
   uCloudRot: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
   uRingIn: 0, uRingOut: 0, uRingTau: 0, uRingAlbedo: 0, uRingGain: 0, uRingBands: 0, cRing: [0, 0, 0],
+  uRingGaps: new Float32Array(12), uRingGapN: 0,
 };
 
 function buildPalette(colors, K, lightCol) {
@@ -764,16 +810,29 @@ function buildPalette(colors, K, lightCol) {
   return { pal: pal.slice(0, 64), step: 1 / shades };
 }
 
+// Night sky from the system's galactic setting; Sol's sky reproduces the old default look.
+const SOL_SKY = { starfield_density: 1, nebula_strength: 0.175, emission_fraction: 0.075 };
+function skyUniforms(body, K, hero) {
+  const g = body.sky || SOL_SKY;
+  const emission = hex(K.nebA), reflection = hex(K.nebB);
+  return {
+    uNeb: K.neb * g.nebula_strength * 2.3,
+    uStars: K.stars * g.starfield_density * (hero ? 0.25 : 0.4),
+    cNebA: mix(reflection, emission, Math.min(1, g.emission_fraction * 1.5)),  // HII glows red where young stars ionize gas
+    cNebB: mul(reflection, 0.7),
+  };
+}
+
 function renderBody(body, w, h, opts) {
   if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
   gl.viewport(0, 0, w, h);
   const K = knobs;
   const { U, palette } = interpret(body, K, opts.hours);
   const global = {
-    uRes: [w, h],
+    uRes: [w, h], uZero: 0,
     uFreq: K.freq, uLac: K.lac, uGain: K.gain, uWarp: K.warp, uRidge: K.ridge, uOct: K.oct,
     uShell: K.shell, uInk: K.ink, uCloudFreq: K.cloudFreq, uCloudWarp: K.cloudWarp, uCloudSoft: K.cloudSoft, uCloudShell: K.cloudShell,
-    uBg: opts.bg, uNeb: K.neb, uStars: opts.bg ? K.stars : 0.4, cNebA: hex(K.nebA), cNebB: hex(K.nebB),
+    uBg: opts.bg, ...skyUniforms(body, K, opts.bg),
     uColorMode: opts.debug ? 0 : K.colorMode, uDither: opts.debug ? 0 : K.dither, uLevels: K.levels, uDitherAmt: K.ditherAmt, uDebug: opts.debug || 0,
   };
   for (const [k, v] of Object.entries({ ...ZERO_BODY, ...global, ...U })) setUniform(k, v);
@@ -792,10 +851,11 @@ function renderBody(body, w, h, opts) {
 const systems = (window.GALAXY && window.GALAXY.systems) || [];
 const allBodies = [];
 for (const sys of systems) {
-  allBodies.push({ ...sys.star, kind: 'star', system: sys.name, view_seed: (sys.seed * 2654435761) >>> 0 });
+  const sky = sys.galaxy;  // every body sees its system's night sky
+  allBodies.push({ ...sys.star, kind: 'star', system: sys.name, sky, view_seed: (sys.seed * 2654435761) >>> 0 });
   for (const p of sys.planets) {
-    allBodies.push({ ...p, system: sys.name, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
-    for (const m of p.moons) allBodies.push({ ...m, system: sys.name, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    allBodies.push({ ...p, system: sys.name, sky, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    for (const m of p.moons) allBodies.push({ ...m, system: sys.name, sky, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
   }
 }
 
@@ -906,8 +966,12 @@ function renderHeroInfo() {
   const b = bodies[selected]; if (!b) return;
   let rows;
   if (b.kind === 'star') {
+    const g = b.sky;
     rows = [['class', b.spectral_class], ['temperature', `${Math.round(b.temperature_k)} K`], ['luminosity', `${fmt(b.luminosity_solar)} L☉`],
-            ['mass / radius', `${fmt(b.mass_kg)} kg / ${fmt(b.radius_km)} km`], ['chromaticity', toHex(b.chromaticity_rgb)]];
+            ['mass / radius', `${fmt(b.mass_kg)} kg / ${fmt(b.radius_km)} km`], ['chromaticity', toHex(b.chromaticity_rgb)],
+            g ? ['galactic position', `${fmt(g.radius_kpc)} kpc from the centre, ${Math.round(g.height_pc)} pc off the plane, spiral arm ${fmt(g.arm_proximity)}`] : null,
+            g ? ['night sky', `stars ×${fmt(g.starfield_density)}, local density ×${fmt(g.stellar_density)}, nebulae ${fmt(g.nebula_strength)} (${Math.round(g.emission_fraction * 100)}% emission)`] : null,
+    ].filter(Boolean);
   } else {
     const c = b.climate, s = b.surface, i = b.illumination;
     rows = [
@@ -976,8 +1040,12 @@ if (!systems.length) errBox.textContent = 'bodies.js is missing or empty: from g
 loadHash();
 buildKnobs();
 buildSystemSelect();
-showSystem();
-requestAnimationFrame(frame);
+document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
+whenProgramReady(() => {
+  document.getElementById('status').textContent = '';
+  showSystem();
+  requestAnimationFrame(frame);
+});
 </script>
 </body>
 </html>

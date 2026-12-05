@@ -18,10 +18,10 @@ from .model import StarSystem
 # One procedural system per spectral class, plus the catalog systems worth looking at.
 PROCGEN_SYSTEMS = tuple((seed, f"PG-{cls}", cls) for seed, cls in enumerate("OBAFGKM", start=101))
 CATALOG_SYSTEMS = ("Sol System", "TRAPPIST-1 System")
-# Systems picked from a 1500-seed search for the richest moon histories: Showcase-286 has every moon
-# origin, a Triton-style disruptive capture, icy rings and a retrograde captive; Showcase-84 adds a
-# captured metallic moon and a planet tipped past 60°.
-SHOWCASE_SYSTEMS = ((286, "Showcase-286"), (84, "Showcase-84"))
+# Picked from a 1500-seed search for the richest moon histories. Showcase-1350 (B star): captured
+# metallic and icy moons, young icy rings with resonance gaps, a retrograde captive, a tipped giant.
+# Showcase-197 (G star) sits 1.3 kpc from the galactic centre: a crowded, nebula-rich sky.
+SHOWCASE_SYSTEMS = ((1350, "Showcase-1350"), (197, "Showcase-197"))
 
 
 def buffet() -> tuple[StarSystem, ...]:

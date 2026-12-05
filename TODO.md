@@ -8,7 +8,8 @@ equatorial, inside the Roche limit, ice only below 150 K, and darken with age as
 pollutes them. The renderer uses Lommel–Seeliger scattering, the planet's shadow on the rings and the
 rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
-- **Gaps**: resonances with the planet's own moons should clear gaps (Cassini Division).
+- **Gaps**: done for resonances with the planet's own moons (Mimas 2:1 → Cassini Division). Moons
+  embedded in the rings (Pan's Encke Gap) are not generated, and small shepherd moons are not modeled.
 - **Ring age vs brightness**: ancient rings come out dark (Cassini's young-ring argument); a 2024–25
   counter-argument says rings resist pollution. Revisit `POLLUTION_TIMESCALE_MYR` if that wins.
 
@@ -16,11 +17,40 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
 - The "star-captured vagrant re-rolls on every pass" reservoir is folded into flat rates. Make it an
   explicit population that drains over time (Centaurs and Jupiter-family comets live ~10 Myr).
-- `stellar_density` is a manual input; derive it from galactic position (catalog systems carry
-  galactic coordinates).
 - Small irregular moons (Jupiter has ~90) are not generated, only major captures (~200 km and up).
 - Saturn's mid-sized moons and Phobos/Deimos are `unknown` in the catalog because their origins are
   contested; the JAXA MMX Phobos sample should settle Mars's.
+- **Galactic sky follow-ups:** the starfield and nebula follow the system's position, but the sky has
+  no Milky Way band yet. It needs a seeded orientation of the galactic plane relative to each
+  system's ecliptic, and a band whose brightness and width follow `stellar_density` and height.
+
+## Interior: core state → tectonics → continents (assessment)
+
+Partly inferable, and worth it mainly for terrain variety: today every rocky world uses the same
+noise terrain, so Earth, Mars and Venus differ only in color.
+
+- **Core state (inferable).** Heat scales with mass (radiogenic + accretion), loss with surface area,
+  so cooling time grows with radius; iron-rich, young or tidally heated bodies stay molten longer.
+  Calibrate on Sol: Earth's outer core liquid (strong dynamo); Mercury partly liquid (weak field, big
+  iron core plus sulfur); Mars's dynamo died ~4 Gyr ago; the Moon is solid. Outputs: core state,
+  magnetic field strength.
+- **Tectonic regime (needs more than the core).** Venus has a hot interior but a stagnant lid, most
+  likely because a dry, hot surface leaves the lithosphere too strong. Surface water weakens it. Model
+  regime as a probability from interior heat, surface water and surface temperature: mobile lid
+  (Earth), stagnant lid (Mars, Mercury), episodic resurfacing (Venus), none (small moons). Whether
+  super-Earths favor plate tectonics is contested (Valencia 2007 vs O'Neill & Lenardic 2007), so
+  keep it a spread, not a rule.
+- **What it buys in the render:**
+  - Mobile lid: bimodal elevations (Earth's continents vs ocean floor), linear mountain belts and
+    island arcs along plate boundaries (Voronoi plates in the shader), continental shelves.
+  - Stagnant lid: unimodal elevations, giant shield volcanoes (Olympus Mons), lava plains, ancient
+    basins kept.
+  - Episodic: young uniform plains with crumpled highland blocks (Venus's tesserae).
+  - Magnetic field: aurorae, and a stellar-wind term for atmosphere loss (contested: unmagnetized
+    Venus keeps a 92-bar atmosphere).
+  - Volcanism: resurfacing (fewer craters), SO2 atmospheres, lava features.
+- **Plan:** model fields first (cheap, gradable on the Sol exam: Earth mobile, Venus episodic, Mars
+  stagnant), then terrain variants per regime.
 
 ## Asteroid belts (`AB`)
 

@@ -25,8 +25,9 @@ from typing import Any
 from . import procgen as pg
 from .atmospheres import solid_atmosphere_type
 from .climate import derive_climate, derive_sky
-from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events
-from .model import Atmosphere, Body, Composition, Event, Illumination, Orbit, Spin, Star, StarSystem
+from .galaxy import draw_setting
+from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events, with_resonance_gaps
+from .model import Atmosphere, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem
 from .orbits import (
     AU_KM, EARTH_IRRADIANCE_W_M2, G, generate_spin, irradiance_w_m2, moon_tidal_lock,
     orbital_period_days, planet_tidal_lock, planetshine_ratio, rayleigh, star_angular_diameter_deg,
@@ -289,8 +290,9 @@ def generate_planet(
     plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,
                            hill_radius_km=hill, age_years=age_years,
                            equilibrium_temperature_k=planet.equilibrium_temperature_k, events=events)
-    return replace(planet, moons=realize_moons(rng, planet, star, age_years, plan), rings=plan.rings,
-                   history=plan.events)
+    moons = realize_moons(rng, planet, star, age_years, plan)
+    rings = with_resonance_gaps(plan.rings, [(m.orbit.semi_major_axis_km / radius, m.mass_kg) for m in moons], mass)
+    return replace(planet, moons=moons, rings=rings, history=plan.events)
 
 
 def moon_atmosphere(rng: SeededRandom, variety: str, mass_kg: float, radius_km: float, temperature_k: float) -> Atmosphere:
@@ -374,10 +376,12 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
     return tuple(moons)
 
 
-def generate_system(seed: int, name: str, *, spectral_class: str | None = None, stellar_density: float = 1.0) -> StarSystem:
-    """`stellar_density` is the local star density relative to the solar neighbourhood (higher toward
-    the galactic centre); it scales interstellar captures and close encounters."""
+def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
+                    galaxy: GalacticSetting | None = None) -> StarSystem:
+    """Without `galaxy`, the system is placed at a random disk position; its local star density
+    then scales interstellar captures and close encounters, and its sky follows from the position."""
     rng = SeededRandom(seed, name)
+    setting = galaxy or draw_setting(SeededRandom(seed, f"{name}/galaxy"))
     star = make_star(rng, f"{name} A", spectral_class)
     age = rng.uniform(1e9, 1e10)
     count = rng.randint(1, 6) if star.spectral_class == "M" else rng.randint(3, 9)
@@ -387,7 +391,6 @@ def generate_system(seed: int, name: str, *, spectral_class: str | None = None, 
     for index in range(count):
         planet_rng = SeededRandom(seed, f"{name}/{index}")
         planets.append(generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}", age_years=age,
-                                       stellar_density=stellar_density))
+                                       stellar_density=setting.stellar_density))
         distance *= rng.uniform(1.4, 2.2)
-    return StarSystem(name=name, seed=seed, age_years=age, star=star, planets=tuple(planets),
-                      stellar_density=stellar_density)
+    return StarSystem(name=name, seed=seed, age_years=age, star=star, planets=tuple(planets), galaxy=setting)

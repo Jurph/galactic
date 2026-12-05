@@ -15,6 +15,7 @@ from typing import Any
 from .generate import (
     blackbody_rgb, build_atmosphere, composition_from, generate_moon, generate_planet, NO_ATMOSPHERE,
 )
+from .galaxy import setting_from_catalog
 from .model import Rings, Star, StarSystem
 from .procgen import SeededRandom, calculate_equilibrium_temperature
 
@@ -42,7 +43,8 @@ CATALOG_MOON_ORIGIN = {
 # Saturn: D ring to A ring outer edge, mass from Cassini (Iess et al. 2019). Jupiter: halo + main ring.
 # Uranus: ring 6 to the ε ring, very dark. Neptune: Galle to Adams ring, dusty.
 CATALOG_RINGS = {
-    "Saturn": Rings("unknown", "ice", 1.11, 2.27, 1.0, 1.54e19, 0.5, None),
+    # Gaps: Cassini Division (Mimas 2:1; 117,580–122,170 km) and the Encke Gap (cleared by Pan).
+    "Saturn": Rings("unknown", "ice", 1.11, 2.27, 1.0, 1.54e19, 0.5, None, ((1.99, 0.076, 0.9), (2.217, 0.006, 1.0))),
     "Jupiter": Rings("unknown", "dust", 1.29, 1.81, 1e-6, 1e14, 0.05, None),
     "Uranus": Rings("unknown", "rock", 1.64, 2.00, 0.01, 1e16, 0.02, None),
     "Neptune": Rings("unknown", "dust", 1.69, 2.54, 1e-4, 1e16, 0.05, None),
@@ -112,6 +114,8 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
     for system in root.iter("system"):
         system_name = system.findtext("name") or "?"
         age = _float(system, "system_age_years") or 4.6e9
+        coordinates = [_float(system, f"galactic_{axis}_ly") for axis in "xyz"]
+        galaxy = setting_from_catalog(*coordinates) if None not in coordinates else None
         for star_node in system.findall("star"):
             star = _star(star_node)
             planets = []
@@ -142,7 +146,8 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                                                origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
                                                known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq)))
                 planets.append(replace(planet, moons=tuple(moons), rings=CATALOG_RINGS.get(name)))
-            systems.append(StarSystem(name=system_name, seed=seed, age_years=age, star=star, planets=tuple(planets)))
+            systems.append(StarSystem(name=system_name, seed=seed, age_years=age, star=star, planets=tuple(planets),
+                                      galaxy=galaxy))
     return tuple(systems)
 
 
