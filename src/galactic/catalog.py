@@ -13,9 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from .generate import (
-    blackbody_rgb, build_atmosphere, composition_from, generate_moon, generate_planet, NO_ATMOSPHERE,
+    blackbody_rgb, build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet,
+    NO_ATMOSPHERE,
 )
 from .galaxy import setting_from_catalog
+from .orbits import AU_KM
 from .model import Event, Rings, Star, StarSystem
 from .procgen import SeededRandom, calculate_equilibrium_temperature
 
@@ -37,6 +39,7 @@ CATALOG_MOON_ORIGIN = {
     "Titan": "native",
     **{name: "impact_debris" for name in ("Miranda", "Ariel", "Umbriel", "Titania", "Oberon")},
     "Triton": "captured",
+    "Charon": "impact_debris",
 }
 
 # Sol's ring systems (radii in planet equatorial radii; optical depth averaged over the ring area).
@@ -59,6 +62,35 @@ CATALOG_HISTORY = {
 # Surface clocks restarted from outside the bombardment: Triton's crater count says 10–100 Myr
 # (Schenk & Zahnle 2007), its capture tides melted it (time after formation, Myr).
 CATALOG_TIDAL_MELT_MYR = {"Triton": 4550.0}
+
+# J2000 mean elements (e, i°, mean longitude L°, longitude of perihelion ϖ°, ascending node Ω°) from JPL's
+# "Approximate Positions of the Planets" (Standish). Earth's node is undefined at i ≈ 0. Ceres: JPL
+# small-body database, rounded (its mean longitude is approximate).
+CATALOG_ORBITS = {
+    "Mercury": (0.20564, 7.005, 252.250, 77.458, 48.331),
+    "Venus": (0.00678, 3.395, 181.979, 131.602, 76.680),
+    "Earth": (0.01671, 0.0, 100.465, 102.938, 0.0),
+    "Mars": (0.09339, 1.850, 355.447, 336.056, 49.560),
+    "Jupiter": (0.04839, 1.304, 34.396, 14.728, 100.474),
+    "Saturn": (0.05386, 2.486, 49.954, 92.599, 113.662),
+    "Uranus": (0.04726, 0.773, 313.238, 170.954, 74.017),
+    "Neptune": (0.00859, 1.770, 304.880, 44.965, 131.784),
+    "Pluto": (0.24883, 17.140, 238.929, 224.069, 110.304),
+    "Ceres": (0.0758, 10.59, 160.0, 153.8, 80.3),
+}
+
+# Moons solar's file lacks. Charon (New Horizons; Stern et al. 2015): a giant-impact twin (Canup 2005),
+# mutually locked with Pluto.
+CATALOG_EXTRA_MOONS = {
+    "Pluto": ({
+        "name": "Charon", "semi_major_axis_km": 19_591.0, "type_code": "I", "mass_kg": 1.586e21, "radius_km": 606.0,
+        "density_kg_m3": 1702.0, "albedo": 0.25, "orbital_period_days": 6.387, "rotation_period_hours": 153.3,
+        "axial_tilt_deg": 0.0, "tidal_lock": "parent", "atmosphere": NO_ATMOSPHERE,
+        "composition": composition_from({"iron_content": 0.0, "ice_content": 0.45, "has_methane": False,
+                                         "has_sulfur": False, "water_coverage": 0.0, "carbon_content": 0.0,
+                                         "organic_haze": 0.0}),
+    },),
+}
 
 
 def _float(node: ET.Element, tag: str) -> float | None:
@@ -141,7 +173,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                 fallback_distance = distance * spacing.uniform(1.4, 2.2)
                 teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                         _float(planet_node, "albedo") or 0.3)
-                known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq)
+                known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq) | _orbit_elements(name)
                 density = galaxy.stellar_density if galaxy else 1.0
                 planet = generate_planet(rng, star, distance, name, age_years=age, known=known, with_moons=False,
                                          stellar_density=density, history=CATALOG_HISTORY.get(name, ()))
@@ -159,9 +191,42 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                                                origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
                                                known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq)))
                 planets.append(replace(planet, moons=tuple(moons), rings=CATALOG_RINGS.get(name)))
+            # solar lists dwarf planets as moons of the star itself.
+            for dwarf_node in star_node.findall("moon"):
+                planets.append(_dwarf_planet(dwarf_node, star, seed=seed, age=age,
+                                             density=galaxy.stellar_density if galaxy else 1.0))
+            planets.sort(key=lambda p: p.orbit.semi_major_axis_km)
             systems.append(StarSystem(name=system_name, seed=seed, age_years=age, star=star, planets=tuple(planets),
                                       galaxy=galaxy))
     return tuple(systems)
+
+
+def _orbit_elements(name: str) -> dict[str, float]:
+    if name not in CATALOG_ORBITS:
+        return {}
+    keys = ("eccentricity", "inclination_deg", "longitude_at_epoch_deg", "longitude_of_periapsis_deg",
+            "ascending_node_deg")
+    return dict(zip(keys, CATALOG_ORBITS[name]))
+
+
+def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, density: float):
+    name = node.findtext("name") or "?"
+    rng = SeededRandom(seed, f"catalog/{name}")
+    distance = (_float(node, "orbital_distance_km") or 0.0) / AU_KM
+    teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance, _float(node, "albedo") or 0.3)
+    known = _known_body(node, rng, is_moon=True, temperature_k=teq) | _orbit_elements(name)
+    known["variety"] = known.pop("type_code")
+    known.pop("tidal_lock")
+    dwarf = generate_dwarf_planet(rng, star, distance, name, age_years=age, known=known, stellar_density=density)
+    moons = []
+    for moon_known in CATALOG_EXTRA_MOONS.get(name, ()):
+        moon_name = moon_known["name"]
+        moon_rng = SeededRandom(seed, f"catalog/{name}/{moon_name}")
+        fields = {k: v for k, v in moon_known.items() if k not in ("name", "semi_major_axis_km")}
+        moons.append(generate_moon(moon_rng, dwarf, star, moon_known["semi_major_axis_km"], moon_name, age_years=age,
+                                   stellar_density=density, origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
+                                   known=fields))
+    return replace(dwarf, moons=tuple(moons))
 
 
 def find_body(systems: tuple[StarSystem, ...], name: str):

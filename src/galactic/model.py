@@ -32,13 +32,16 @@ class Star:
 
 @dataclass(frozen=True, slots=True)
 class Orbit:
-    """Orbit around the body's primary (the star for planets, the planet for moons)."""
+    """Orbit around the body's primary (the star for planets, the planet for moons). Angles are measured in
+    the reference plane (the system's invariable plane; for Sol, the ecliptic)."""
 
     semi_major_axis_km: float
     period_days: float
     eccentricity: float
     inclination_deg: float
-    longitude_at_epoch_deg: float  # where the body sits on its orbit at t=0 (orbital phase)
+    longitude_at_epoch_deg: float  # mean longitude at t=0: where the body sits on its orbit (orbital phase)
+    longitude_of_periapsis_deg: float  # ϖ = Ω + ω: where the orbit comes closest
+    ascending_node_deg: float  # Ω: where the orbit climbs through the reference plane
 
 
 @dataclass(frozen=True, slots=True)

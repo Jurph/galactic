@@ -107,12 +107,17 @@ system per star, and procgen never makes binaries. To work out:
 
 ## System view prototype (`prototypes/system-view.html`)
 
-Layout B (tilted orrery) is the keeper; shares `render-core.js` with the sandbox.
-- Orbits are drawn as circles in the ecliptic: no eccentricity or inclination yet (the data has
-  both, minus the longitude of perihelion and of the node).
+Layout B (tilted orrery) is the keeper; shares `render-core.js` (renderer and knob panel) with the sandbox.
+- Orbits are Keplerian ellipses with real tilts (Sol: J2000 elements; procgen: free periapsis and node).
+  Moons' elements are in the reference plane, not their planet's equator.
+- Pace is log-compressed (displayed period ∝ period^0.3): Kepler's second law survives, the third
+  doesn't.
+- Sol's pole orientations (`pole_longitude_deg`) are still procgen fill; IAU pole RA/Dec would fix
+  which way Saturn's rings and Uranus's poles face.
+- Body sizes swell and shrink with perspective as the camera moves; Jurph is weighing alternatives
+  (fixed screen size per zoom level, orthographic camera, distance-damped scaling).
 - The sky is a static backdrop; it doesn't pan with the camera.
 - At planet zoom the exaggerated star can fill much of the screen.
-- Saturn can read nearly edge-on: true for its pole against the default 28° camera pitch.
 
 ## Catalog data gaps (data/milkyway-v005.xml)
 

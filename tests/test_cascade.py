@@ -16,6 +16,18 @@ def catalog():
     return load_catalog()
 
 
+def test_sol_has_measured_orbits_and_its_dwarf_planets(catalog):
+    sol = next(s for s in catalog if s.name == "Sol System")
+    names = [p.name for p in sol.planets]
+    assert names.index("Ceres") == names.index("Mars") + 1 and names[-1] == "Pluto"  # in orbital order
+    pluto = find_body(catalog, "Pluto")
+    assert pluto.type_code == "DW" and [m.name for m in pluto.moons] == ["Charon"]
+    assert pluto.orbit.eccentricity == pytest.approx(0.249, abs=1e-3) and pluto.orbit.inclination_deg > 17
+    assert pluto.climate.surface_temperature_k == pytest.approx(40, abs=8)
+    mercury = find_body(catalog, "Mercury")
+    assert not {"eccentricity", "inclination_deg", "longitude_at_epoch_deg"} & set(mercury.estimated)
+
+
 def test_earth_has_temperate_oceans_polar_ice_and_life(catalog):
     earth = find_body(catalog, "Earth")
     assert earth.climate.surface_temperature_k == pytest.approx(288, abs=3)

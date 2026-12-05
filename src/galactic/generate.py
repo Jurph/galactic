@@ -297,6 +297,10 @@ def generate_planet(
         eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.05, 0.6)),
         inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 2))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
+        # Orientation is free: periapses and nodes scatter around the circle (eccentricities are Rayleigh
+        # σ ≈ 0.05 and mutual inclinations ~1–2° in multi-planet systems: Van Eylen 2019, Fabrycky 2014).
+        longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
+        ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
     lock = inputs.pick("tidal_lock", lambda: planet_tidal_lock(distance_au, mass, radius, star, age_years))
     drawn_spin = generate_spin(rng, kind="planet", type_code=ptype, lock=lock, orbital_period_days_=orbit.period_days,
@@ -385,6 +389,8 @@ def generate_moon(
         inclination_deg=inputs.pick("inclination_deg", lambda: inclination_deg if inclination_deg is not None
                                     else abs(rng.gauss(0, 1))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
+        longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
+        ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
     lock = inputs.pick("tidal_lock", lambda: moon_tidal_lock(semi_major_axis_km, planet.radius_km))
     drawn_spin = generate_spin(rng, kind="moon", type_code=variety, lock=lock, orbital_period_days_=orbit.period_days)
@@ -402,6 +408,49 @@ def generate_moon(
         estimated=tuple(inputs.estimated), stellar_density=stellar_density, surface_reset_myr=tidal_melt_myr,
     )
     return replace(moon, origin=origin)
+
+
+def generate_dwarf_planet(
+    rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float, known: dict[str, Any],
+    stellar_density: float = 1.0,
+) -> Body:
+    """A dwarf planet (Pluto, Ceres): a small body circling the star, built like a moon (its composition
+    class comes from the moon varieties) but lit and bombarded as a planet. Type code DW. Catalog only for
+    now; procgen will make them when belts and reservoirs become bodies (TODO)."""
+    inputs = _Inputs(known)
+    variety = known["variety"]
+    raw_composition = moon_raw_composition(rng, variety)
+    composition = inputs.pick("composition", lambda: composition_from(raw_composition))
+    mass, radius = known["mass_kg"], known["radius_km"]
+    density = inputs.pick("density_kg_m3", lambda: mass / (4 / 3 * math.pi * (radius * 1000) ** 3))
+    first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, 0.3)
+    atmosphere = inputs.pick("atmosphere", lambda: moon_atmosphere(rng, variety, mass, radius, first_teq))
+    albedo = inputs.pick("albedo", lambda: settle_albedo(
+        rng, pg.generate_albedo(rng, raw_composition, None, atmosphere.present), atmosphere, composition,
+        equilibrium_temperature_k=first_teq))
+    orbit = Orbit(
+        semi_major_axis_km=distance_au * AU_KM,
+        period_days=inputs.pick("orbital_period_days", lambda: orbital_period_days(distance_au * AU_KM, star.mass_kg)),
+        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.1, 0.6)),
+        inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 8))),
+        longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
+        longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
+        ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
+    )
+    drawn_spin = generate_spin(rng, kind="moon", type_code=variety, lock="none", orbital_period_days_=orbit.period_days)
+    spin = Spin(
+        rotation_period_hours=inputs.pick("rotation_period_hours", lambda: drawn_spin.rotation_period_hours),
+        axial_tilt_deg=inputs.pick("axial_tilt_deg", lambda: drawn_spin.axial_tilt_deg),
+        pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
+        tidal_lock="none",
+    )
+    return assemble(
+        rng=rng, name=name, kind="planet", type_code="DW", source="catalog", star=star, parent=None,
+        mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo, composition=composition,
+        atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
+        heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
+        estimated=tuple(inputs.estimated), stellar_density=stellar_density,
+    )
 
 
 def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float, plan: SatellitePlan,

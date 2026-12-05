@@ -8,10 +8,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | Venus | 45% | 17% | — |
 | Earth | 3% | 0% | atmosphere |
 | Mars | 12% | 0% | — |
-| Jupiter | 14% | 10% | — |
-| Saturn | 11% | 6% | — |
-| Uranus | 19% | 8% | — |
-| Neptune | 16% | 4% | largest_moon_share |
+| Jupiter | 14% | 8% | — |
+| Saturn | 10% | 6% | — |
+| Uranus | 18% | 8% | — |
+| Neptune | 16% | 4% | — |
 | Luna | 28% | 32% | surface_temp_k |
 | Io | 36% | 22% | — |
 | Europa | 44% | 20% | surface_temp_k |
@@ -19,7 +19,7 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | Callisto | 0% | 0% | albedo, surface_temp_k |
 | Titan | 8% | 2% | radius_km, density_kg_m3, albedo |
 | Enceladus | 20% | 10% | density_kg_m3, albedo |
-| Triton | 3% | 0% | mass_kg, radius_km, largest_basin_frac, origin |
+| Triton | 4% | 0% | mass_kg, radius_km, largest_basin_frac, origin |
 
 ## Mercury — open book (likeness 18%)
 
@@ -32,12 +32,12 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | NONE | NONE 74%, CO2_THICK 26% | 0.73 | ok |
 | pressure_bar | 0 | 0 – 87.7 | 0.37 | ok |
 | surface_temp_k | 440 | 433 – 998 | 0.72 | ok |
-| largest_basin_frac | 0.32 | 0 – 1.21 | 0.53 | ok |
-| rotation_h | 1.41e+03 | 724 – 6.04e+03 | 0.35 | ok |
-| axial_tilt_deg | 0.034 | 0.105 – 180 | 0.01 | edge |
+| largest_basin_frac | 0.32 | 0 – 1.24 | 0.51 | ok |
+| rotation_h | 1.41e+03 | 714 – 5.75e+03 | 0.32 | ok |
+| axial_tilt_deg | 0.034 | 0.127 – 180 | 0.01 | edge |
 | major_moons | 0 | 0 – 1 | 0.43 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.37 | ok |
-| moon_mass_ratio | 0 | 0 – 6.16e-03 | 0.37 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.38 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0106 | 0.38 | ok |
 | massive_rings | False | False 100% | 1.00 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -52,12 +52,12 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | CO2_THICK | CO2_THICK 96%, NONE 4% | 0.96 | ok |
 | pressure_bar | 92 | 51.8 – 97.7 | 0.86 | ok |
 | surface_temp_k | 737 | 632 – 782 | 0.66 | ok |
-| largest_basin_frac | 0 | 0 – 0.215 | 0.36 | ok |
-| rotation_h | 5.83e+03 | 1.77e+03 – 1.46e+04 | 0.54 | ok |
-| axial_tilt_deg | 177 | 0.125 – 180 | 0.75 | ok |
+| largest_basin_frac | 0 | 0 – 0.226 | 0.37 | ok |
+| rotation_h | 5.83e+03 | 1.85e+03 – 1.43e+04 | 0.54 | ok |
+| axial_tilt_deg | 177 | 0.0668 – 180 | 0.75 | ok |
 | major_moons | 0 | 0 – 1 | 0.28 | ok |
 | largest_moon_share | 0 | 0 – 1 | 0.13 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0176 | 0.13 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0208 | 0.13 | ok |
 | massive_rings | False | False 100% | 1.00 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -72,12 +72,12 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | N2_O2 | CO2_THIN 56%, N2 36%, NONE 4% | 0.04 | miss |
 | pressure_bar | 1.01 | 1.51e-03 – 1.56 | 0.76 | ok |
 | surface_temp_k | 288 | 243 – 307 | 0.88 | ok |
-| largest_basin_frac | 0 | 0 – 0.176 | 0.40 | ok |
-| rotation_h | 23.9 | 7.94 – 110 | 0.48 | ok |
-| axial_tilt_deg | 23.4 | 3.42 – 135 | 0.37 | ok |
-| major_moons | 1 | 0 – 1 | 0.81 | ok |
-| largest_moon_share | 1 | 0 – 1 | 0.82 | ok |
-| moon_mass_ratio | 0.0123 | 0 – 0.0161 | 0.93 | ok |
+| largest_basin_frac | 0 | 0 – 0.156 | 0.40 | ok |
+| rotation_h | 23.9 | 5.3 – 119 | 0.50 | ok |
+| axial_tilt_deg | 23.4 | 4.05 – 126 | 0.30 | ok |
+| major_moons | 1 | 0 – 1 | 0.77 | ok |
+| largest_moon_share | 1 | 0 – 1 | 0.81 | ok |
+| moon_mass_ratio | 0.0123 | 0 – 0.0255 | 0.87 | ok |
 | massive_rings | False | False 100% | 1.00 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -92,12 +92,12 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | CO2_THIN | CO2_THIN 70%, NONE 30% | 0.70 | ok |
 | pressure_bar | 6.00e-03 | 0 – 0.0192 | 0.46 | ok |
 | surface_temp_k | 210 | 194 – 221 | 0.61 | ok |
-| largest_basin_frac | 0.49 | 0 – 1.19 | 0.81 | ok |
-| rotation_h | 24.6 | 5.32 – 109 | 0.51 | ok |
-| axial_tilt_deg | 25.2 | 1.73 – 126 | 0.47 | ok |
+| largest_basin_frac | 0.49 | 0 – 1.06 | 0.82 | ok |
+| rotation_h | 24.6 | 6.19 – 118 | 0.46 | ok |
+| axial_tilt_deg | 25.2 | 1.43 – 114 | 0.53 | ok |
 | major_moons | 0 | 0 – 1 | 0.35 | ok |
-| largest_moon_share | 0.88 | 0 – 1 | 0.58 | ok |
-| moon_mass_ratio | 1.90e-08 | 0 – 0.014 | 0.59 | ok |
+| largest_moon_share | 0.88 | 0 – 1 | 0.61 | ok |
+| moon_mass_ratio | 1.90e-08 | 0 – 0.0189 | 0.61 | ok |
 | massive_rings | False | False 100% | 1.00 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -111,16 +111,16 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.503 | 0.309 – 0.503 | 0.94 | ok |
 | atmosphere | H2_HE | H2_HE 100% | 1.00 | ok |
 | pressure_bar | 8.4 | 0.709 – 9.62 | 0.81 | ok |
-| surface_temp_k | 165 | 144 – 308 | 0.42 | ok |
-| rotation_h | 9.93 | 9.4 – 17.7 | 0.10 | ok |
-| axial_tilt_deg | 3.13 | 1.31 – 30.4 | 0.17 | ok |
-| major_moons | 4 | 2 – 6 | 0.51 | ok |
-| largest_moon_share | 0.377 | 0.243 – 0.994 | 0.56 | ok |
-| moon_mass_ratio | 2.07e-04 | 5.39e-05 – 2.72e-04 | 0.79 | ok |
-| massive_rings | False | False 72%, True 28% | 0.71 | ok |
-| retrograde_major_moon | False | False 98%, True 2% | 0.98 | ok |
+| surface_temp_k | 165 | 143 – 306 | 0.45 | ok |
+| rotation_h | 9.93 | 9.69 – 17.4 | 0.07 | ok |
+| axial_tilt_deg | 3.13 | 1.55 – 31.1 | 0.16 | ok |
+| major_moons | 4 | 2 – 6 | 0.53 | ok |
+| largest_moon_share | 0.377 | 0.236 – 0.993 | 0.47 | ok |
+| moon_mass_ratio | 2.07e-04 | 5.28e-05 – 2.66e-04 | 0.82 | ok |
+| massive_rings | False | False 68%, True 32% | 0.69 | ok |
+| retrograde_major_moon | False | False 98%, True 2% | 0.97 | ok |
 
-## Saturn — open book (likeness 11%)
+## Saturn — open book (likeness 10%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -130,16 +130,16 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.499 | 0.312 – 0.502 | 0.95 | ok |
 | atmosphere | H2_HE | H2_HE 100% | 1.00 | ok |
 | pressure_bar | 3.55 | 0.912 – 9.27 | 0.32 | ok |
-| surface_temp_k | 134 | 110 – 320 | 0.34 | ok |
-| rotation_h | 10.7 | 9.34 – 17.4 | 0.23 | ok |
-| axial_tilt_deg | 26.7 | 1.31 – 34.3 | 0.88 | ok |
-| major_moons | 6 | 2 – 7 | 0.85 | ok |
-| largest_moon_share | 0.957 | 0.255 – 0.994 | 0.76 | ok |
-| moon_mass_ratio | 2.47e-04 | 5.19e-05 – 2.58e-04 | 0.92 | ok |
+| surface_temp_k | 134 | 112 – 303 | 0.34 | ok |
+| rotation_h | 10.7 | 9.57 – 17.7 | 0.20 | ok |
+| axial_tilt_deg | 26.7 | 1.15 – 33 | 0.90 | ok |
+| major_moons | 6 | 3 – 7 | 0.87 | ok |
+| largest_moon_share | 0.957 | 0.247 – 0.99 | 0.78 | ok |
+| moon_mass_ratio | 2.47e-04 | 5.18e-05 – 2.52e-04 | 0.95 | ok |
 | massive_rings | True | False 70%, True 30% | 0.30 | ok |
-| retrograde_major_moon | False | False 82%, True 18% | 0.81 | ok |
+| retrograde_major_moon | False | False 82%, True 18% | 0.82 | ok |
 
-## Uranus — open book (likeness 19%)
+## Uranus — open book (likeness 18%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -149,14 +149,14 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.51 | 0.349 – 0.604 | 0.69 | ok |
 | atmosphere | H2_HE | H2_HE 100% | 1.00 | ok |
 | pressure_bar | 8.58 | 0.668 – 9.41 | 0.91 | ok |
-| surface_temp_k | 76 | 71.4 – 111 | 0.30 | ok |
-| rotation_h | 17.2 | 13.4 – 19.7 | 0.55 | ok |
-| axial_tilt_deg | 97.8 | 3.33 – 121 | 0.92 | ok |
-| major_moons | 5 | 2 – 6 | 0.80 | ok |
-| largest_moon_share | 0.375 | 0.254 – 0.634 | 0.49 | ok |
-| moon_mass_ratio | 1.04e-04 | 3.55e-05 – 2.41e-04 | 0.59 | ok |
-| massive_rings | False | False 90%, True 10% | 0.91 | ok |
-| retrograde_major_moon | False | False 92%, True 8% | 0.92 | ok |
+| surface_temp_k | 76 | 70.7 – 123 | 0.29 | ok |
+| rotation_h | 17.2 | 13.4 – 19.7 | 0.69 | ok |
+| axial_tilt_deg | 97.8 | 3.16 – 109 | 0.93 | ok |
+| major_moons | 5 | 2 – 6 | 0.82 | ok |
+| largest_moon_share | 0.375 | 0.254 – 0.683 | 0.45 | ok |
+| moon_mass_ratio | 1.04e-04 | 3.38e-05 – 2.53e-04 | 0.58 | ok |
+| massive_rings | False | False 92%, True 8% | 0.92 | ok |
+| retrograde_major_moon | False | False 91%, True 9% | 0.91 | ok |
 
 ## Neptune — open book (likeness 16%)
 
@@ -168,14 +168,14 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.41 | 0.383 – 0.612 | 0.15 | ok |
 | atmosphere | H2_HE | H2_HE 100% | 1.00 | ok |
 | pressure_bar | 9.24 | 0.706 – 9.71 | 0.91 | ok |
-| surface_temp_k | 72 | 58 – 106 | 0.60 | ok |
-| rotation_h | 16.1 | 13.6 – 19.8 | 0.42 | ok |
-| axial_tilt_deg | 28.3 | 2.72 – 103 | 0.57 | ok |
-| major_moons | 2 | 2 – 7 | 0.04 | edge |
-| largest_moon_share | 0.995 | 0.252 – 0.679 | 1.00 | miss |
-| moon_mass_ratio | 2.09e-04 | 3.65e-05 – 2.62e-04 | 0.89 | ok |
-| massive_rings | False | False 90%, True 10% | 0.90 | ok |
-| retrograde_major_moon | True | False 75%, True 25% | 0.25 | ok |
+| surface_temp_k | 72 | 58.5 – 103 | 0.59 | ok |
+| rotation_h | 16.1 | 13.4 – 19.7 | 0.45 | ok |
+| axial_tilt_deg | 28.3 | 3.37 – 121 | 0.58 | ok |
+| major_moons | 2 | 2 – 7 | 0.05 | edge |
+| largest_moon_share | 0.995 | 0.255 – 0.685 | 0.99 | edge |
+| moon_mass_ratio | 2.09e-04 | 3.87e-05 – 2.60e-04 | 0.91 | ok |
+| massive_rings | False | False 95%, True 5% | 0.95 | ok |
+| retrograde_major_moon | True | False 78%, True 22% | 0.23 | edge |
 
 ## Luna — open book (likeness 28%)
 
@@ -257,8 +257,8 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.22 | 0.224 – 0.534 | 0.00 | miss |
 | atmosphere | N2_CH4 | NONE 52%, N2_CH4 48% | 0.48 | ok |
 | pressure_bar | 1.47 | 0 – 1.93 | 0.73 | ok |
-| surface_temp_k | 94 | 74.6 – 95.5 | 0.77 | ok |
-| largest_basin_frac | 0.083 | 0 – 0.946 | 0.40 | ok |
+| surface_temp_k | 94 | 74.6 – 95.6 | 0.77 | ok |
+| largest_basin_frac | 0.083 | 0 – 0.946 | 0.39 | ok |
 | origin | native | native 100%, captured 0% | 0.99 | ok |
 
 ## Enceladus — open book (likeness 20%)
@@ -272,21 +272,21 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
 | surface_temp_k | 75 | 65.1 – 74.2 | 0.97 | edge |
-| largest_basin_frac | 0.08 | 0 – 1.31 | 0.39 | ok |
+| largest_basin_frac | 0.08 | 0 – 1.31 | 0.38 | ok |
 
-## Triton — open book (likeness 3%)
+## Triton — open book (likeness 4%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
-| mass_kg | 2.14e+22 | 7.85e+20 – 1.07e+22 | 1.00 | miss |
-| radius_km | 1.35e+03 | 436 – 1.03e+03 | 1.00 | miss |
-| density_kg_m3 | 2.06e+03 | 1.74e+03 – 2.8e+03 | 0.29 | ok |
-| albedo | 0.76 | 0.61 – 0.834 | 0.68 | ok |
+| mass_kg | 2.14e+22 | 8.07e+20 – 1.07e+22 | 1.00 | miss |
+| radius_km | 1.35e+03 | 435 – 1.02e+03 | 1.00 | miss |
+| density_kg_m3 | 2.06e+03 | 1.74e+03 – 2.79e+03 | 0.29 | ok |
+| albedo | 0.76 | 0.61 – 0.835 | 0.69 | ok |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 38 | 32.5 – 40.2 | 0.65 | ok |
-| largest_basin_frac | 0 | 0.211 – 1.18 | 0.00 | miss |
-| origin | captured | impact_debris 52%, native 48%, captured 0% | 0.01 | miss |
+| surface_temp_k | 38 | 32.5 – 40.2 | 0.67 | ok |
+| largest_basin_frac | 0 | 0.223 – 1.16 | 0.00 | miss |
+| origin | captured | impact_debris 52%, native 47%, captured 1% | 0.01 | miss |
 
 ## Mercury — closed book (likeness 4%)
 
@@ -300,13 +300,13 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | NONE | CO2_THICK 64%, NONE 25%, H2_HE 12% | 0.25 | ok |
 | pressure_bar | 0 | 0 – 96.3 | 0.12 | ok |
 | surface_temp_k | 440 | 435 – 1.04e+03 | 0.23 | ok |
-| largest_basin_frac | 0.32 | 0 – 0.595 | 0.91 | ok |
-| rotation_h | 1.41e+03 | 14.5 – 5.32e+03 | 0.41 | ok |
-| axial_tilt_deg | 0.034 | 0.144 – 180 | 0.01 | miss |
-| major_moons | 0 | 0 – 3 | 0.35 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.17 | ok |
-| moon_mass_ratio | 0 | 0 – 6.91e-03 | 0.17 | ok |
-| massive_rings | False | False 99%, True 1% | 0.99 | ok |
+| largest_basin_frac | 0.32 | 0 – 0.62 | 0.92 | ok |
+| rotation_h | 1.41e+03 | 14.5 – 5.5e+03 | 0.41 | ok |
+| axial_tilt_deg | 0.034 | 0.147 – 180 | 0.02 | edge |
+| major_moons | 0 | 0 – 3 | 0.37 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.16 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0101 | 0.16 | ok |
+| massive_rings | False | False 98%, True 2% | 0.97 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
 ## Venus — closed book (likeness 17%)
@@ -321,13 +321,13 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | atmosphere | CO2_THICK | CO2_THICK 82%, H2_HE 12%, NONE 7% | 0.81 | ok |
 | pressure_bar | 92 | 0 – 96.9 | 0.86 | ok |
 | surface_temp_k | 737 | 321 – 776 | 0.78 | ok |
-| largest_basin_frac | 0 | 0 – 0.229 | 0.42 | ok |
-| rotation_h | 5.83e+03 | 14.1 – 1.47e+04 | 0.59 | ok |
-| axial_tilt_deg | 177 | 0.0983 – 180 | 0.70 | ok |
+| largest_basin_frac | 0 | 0 – 0.222 | 0.42 | ok |
+| rotation_h | 5.83e+03 | 15.4 – 1.41e+04 | 0.55 | ok |
+| axial_tilt_deg | 177 | 0.0933 – 180 | 0.71 | ok |
 | major_moons | 0 | 0 – 4 | 0.24 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.06 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0215 | 0.06 | ok |
-| massive_rings | False | False 100% | 1.00 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.08 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0193 | 0.08 | ok |
+| massive_rings | False | False 99%, True 1% | 0.99 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
 ## Earth — closed book (likeness 0%)
@@ -341,13 +341,13 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.306 | 0.132 – 0.496 | 0.30 | ok |
 | atmosphere | N2_O2 | CO2_THIN 42%, N2 30%, H2_HE 20% | 0.01 | miss |
 | pressure_bar | 1.01 | 0 – 7.15 | 0.61 | ok |
-| surface_temp_k | 288 | 240 – 341 | 0.72 | ok |
-| largest_basin_frac | 0 | 0 – 0.335 | 0.41 | ok |
-| rotation_h | 23.9 | 7.52 – 90.8 | 0.53 | ok |
-| axial_tilt_deg | 23.4 | 2.43 – 134 | 0.40 | ok |
-| major_moons | 1 | 0 – 5 | 0.69 | ok |
-| largest_moon_share | 1 | 0 – 1 | 0.84 | ok |
-| moon_mass_ratio | 0.0123 | 0 – 0.0167 | 0.89 | ok |
+| surface_temp_k | 288 | 240 – 344 | 0.72 | ok |
+| largest_basin_frac | 0 | 0 – 0.267 | 0.42 | ok |
+| rotation_h | 23.9 | 7.31 – 107 | 0.53 | ok |
+| axial_tilt_deg | 23.4 | 3.96 – 134 | 0.34 | ok |
+| major_moons | 1 | 0 – 4 | 0.68 | ok |
+| largest_moon_share | 1 | 0 – 1 | 0.87 | ok |
+| moon_mass_ratio | 0.0123 | 0 – 0.0172 | 0.92 | ok |
 | massive_rings | False | False 98%, True 2% | 0.98 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -362,17 +362,17 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.25 | 0.115 – 0.544 | 0.19 | ok |
 | atmosphere | CO2_THIN | H2_HE 40%, CO2_THIN 38%, NONE 22% | 0.38 | ok |
 | pressure_bar | 6.00e-03 | 0 – 8.96 | 0.30 | ok |
-| surface_temp_k | 210 | 192 – 273 | 0.42 | ok |
+| surface_temp_k | 210 | 192 – 275 | 0.42 | ok |
 | largest_basin_frac | 0.49 | 0 – 0.76 | 0.87 | ok |
-| rotation_h | 24.6 | 4.84 – 101 | 0.70 | ok |
-| axial_tilt_deg | 25.2 | 1.86 – 119 | 0.50 | ok |
+| rotation_h | 24.6 | 5.35 – 86.4 | 0.63 | ok |
+| axial_tilt_deg | 25.2 | 2.36 – 119 | 0.56 | ok |
 | major_moons | 0 | 0 – 5 | 0.23 | ok |
-| largest_moon_share | 0.88 | 0 – 1 | 0.68 | ok |
-| moon_mass_ratio | 1.90e-08 | 0 – 0.0102 | 0.45 | ok |
-| massive_rings | False | False 95%, True 5% | 0.95 | ok |
+| largest_moon_share | 0.88 | 0 – 1 | 0.69 | ok |
+| moon_mass_ratio | 1.90e-08 | 0 – 0.0134 | 0.46 | ok |
+| massive_rings | False | False 96%, True 4% | 0.95 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
-## Jupiter — closed book (likeness 10%)
+## Jupiter — closed book (likeness 8%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -383,13 +383,13 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.503 | 0.26 – 0.592 | 0.80 | ok |
 | atmosphere | H2_HE | H2_HE 94%, NONE 6% | 0.94 | ok |
 | pressure_bar | 8.4 | 0 – 9.67 | 0.86 | ok |
-| surface_temp_k | 165 | 118 – 247 | 0.81 | ok |
-| rotation_h | 9.93 | 9.67 – 56.3 | 0.09 | ok |
-| axial_tilt_deg | 3.13 | 2.27 – 98.4 | 0.07 | ok |
-| major_moons | 4 | 0 – 5 | 0.69 | ok |
-| largest_moon_share | 0.377 | 0 – 1 | 0.40 | ok |
-| moon_mass_ratio | 2.07e-04 | 0 – 2.97e-04 | 0.86 | ok |
-| massive_rings | False | False 82%, True 18% | 0.81 | ok |
+| surface_temp_k | 165 | 118 – 249 | 0.82 | ok |
+| rotation_h | 9.93 | 9.65 – 47.9 | 0.08 | ok |
+| axial_tilt_deg | 3.13 | 1.03 – 107 | 0.10 | ok |
+| major_moons | 4 | 0 – 5 | 0.65 | ok |
+| largest_moon_share | 0.377 | 0 – 1 | 0.43 | ok |
+| moon_mass_ratio | 2.07e-04 | 0 – 4.23e-03 | 0.86 | ok |
+| massive_rings | False | False 77%, True 23% | 0.77 | ok |
 | retrograde_major_moon | False | False 98%, True 2% | 0.98 | ok |
 
 ## Saturn — closed book (likeness 6%)
@@ -403,14 +403,14 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.499 | 0.199 – 0.569 | 0.82 | ok |
 | atmosphere | H2_HE | H2_HE 92%, NONE 8% | 0.92 | ok |
 | pressure_bar | 3.55 | 0 – 9.31 | 0.41 | ok |
-| surface_temp_k | 134 | 86.6 – 264 | 0.72 | ok |
-| rotation_h | 10.7 | 9.48 – 50 | 0.12 | ok |
-| axial_tilt_deg | 26.7 | 1.35 – 119 | 0.73 | ok |
-| major_moons | 6 | 0 – 6 | 0.93 | ok |
+| surface_temp_k | 134 | 86.6 – 279 | 0.69 | ok |
+| rotation_h | 10.7 | 9.58 – 47.7 | 0.12 | ok |
+| axial_tilt_deg | 26.7 | 1.42 – 107 | 0.71 | ok |
+| major_moons | 6 | 0 – 6 | 0.92 | ok |
 | largest_moon_share | 0.957 | 0 – 1 | 0.80 | ok |
-| moon_mass_ratio | 2.47e-04 | 0 – 4.70e-03 | 0.84 | ok |
-| massive_rings | True | False 86%, True 14% | 0.14 | edge |
-| retrograde_major_moon | False | False 92%, True 8% | 0.92 | ok |
+| moon_mass_ratio | 2.47e-04 | 0 – 5.13e-03 | 0.84 | ok |
+| massive_rings | True | False 84%, True 16% | 0.15 | edge |
+| retrograde_major_moon | False | False 94%, True 6% | 0.94 | ok |
 
 ## Uranus — closed book (likeness 8%)
 
@@ -423,14 +423,14 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.51 | 0.133 – 0.597 | 0.81 | ok |
 | atmosphere | H2_HE | H2_HE 85%, NONE 15% | 0.85 | ok |
 | pressure_bar | 8.58 | 0 – 9.17 | 0.91 | ok |
-| surface_temp_k | 76 | 59.7 – 261 | 0.30 | ok |
-| rotation_h | 17.2 | 10 – 33.1 | 0.72 | ok |
-| axial_tilt_deg | 97.8 | 1.64 – 89.2 | 0.97 | edge |
-| major_moons | 5 | 0 – 9 | 0.64 | ok |
-| largest_moon_share | 0.375 | 0 – 0.976 | 0.58 | ok |
-| moon_mass_ratio | 1.04e-04 | 0 – 2.51e-04 | 0.57 | ok |
-| massive_rings | False | False 84%, True 16% | 0.84 | ok |
-| retrograde_major_moon | False | False 72%, True 28% | 0.72 | ok |
+| surface_temp_k | 76 | 59.7 – 265 | 0.32 | ok |
+| rotation_h | 17.2 | 9.93 – 39 | 0.68 | ok |
+| axial_tilt_deg | 97.8 | 0.96 – 94 | 0.95 | edge |
+| major_moons | 5 | 0 – 9 | 0.59 | ok |
+| largest_moon_share | 0.375 | 0 – 0.968 | 0.58 | ok |
+| moon_mass_ratio | 1.04e-04 | 0 – 2.54e-04 | 0.55 | ok |
+| massive_rings | False | False 90%, True 10% | 0.90 | ok |
+| retrograde_major_moon | False | False 74%, True 26% | 0.73 | ok |
 
 ## Neptune — closed book (likeness 4%)
 
@@ -443,14 +443,14 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.41 | 0.114 – 0.803 | 0.55 | ok |
 | atmosphere | H2_HE | NONE 50%, H2_HE 46%, N2_CH4 4% | 0.46 | ok |
 | pressure_bar | 9.24 | 0 – 9.24 | 0.95 | ok |
-| surface_temp_k | 72 | 34.3 – 192 | 0.70 | ok |
-| rotation_h | 16.1 | 6.2 – 68.3 | 0.48 | ok |
-| axial_tilt_deg | 28.3 | 0.819 – 92.9 | 0.77 | ok |
+| surface_temp_k | 72 | 34.3 – 195 | 0.70 | ok |
+| rotation_h | 16.1 | 7.41 – 76.6 | 0.45 | ok |
+| axial_tilt_deg | 28.3 | 1.33 – 80.7 | 0.79 | ok |
 | major_moons | 2 | 0 – 9 | 0.56 | ok |
-| largest_moon_share | 0.995 | 0 – 0.983 | 0.96 | edge |
-| moon_mass_ratio | 2.09e-04 | 0 – 2.36e-04 | 0.93 | ok |
-| massive_rings | False | False 92%, True 8% | 0.92 | ok |
-| retrograde_major_moon | True | False 82%, True 18% | 0.18 | edge |
+| largest_moon_share | 0.995 | 0 – 0.977 | 0.96 | edge |
+| moon_mass_ratio | 2.09e-04 | 0 – 2.23e-04 | 0.94 | ok |
+| massive_rings | False | False 91%, True 9% | 0.91 | ok |
+| retrograde_major_moon | True | False 78%, True 22% | 0.22 | edge |
 
 ## Luna — closed book (likeness 32%)
 
@@ -560,13 +560,13 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
-| type | I | R 64%, I 26%, O 6% | 0.26 | ok |
-| mass_kg | 2.14e+22 | 7.08e+20 – 1.02e+22 | 1.00 | miss |
-| radius_km | 1.35e+03 | 367 – 950 | 1.00 | miss |
-| density_kg_m3 | 2.06e+03 | 1.97e+03 – 4.16e+03 | 0.07 | ok |
-| albedo | 0.76 | 0.0869 – 0.817 | 0.87 | ok |
-| atmosphere | NONE | NONE 100% | 1.00 | ok |
+| type | I | R 60%, I 28%, O 8% | 0.28 | ok |
+| mass_kg | 2.14e+22 | 6.33e+20 – 1.00e+22 | 0.99 | miss |
+| radius_km | 1.35e+03 | 362 – 950 | 1.00 | miss |
+| density_kg_m3 | 2.06e+03 | 1.95e+03 – 4.22e+03 | 0.09 | ok |
+| albedo | 0.76 | 0.0854 – 0.813 | 0.87 | ok |
+| atmosphere | NONE | NONE 100%, N2_CH4 0% | 0.99 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
 | surface_temp_k | 38 | 33.4 – 49.7 | 0.20 | ok |
-| largest_basin_frac | 0 | 0.168 – 1.28 | 0.01 | edge |
-| origin | captured | native 51%, impact_debris 46%, captured 4% | 0.04 | miss |
+| largest_basin_frac | 0 | 0.162 – 1.28 | 0.02 | edge |
+| origin | captured | native 51%, impact_debris 45%, captured 4% | 0.04 | miss |

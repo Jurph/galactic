@@ -238,6 +238,8 @@ def run(draws: int = 200) -> list[Result]:
     results = []
     for closed_book in (False, True):
         for planet in sol.planets:
+            if planet.type_code == "DW":  # procgen doesn't make dwarf planets yet: nothing to grade against
+                continue
             results.append(exam_planet(planet, sol.star, sol.age_years, draws, closed_book))
         for name in EXAM_MOONS:
             moon = find_body((sol,), name)

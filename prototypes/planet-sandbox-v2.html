@@ -108,36 +108,7 @@ function saveHash() {
   history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify({ knobs: diff, system: currentSystem, body: bodies[selected] && bodies[selected].name })));
 }
 
-function buildKnobs() {
-  const root = document.getElementById('knobs'); root.innerHTML = '';
-  KNOBS.forEach(([group, items], gi) => {
-    const det = document.createElement('details'); det.open = gi < 3;
-    det.innerHTML = `<summary>${group}</summary>`;
-    for (const item of items) {
-      const [key, label] = item;
-      const row = document.createElement('div'); row.className = 'row';
-      const lab = document.createElement('label'); lab.textContent = label; lab.title = item[item.length - 1] || label;
-      let input; const out = document.createElement('output');
-      if (item.length === 3) {
-        input = document.createElement('input'); input.type = 'color'; input.value = knobs[key];
-        input.oninput = () => { knobs[key] = input.value; changed(); };
-      } else if (Array.isArray(item[2])) {
-        input = document.createElement('select');
-        item[2].forEach((o, i) => { const op = document.createElement('option'); op.value = i; op.textContent = o; input.appendChild(op); });
-        input.value = knobs[key];
-        input.onchange = () => { knobs[key] = +input.value; changed(); };
-      } else {
-        const [, , min, max, step] = item;
-        input = document.createElement('input'); input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = knobs[key];
-        out.textContent = knobs[key];
-        input.oninput = () => { knobs[key] = +input.value; out.textContent = input.value; changed(); };
-        if (item[6]) lab.title = item[6];
-      }
-      row.append(lab, input, out); det.appendChild(row);
-    }
-    root.appendChild(det);
-  });
-}
+function buildKnobs() { buildKnobPanel(document.getElementById('knobs'), changed); }
 
 function buildSystemSelect() {
   const sel = document.getElementById('systemSel');

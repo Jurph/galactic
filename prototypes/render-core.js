@@ -866,6 +866,38 @@ function renderBody(body, w, h, opts) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
+// The knob sidebar: one row per knob, grouped and collapsible; edits write the page's `knobs` and call onChange.
+function buildKnobPanel(root, onChange) {
+  root.innerHTML = '';
+  KNOBS.forEach(([group, items], gi) => {
+    const det = document.createElement('details'); det.open = gi < 3;
+    det.innerHTML = `<summary>${group}</summary>`;
+    for (const item of items) {
+      const [key, label] = item;
+      const row = document.createElement('div'); row.className = 'row';
+      const lab = document.createElement('label'); lab.textContent = label; lab.title = item[item.length - 1] || label;
+      let input; const out = document.createElement('output');
+      if (item.length === 3) {
+        input = document.createElement('input'); input.type = 'color'; input.value = knobs[key];
+        input.oninput = () => { knobs[key] = input.value; onChange(); };
+      } else if (Array.isArray(item[2])) {
+        input = document.createElement('select');
+        item[2].forEach((o, i) => { const op = document.createElement('option'); op.value = i; op.textContent = o; input.appendChild(op); });
+        input.value = knobs[key];
+        input.onchange = () => { knobs[key] = +input.value; onChange(); };
+      } else {
+        const [, , min, max, step] = item;
+        input = document.createElement('input'); input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = knobs[key];
+        out.textContent = knobs[key];
+        input.oninput = () => { knobs[key] = +input.value; out.textContent = input.value; onChange(); };
+        if (item[6]) lab.title = item[6];
+      }
+      row.append(lab, input, out); det.appendChild(row);
+    }
+    root.appendChild(det);
+  });
+}
+
 // Copy the last w×h render (bottom-left of the GL canvas) onto a 2D context.
 function blitRendered(ctx, w, h, dx, dy, dw = w, dh = h) {
   ctx.drawImage(glc, 0, glc.height - h, w, h, dx, dy, dw, dh);

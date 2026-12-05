@@ -18,14 +18,25 @@
   body.amber { --ph:#ffb000; --ph-dim:#8a5d00; --ph-glow:rgba(255,176,0,0.45); }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:#000; color:var(--fg); font:12px/1.35 "Consolas","Lucida Console",monospace; overflow:hidden; }
-  #map { position:fixed; inset:0; width:100vw; height:100vh; image-rendering:pixelated; cursor:grab; }
+  #map { position:fixed; top:0; bottom:0; right:0; left:var(--side, 0px); width:calc(100vw - var(--side, 0px)); height:100vh; image-rendering:pixelated; cursor:grab; }
   #map.dragging { cursor:grabbing; }
-  #bar { position:fixed; top:8px; left:8px; display:flex; gap:10px; align-items:center; background:rgba(8,10,16,0.8); border:1px solid var(--line); padding:5px 8px; }
-  #bar select, #bar input { background:#0b0d13; color:var(--fg); border:1px solid var(--line); font:inherit; }
-  #bar label { color:var(--dim); }
-  #help { position:fixed; bottom:8px; left:8px; color:var(--dim); background:rgba(8,10,16,0.7); padding:3px 8px; }
-  #err { position:fixed; top:48px; left:8px; color:#ff6b6b; white-space:pre-wrap; }
-  #status { position:fixed; top:48px; left:8px; color:var(--dim); }
+  body.side { --side:320px; }
+  aside { position:fixed; top:0; left:0; bottom:0; width:320px; overflow-y:auto; background:#10131b; border-right:1px solid var(--line); padding:8px 10px 40px; display:none; }
+  body.side aside { display:block; }
+  #sideToggle { position:fixed; top:8px; left:calc(var(--side, 0px) + 8px); z-index:2; }
+  h1 { font-size:13px; color:#6fd3ff; margin:2px 0 8px; letter-spacing:1px; }
+  details { border-top:1px solid var(--line); padding:4px 0; }
+  summary { cursor:pointer; color:#6fd3ff; padding:3px 0; }
+  .row { display:grid; grid-template-columns:110px 1fr 46px; gap:6px; align-items:center; margin:2px 0; }
+  .row label { color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row input[type=range] { width:100%; }
+  .row output { text-align:right; }
+  .row select, .row input[type=color] { width:100%; background:#0b0d13; color:var(--fg); border:1px solid var(--line); font:inherit; }
+  button { background:#1a2030; color:var(--fg); border:1px solid var(--line); padding:3px 8px; cursor:pointer; font:inherit; }
+  button:hover { border-color:#6fd3ff; }
+  #help { position:fixed; bottom:8px; left:calc(var(--side, 0px) + 8px); color:var(--dim); background:rgba(8,10,16,0.7); padding:3px 8px; }
+  #err { position:fixed; top:48px; left:calc(var(--side, 0px) + 8px); color:#ff6b6b; white-space:pre-wrap; }
+  #status { position:fixed; top:48px; left:calc(var(--side, 0px) + 8px); color:var(--dim); }
 
   /* The card: a full-colour animated render beside a phosphor terminal readout. */
   #card { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.55); }
@@ -40,14 +51,19 @@
   @keyframes blink { 50% { opacity:0; } }
 </style>
 </head>
-<body>
+<body class="side">
 <canvas id="map"></canvas>
-<div id="bar">
-  <select id="systemSel"></select>
-  <label>Orbits <input id="orbitSpeed" type="range" min="0" max="60" step="0.5" value="8"> <span id="orbitSpeedOut"></span></label>
-  <label><input id="labels" type="checkbox" checked> Labels</label>
-  <label>Phosphor <select id="phosphor"><option value="green">Green</option><option value="amber">Amber</option></select></label>
-</div>
+<button id="sideToggle">☰ Settings</button>
+<aside>
+  <h1>GALACTIC · SYSTEM VIEW</h1>
+  <div class="row"><label>System</label><select id="systemSel"></select><output></output></div>
+  <div class="row"><label title="Orbital periods are log-compressed; this scales the whole clock.">Orbit pace</label><input id="pace" type="range" min="-1.5" max="1.5" step="0.05" value="0"><output id="paceOut"></output></div>
+  <div class="row"><label>Labels</label><select id="labels"><option value="1">On</option><option value="0">Off</option></select><output></output></div>
+  <div class="row"><label title="Screen pixels per map pixel: 1 = sharp, 3–4 = chunky.">Map pixel size</label><select id="pixel"><option>1</option><option selected>2</option><option>3</option><option>4</option></select><output></output></div>
+  <div class="row"><label>Phosphor</label><select id="phosphor"><option value="green">Green</option><option value="amber">Amber</option></select><output></output></div>
+  <p><button id="resetKnobs">Reset render knobs</button></p>
+  <div id="knobs"></div>
+</aside>
 <div id="err"></div>
 <div id="status"></div>
 <div id="help">drag: orbit camera · wheel: zoom · click: fly to / open card · Enter: card · Esc: back</div>
@@ -64,7 +80,6 @@ let knobs = { ...DEFAULT_KNOBS };
 // Layout: exaggerated so a whole system reads on one screen.
 // ============================================================================
 const AU_KM = 1.495978707e8;
-const PIXEL = 2;                 // map pixels are 2×2 screen pixels (the renderer's chunky look)
 const FOV = rad(40);
 const DEFAULT_PITCH = rad(28);   // camera height above the orbital plane
 const MIN_BODY_W = 0.006;        // smallest body, in world units (orbit radii are √AU)
@@ -90,11 +105,12 @@ const sky = document.createElement('canvas'), skyCtx = sky.getContext('2d');
 let system = null, star = null, planets = [], belts = [];
 let focus = null, cardBody = null;
 let cam = { yaw: rad(-90), pitch: DEFAULT_PITCH, dist: 0, distGoal: 0, target: [0, 0, 0] };
-let orbitDays = 0, spinHours = 0, lastFrame = performance.now();
+let orbitClock = 0, spinHours = 0, lastFrame = performance.now();  // orbitClock: display seconds
 let drawn = [];  // this frame's sprites, for hit-testing
 
-function systemExtent() {
-  return Math.max(0.05, ...planets.map(p => orbitW(p.heliocentric_distance_au)), ...belts.map(b => orbitW(b.heliocentric_distance_au)));
+function systemExtent() {  // farthest apoapsis, so eccentric Plutos stay on screen
+  const reach = p => orbitW(p.orbit.semi_major_axis_km / AU_KM * (1 + p.orbit.eccentricity));
+  return Math.max(0.05, ...planets.map(reach), ...belts.map(reach));
 }
 // "Showcase-1350 b" → "b": the system's own prefix is noise on its map (catalog names like Earth stay whole).
 function shortName(b) {
@@ -116,20 +132,45 @@ function loadSystem(name) {
 }
 
 // ============================================================================
-// Positions (world: x, y in the orbital plane, z = north; the star at the origin)
+// Positions: Keplerian ellipses with their real tilts (world: x, y in the reference plane, z = north;
+// the star at the origin). The clock runs in display seconds and every period is log-compressed, so a
+// 1-day hot planet and a 250-year Pluto both move at a watchable pace. Kepler's second law (fast at
+// periapsis) survives; the third doesn't.
 // ============================================================================
-function orbitAngle(body, days) {
-  const sense = body.orbit.inclination_deg > 90 ? -1 : 1;  // retrograde moons run the other way
-  return rad(body.orbit.longitude_at_epoch_deg) + sense * 2 * Math.PI * days / body.orbit.period_days;
+const DISPLAY_YEAR_S = 20;   // an Earth year at pace ×1
+const PACE_EXPONENT = 0.3;   // displayed period ∝ period^0.3: 1 d → 3.4 s, 88 d → 13 s, 248 yr → 105 s
+const displayPeriodS = days => DISPLAY_YEAR_S * Math.pow(Math.max(days, 1e-3) / 365.25, PACE_EXPONENT);
+function eccentricAnomaly(M, e) {
+  let E = e < 0.8 ? M : Math.PI;
+  for (let k = 0; k < 8; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
 }
-function planetPos(p) {
-  const r = orbitW(p.heliocentric_distance_au), a = orbitAngle(p, orbitDays);
-  return [r * Math.cos(a), r * Math.sin(a), 0];
+// The point at eccentric anomaly E, in units of the semi-major axis: periapsis rotated by ω, tilted by i
+// about the node line, the node line turned by Ω.
+function orbitPoint(o, E) {
+  const e = o.eccentricity, w = rad(o.longitude_of_periapsis_deg - o.ascending_node_deg);
+  const node = rad(o.ascending_node_deg), inc = rad(o.inclination_deg);
+  const xp = Math.cos(E) - e, yp = Math.sqrt(1 - e * e) * Math.sin(E);
+  const x1 = xp * Math.cos(w) - yp * Math.sin(w), y1 = xp * Math.sin(w) + yp * Math.cos(w);
+  const y2 = y1 * Math.cos(inc), z = y1 * Math.sin(inc);
+  return [x1 * Math.cos(node) - y2 * Math.sin(node), x1 * Math.sin(node) + y2 * Math.cos(node), z];
 }
-function moonPos(m, planet, pPos) {
-  const r = moonOrbitW(m, planet), a = orbitAngle(m, orbitDays);
-  return [pPos[0] + r * Math.cos(a), pPos[1] + r * Math.sin(a), 0];
+function anomalyNow(o) {
+  const M = rad(o.longitude_at_epoch_deg - o.longitude_of_periapsis_deg) + 2 * Math.PI * orbitClock / displayPeriodS(o.period_days);
+  return eccentricAnomaly(((M % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), o.eccentricity);
 }
+// √ compression applied along each radius, so an orbit keeps its tilt and its lopsidedness.
+function planetPoint(p, E) {
+  const v = mul(orbitPoint(p.orbit, E), p.orbit.semi_major_axis_km / AU_KM), r = Math.hypot(...v) || 1;
+  return mul(v, orbitW(r) / r);
+}
+const planetPos = p => planetPoint(p, anomalyNow(p.orbit));
+function moonPoint(m, planet, pPos, E) {
+  const v = mul(orbitPoint(m.orbit, E), m.orbit.semi_major_axis_km / planet.radius_km), r = Math.hypot(...v) || 1;
+  const d = bodyW(planet) * (1.6 + 0.9 * Math.sqrt(r));
+  return [pPos[0] + v[0] / r * d, pPos[1] + v[1] / r * d, pPos[2] + v[2] / r * d];
+}
+const moonPos = (m, planet, pPos) => moonPoint(m, planet, pPos, anomalyNow(m.orbit));
 
 // ============================================================================
 // Camera: perspective around a target; screen up is the projection of north (as in the sandbox).
@@ -151,7 +192,8 @@ function project(cv, p) {
 // Rendering
 // ============================================================================
 function resize() {
-  const w = Math.max(160, Math.floor(innerWidth / PIXEL)), h = Math.max(120, Math.floor(innerHeight / PIXEL));
+  const px = +document.getElementById('pixel').value;
+  const w = Math.max(160, Math.floor(map.clientWidth / px)), h = Math.max(120, Math.floor(map.clientHeight / px));
   if (map.width === w && map.height === h) return;
   map.width = w; map.height = h; renderSky();
 }
@@ -186,22 +228,23 @@ function drawSprite(b, pos, cv) {
   renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, K: b.kind === 'star' ? knobs : spriteKnobs(pos, cv) });
   blitRendered(mctx, tile, tile, Math.round(s.x - tile / 2), Math.round(s.y - tile / 2));
   drawn.push({ b, x: s.x, y: s.y, r: Math.max(r, 3), depth: s.depth });
-  if (document.getElementById('labels').checked) {
+  if (document.getElementById('labels').value === '1') {
     mctx.fillStyle = b === focus ? '#e8eefc' : 'rgba(150,160,185,0.85)';
     mctx.font = '8px "Lucida Console", monospace'; mctx.textAlign = 'center';
     mctx.fillText(shortName(b), s.x, s.y + Math.max(r, 2) + 7);
   }
 }
 
-function drawOrbit(cv, center, radius, style) {
-  mctx.strokeStyle = style; mctx.lineWidth = 1; mctx.beginPath();
+// An orbit as a polyline through 128 eccentric anomalies (dense where it's tight, at periapsis).
+function drawOrbit(cv, pointAt, style, dashed = false) {
+  mctx.strokeStyle = style; mctx.lineWidth = 1; mctx.setLineDash(dashed ? [3, 3] : []); mctx.beginPath();
   let first = true;
   for (let i = 0; i <= 128; i++) {
-    const a = 2 * Math.PI * i / 128, s = project(cv, [center[0] + radius * Math.cos(a), center[1] + radius * Math.sin(a), center[2]]);
+    const s = project(cv, pointAt(2 * Math.PI * i / 128));
     if (!s) { first = true; continue; }
     first ? mctx.moveTo(s.x, s.y) : mctx.lineTo(s.x, s.y); first = false;
   }
-  mctx.stroke();
+  mctx.stroke(); mctx.setLineDash([]);
 }
 
 // Asteroid belts aren't modelled as bodies yet: a seeded scatter of dust and boulders along the orbit.
@@ -210,7 +253,7 @@ function drawBelt(cv, belt) {
   let seed = belt.view_seed >>> 0;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let i = 0; i < 900; i++) {
-    const a = rnd() * 2 * Math.PI + orbitDays / (belt.orbit.period_days || 1000) * 2 * Math.PI;
+    const a = rnd() * 2 * Math.PI + 2 * Math.PI * orbitClock / displayPeriodS(belt.orbit.period_days || 1000);
     const rr = r * (1 + (rnd() + rnd() - 1) * 0.06), z = (rnd() - 0.5) * 0.02 * r;
     const s = project(cv, [rr * Math.cos(a), rr * Math.sin(a), z]); if (!s) continue;
     const v = 70 + rnd() * 90;
@@ -225,7 +268,10 @@ function drawMap() {
   const cv = camera();
   drawn = [];
   for (const belt of belts) drawBelt(cv, belt);
-  for (const p of planets) drawOrbit(cv, [0, 0, 0], orbitW(p.heliocentric_distance_au), p === focus ? 'rgba(140,170,220,0.55)' : 'rgba(90,110,150,0.32)');
+  for (const p of planets) {
+    const style = p === focus ? 'rgba(140,170,220,0.55)' : p.type_code === 'DW' ? 'rgba(90,110,150,0.25)' : 'rgba(90,110,150,0.32)';
+    drawOrbit(cv, E => planetPoint(p, E), style, p.type_code === 'DW');  // dwarf planets dashed
+  }
   // Everything visible this frame, far to near: the star, the planets, and the focused planet's moons.
   const items = [{ b: star, pos: [0, 0, 0] }];
   for (const p of planets) {
@@ -233,7 +279,7 @@ function drawMap() {
     items.push({ b: p, pos });
     if (p === focus) {
       for (const m of p.moonList) {
-        drawOrbit(cv, pos, moonOrbitW(m, p), 'rgba(90,110,150,0.25)');
+        drawOrbit(cv, E => moonPoint(m, p, pos, E), 'rgba(90,110,150,0.25)');
         items.push({ b: m, pos: moonPos(m, p, pos) });
       }
     }
@@ -307,7 +353,7 @@ function flyTo(b) {
 }
 function hit(ev) {
   const rect = map.getBoundingClientRect();
-  const x = (ev.clientX - rect.left) / PIXEL, y = (ev.clientY - rect.top) / PIXEL;
+  const x = (ev.clientX - rect.left) * map.width / rect.width, y = (ev.clientY - rect.top) * map.height / rect.height;
   const near = drawn.filter(d => Math.hypot(d.x - x, d.y - y) <= d.r + 3).sort((a, b) => a.depth - b.depth);
   return near.length ? near[0].b : null;
 }
@@ -340,15 +386,29 @@ document.getElementById('card').addEventListener('click', ev => { if (ev.target.
 const sel = document.getElementById('systemSel');
 sel.innerHTML = systems.map(s => `<option>${s.name}</option>`).join('');
 sel.onchange = () => loadSystem(sel.value);
-const speed = document.getElementById('orbitSpeed'), speedOut = document.getElementById('orbitSpeedOut');
-const showSpeed = () => { speedOut.textContent = `${speed.value} d/s`; };
-speed.oninput = showSpeed; showSpeed();
+const pace = document.getElementById('pace'), paceOut = document.getElementById('paceOut');
+const showPace = () => { paceOut.textContent = `×${(10 ** +pace.value).toFixed(2)}`; };
+pace.oninput = showPace; showPace();
 document.getElementById('phosphor').onchange = ev => document.body.classList.toggle('amber', ev.target.value === 'amber');
+document.getElementById('sideToggle').onclick = () => { document.body.classList.toggle('side'); resize(); };
+document.getElementById('pixel').onchange = resize;
 addEventListener('resize', resize);
+
+// Render knobs: the sandbox's panel, kept per page in localStorage.
+const KNOB_STORE = 'galactic.system-view.knobs';
+try { knobs = { ...DEFAULT_KNOBS, ...JSON.parse(localStorage.getItem(KNOB_STORE) || '{}') }; } catch (e) { /* ignore a bad store */ }
+function knobsChanged() {
+  const diff = {}; for (const k in knobs) if (knobs[k] !== DEFAULT_KNOBS[k]) diff[k] = knobs[k];
+  localStorage.setItem(KNOB_STORE, JSON.stringify(diff));
+  renderSky();
+}
+const knobRoot = document.getElementById('knobs');
+buildKnobPanel(knobRoot, knobsChanged);
+document.getElementById('resetKnobs').onclick = () => { knobs = { ...DEFAULT_KNOBS }; buildKnobPanel(knobRoot, knobsChanged); knobsChanged(); };
 
 function frame(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
-  orbitDays += dt * +speed.value;
+  orbitClock += dt * 10 ** +pace.value;
   spinHours += dt * knobs.timeScale;
   // Ease toward the focus (it keeps moving along its orbit) and toward the wanted zoom.
   const goal = focus ? planetPos(focus) : [0, 0, 0];
