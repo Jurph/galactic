@@ -1,15 +1,16 @@
 # TODO
 
-## Rings: render them
+## Rings
 
-Modeled in `history.py`: rings fall out of events (stripped mantle of a lost moon, a destabilized
-moon, impact debris on an ice giant, debris from a disruptive capture). They are equatorial, inside
-the Roche limit, ice only below 150 K, and darken with age as meteoroid dust pollutes them. Sol's
-four ring systems are in the catalog.
+Modeled in `history.py` and drawn in sandbox v2: rings fall out of events (stripped mantle of a lost
+moon, a destabilized moon, impact debris on an ice giant, debris from a disruptive capture). They are
+equatorial, inside the Roche limit, ice only below 150 K, and darken with age as meteoroid dust
+pollutes them. The renderer uses Lommel–Seeliger scattering, the planet's shadow on the rings and the
+rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
-- **Render**: ring-plane intersection per pixel, the planet's shadow on the rings, and the rings'
-  shadow on the planet. The sandbox already places the pole and the star.
 - **Gaps**: resonances with the planet's own moons should clear gaps (Cassini Division).
+- **Ring age vs brightness**: ancient rings come out dark (Cassini's young-ring argument); a 2024–25
+  counter-argument says rings resist pollution. Revisit `POLLUTION_TIMESCALE_MYR` if that wins.
 
 ## Encounter model follow-ups
 
