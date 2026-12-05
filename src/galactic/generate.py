@@ -1,0 +1,393 @@
+"""The generation cascade.
+
+Pick a star, a planet type and an orbital distance; everything else follows:
+mass → composition → density → radius → albedo → atmosphere → climate → surface or
+giant atmosphere → sky → spin → illumination. Where physics leaves a spread, procgen tables
+(solar's, in procgen.py) draw the value.
+
+Sol-calibrated tables (planet type, atmosphere type) are keyed on orbital distance in AU. We
+feed them the insolation-equivalent distance d/√L, so a K dwarf's habitable zone behaves like
+Sol's instead of being scorched or frozen by raw AU.
+
+Catalog bodies use the same cascade: `known` values override individual steps and every step
+that had to be drawn is listed in Body.estimated.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any
+
+from . import procgen as pg
+from .atmospheres import solid_atmosphere_type
+from .climate import derive_climate, derive_sky
+from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events
+from .model import Atmosphere, Body, Composition, Event, Illumination, Orbit, Spin, Star, StarSystem
+from .orbits import (
+    AU_KM, EARTH_IRRADIANCE_W_M2, G, generate_spin, irradiance_w_m2, moon_tidal_lock,
+    orbital_period_days, planet_tidal_lock, planetshine_ratio, rayleigh, star_angular_diameter_deg,
+    subsolar_latitude_deg, terminator_width_deg, tidally_despun,
+)
+from .procgen import SeededRandom
+from .surface import ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, tidal_heating_relative_to_io
+
+M_SUN = 1.989e30
+M_EARTH = 5.972e24
+R_EARTH_KM = 6371.0
+GAS_TYPES = frozenset({"GG", "IG"})
+COMPRESSED_SOLID_TYPES = frozenset({"SI", "TE", "SE", "CT"})
+MOON_ATMOSPHERE_CHANCE = {"O": 0.5, "T": 0.3}  # from solar's generate_moon_properties
+NO_ATMOSPHERE = Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
+PLANET_LETTERS = "bcdefghijklmnop"
+ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
+# Bond albedo of global cloud decks: Venus 0.76 (sulfuric acid), Titan 0.22–0.27 (organic haze).
+CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
+SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Mercury 0.09)
+VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface frost
+
+
+def rocky_radius_km(rng: SeededRandom, mass_kg: float, iron_fraction: float) -> float:
+    """Self-compressed rocky planets: R = (1.07 − 0.21·CMF)·M^(1/3.7) in Earth units (Zeng,
+    Sasselov & Jacobsen 2016), consistent with Otegi et al. (2020)'s rocky R ∝ M^0.29, with ~3%
+    population scatter. Core mass fraction from the bulk iron fraction; Earth (0.33) gives 1.00."""
+    core_mass_fraction = min(0.9, max(0.0, iron_fraction))
+    return R_EARTH_KM * (1.07 - 0.21 * core_mass_fraction) * (mass_kg / M_EARTH) ** (1 / 3.7) * rng.gauss(1.0, 0.03)
+
+
+def settle_albedo(rng: SeededRandom, albedo: float, atmosphere: Atmosphere, composition: Composition, *,
+                  equilibrium_temperature_k: float, tidal_heating_io: float = 0.0) -> float:
+    """Adjust procgen's composition albedo for what actually faces space."""
+    if atmosphere.kind in CLOUD_DECK_ALBEDO:
+        return CLOUD_DECK_ALBEDO[atmosphere.kind] * rng.uniform(0.92, 1.08)
+    if tidal_heating_io >= 0.3:
+        return rng.uniform(0.5, 0.7)  # fresh volcanic sulfur frost (Io 0.63)
+    if composition.ice >= 0.2 and equilibrium_temperature_k < VOLATILE_FROST_K:
+        return rng.uniform(0.6, 0.85)  # N2/CH4/CO frost on cold ice (Pluto 0.72, Triton 0.76 Bond)
+    if not atmosphere.present and composition.ice < 0.2:
+        return albedo * rng.uniform(*SPACE_WEATHERING)
+    return albedo
+
+
+def blackbody_rgb(temperature_k: float) -> tuple[float, float, float]:
+    """Stellar chromaticity (Tanner Helland's blackbody fit), brightest channel normalized to 1."""
+    t = temperature_k / 100
+    if t <= 66:
+        r, g = 255.0, 99.4708025861 * math.log(t) - 161.1195681661
+        b = 0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307
+    else:
+        r = 329.698727446 * (t - 60) ** -0.1332047592
+        g = 288.1221695283 * (t - 60) ** -0.0755148492
+        b = 255.0
+    rgb = [min(255.0, max(0.0, v)) / 255 for v in (r, g, b)]
+    peak = max(rgb)
+    return (rgb[0] / peak, rgb[1] / peak, rgb[2] / peak)
+
+
+def make_star(rng: SeededRandom, name: str, spectral_class: str | None = None) -> Star:
+    cls = spectral_class or pg.generate_star_type(rng)
+    temperature = pg.generate_star_temperature(rng, cls)
+    mass = pg.generate_star_mass_solar(rng, cls) * M_SUN
+    radius = pg.calculate_star_radius_from_mass_density(mass, pg.generate_star_density(rng, cls))
+    return Star(name, cls, temperature, mass, radius,
+                pg.calculate_star_luminosity_solar(radius, temperature), blackbody_rgb(temperature))
+
+
+def insolation_equivalent_au(star: Star, distance_au: float) -> float:
+    return distance_au / math.sqrt(star.luminosity_solar)
+
+
+def composition_from(raw: dict[str, Any]) -> Composition:
+    sulfur = raw.get("has_sulfur", 0.0)
+    return Composition(
+        iron=float(raw.get("iron_content", 0.0)),
+        ice=float(raw.get("ice_content", 0.0)),
+        water_coverage=float(raw.get("water_coverage", 0.0)),
+        carbon=float(raw.get("carbon_content", 0.0)),
+        organic_haze=float(raw.get("organic_haze", 0.0)),
+        # Catalog XML stores sulfur as a boolean: read "true" as a trace, like procgen's 0–0.2 range.
+        sulfur=0.1 if sulfur is True else 0.0 if sulfur is False else float(sulfur),
+        has_methane=bool(raw.get("has_methane", False)),
+    )
+
+
+def build_atmosphere(rng: SeededRandom, kind: str, mass_kg: float, radius_km: float, temperature_k: float,
+                     pressure_bar: float | None = None) -> Atmosphere:
+    if kind == "NONE":
+        return NO_ATMOSPHERE
+    mean_mass = pg.ATMOSPHERE_MOLECULAR_MASSES[kind]
+    pressure = pressure_bar if pressure_bar is not None else rng.uniform(*pg.ATMOSPHERE_PRESSURE_RANGES[kind])
+    gravity = G * mass_kg / (radius_km * 1000) ** 2
+    scale_height = pg.calculate_scale_height_km(temperature_k, mean_mass, gravity)
+    return Atmosphere(kind, pressure, mean_mass, scale_height, pg.calculate_atmosphere_height_km(scale_height, pressure))
+
+
+def radius_from_density_km(mass_kg: float, density_kg_m3: float) -> float:
+    return (3 * mass_kg / (4 * math.pi * density_kg_m3)) ** (1 / 3) / 1000
+
+
+class _Inputs:
+    """Catalog values win; anything drawn instead is recorded as estimated (catalog bodies only)."""
+
+    def __init__(self, known: dict[str, Any] | None):
+        self.known = known or {}
+        self.is_catalog = known is not None
+        self.estimated: list[str] = []
+
+    def pick(self, key: str, draw: Callable[[], Any]) -> Any:
+        if key in self.known and self.known[key] is not None:
+            return self.known[key]
+        if self.is_catalog:
+            self.estimated.append(key)
+        return draw()
+
+
+def view_seed(*parts: Any) -> int:
+    """uint32 from canonical physical inputs (names excluded): same physics → same view."""
+    def canon(value: Any) -> Any:
+        if isinstance(value, float):
+            return float(f"{value:.6g}")
+        if isinstance(value, (list, tuple)):
+            return [canon(v) for v in value]
+        if isinstance(value, dict):
+            return {k: canon(value[k]) for k in sorted(value)}
+        if hasattr(value, "__dataclass_fields__"):
+            return canon({k: getattr(value, k) for k in value.__dataclass_fields__})
+        return value
+    text = json.dumps(canon(list(parts)), sort_keys=True, separators=(",", ":"))
+    return int(hashlib.sha256(text.encode()).hexdigest()[:8], 16)
+
+
+def assemble(
+    *, rng: SeededRandom, name: str, kind: str, type_code: str, source: str, star: Star, parent: Body | None,
+    mass_kg: float, radius_km: float, density_kg_m3: float, albedo: float, composition: Composition,
+    atmosphere: Atmosphere, orbit: Orbit, heliocentric_distance_au: float, heliocentric_longitude_deg: float,
+    spin: Spin, age_years: float, estimated: tuple[str, ...] = (),
+) -> Body:
+    """Derive everything that follows from a body's physical inputs."""
+    teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, heliocentric_distance_au, albedo)
+    gravity = G * mass_kg / (radius_km * 1000) ** 2
+    is_gas = type_code in GAS_TYPES or atmosphere.kind == "H2_HE"
+    locked_to_star = spin.tidal_lock == "star"
+    if is_gas:
+        giant, sky = derive_giant(rng, type_code, teq, composition, mass_kg, age_years)
+        climate = derive_climate(teq, atmosphere, composition, locked_to_star=locked_to_star,
+                                 axial_tilt_deg=spin.axial_tilt_deg, solid_surface=False,
+                                 one_bar_temperature_k=giant.effective_temperature_k * ONE_BAR_OVER_EFFECTIVE)
+        surface = None
+    else:
+        giant = None
+        climate = derive_climate(teq, atmosphere, composition, locked_to_star=locked_to_star,
+                                 axial_tilt_deg=spin.axial_tilt_deg, solid_surface=True)
+        sky = derive_sky(rng, atmosphere, climate)
+        tidal = tidal_heating_relative_to_io(parent.mass_kg, radius_km, orbit.semi_major_axis_km) if parent else 0.0
+        surface = derive_surface(rng, mass_kg=mass_kg, surface_gravity_m_s2=gravity, composition=composition,
+                                 atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal)
+    irradiance = irradiance_w_m2(star, heliocentric_distance_au)
+    star_diameter = star_angular_diameter_deg(star, heliocentric_distance_au)
+    illumination = Illumination(
+        irradiance_w_m2=irradiance,
+        insolation_earth=irradiance / EARTH_IRRADIANCE_W_M2,
+        star_angular_diameter_deg=star_diameter,
+        terminator_width_deg=terminator_width_deg(star_diameter, atmosphere, radius_km),
+        planetshine_ratio=planetshine_ratio(parent.albedo, parent.radius_km, orbit.semi_major_axis_km) if parent else 0.0,
+        subsolar_latitude_deg=subsolar_latitude_deg(spin.axial_tilt_deg, spin.pole_longitude_deg, heliocentric_longitude_deg),
+    )
+    return Body(
+        name=name, kind=kind, type_code=type_code, source=source, star=star.name,
+        parent=parent.name if parent else None, mass_kg=mass_kg, radius_km=radius_km,
+        density_kg_m3=density_kg_m3, albedo=albedo, equilibrium_temperature_k=teq,
+        surface_gravity_m_s2=gravity, escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass_kg, radius_km),
+        composition=composition, atmosphere=atmosphere, orbit=orbit,
+        heliocentric_distance_au=heliocentric_distance_au, spin=spin, climate=climate,
+        illumination=illumination, sky=sky, surface=surface, giant=giant, estimated=estimated,
+        view_seed=view_seed(type_code, mass_kg, radius_km, composition, atmosphere.kind,
+                            atmosphere.surface_pressure_bar, orbit.semi_major_axis_km, star.temperature_k),
+    )
+
+
+def generate_planet(
+    rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float,
+    planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
+    stellar_density: float = 1.0,
+) -> Body:
+    inputs = _Inputs(known)
+    d_eq = insolation_equivalent_au(star, distance_au)
+    ptype = inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(rng, d_eq, star.spectral_class))
+    props = pg.PLANET_PROPERTIES_BY_TYPE[ptype]
+    raw_composition = pg.generate_composition(rng, ptype)
+    composition = inputs.pick("composition", lambda: composition_from(raw_composition))
+    mass = inputs.pick("mass_kg", lambda: log_uniform(rng, *props["mass_range_earth"]) * M_EARTH)
+    if ptype in GAS_TYPES:  # envelope-dominated: radius from the mass–radius table, density follows
+        radius = inputs.pick("radius_km", lambda: rng.uniform(*props["radius_range_earth"]) * R_EARTH_KM)
+    elif ptype in COMPRESSED_SOLID_TYPES:  # self-compressed rock: empirical mass–radius, density follows
+        radius = inputs.pick("radius_km", lambda: rocky_radius_km(rng, mass, composition.iron))
+    else:  # small bodies barely compress: density from composition, radius follows
+        density_raw = pg.calculate_density_from_composition(rng, raw_composition, ptype)
+        radius = inputs.pick("radius_km", lambda: radius_from_density_km(mass, density_raw))
+    density = inputs.pick("density_kg_m3", lambda: mass / (4 / 3 * math.pi * (radius * 1000) ** 3))
+    first_albedo = pg.generate_albedo(rng, raw_composition, ptype, has_atmosphere=False)
+    first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, first_albedo)
+
+    def draw_atmosphere() -> Atmosphere:
+        if ptype in GAS_TYPES:
+            kind = pg.determine_atmosphere_type(rng, ptype, d_eq, 0.0, first_teq, star.spectral_class)
+        else:
+            kind = solid_atmosphere_type(
+                rng, planet_type=ptype, insolation_earth=star.luminosity_solar / distance_au**2,
+                star_temperature_k=star.temperature_k, luminosity_solar=star.luminosity_solar,
+                escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass, radius),
+                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=star.spectral_class)
+        return build_atmosphere(rng, kind, mass, radius, first_teq)
+
+    atmosphere = inputs.pick("atmosphere", draw_atmosphere)
+
+    def draw_albedo() -> float:
+        if ptype in GAS_TYPES:  # cloud-top albedo; procgen's atmosphere boost would count the clouds twice
+            return pg.generate_albedo(rng, raw_composition, ptype, has_atmosphere=False)
+        return settle_albedo(rng, pg.generate_albedo(rng, raw_composition, ptype, atmosphere.present),
+                             atmosphere, composition, equilibrium_temperature_k=first_teq)
+
+    albedo = inputs.pick("albedo", draw_albedo)
+    period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
+    orbit = Orbit(
+        semi_major_axis_km=distance_au * AU_KM,
+        period_days=inputs.pick("orbital_period_days", lambda: period),
+        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.05, 0.6)),
+        inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 2))),
+        longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
+    )
+    lock = inputs.pick("tidal_lock", lambda: planet_tidal_lock(distance_au, mass, radius, star, age_years))
+    drawn_spin = generate_spin(rng, kind="planet", type_code=ptype, lock=lock, orbital_period_days_=orbit.period_days,
+                               despun=tidally_despun(distance_au, star, ptype))
+    spin = Spin(
+        rotation_period_hours=inputs.pick("rotation_period_hours", lambda: drawn_spin.rotation_period_hours),
+        axial_tilt_deg=inputs.pick("axial_tilt_deg", lambda: drawn_spin.axial_tilt_deg),
+        pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
+        tidal_lock=lock,
+    )
+    # Encounter history (procgen only; catalog planets carry their real moons and spin).
+    hill = pg.calculate_hill_sphere_radius_km(mass, star.mass_kg, distance_au, orbit.eccentricity)
+    events: tuple[Event, ...] = ()
+    if not inputs.is_catalog:
+        events = roll_events(rng, planet_type=ptype, mass_kg=mass, hill_radius_km=hill,
+                             insolation_equivalent_au=d_eq, age_years=age_years, stellar_density=stellar_density)
+        if lock == "none" and not tidally_despun(distance_au, star, ptype):  # tides would undo the kicks
+            spin = apply_impacts_to_spin(rng, spin, events, mass)
+    planet = assemble(
+        rng=rng, name=name, kind="planet", type_code=ptype, source="catalog" if inputs.is_catalog else "procgen",
+        star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
+        composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
+        heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
+        estimated=tuple(inputs.estimated),
+    )
+    if not with_moons:
+        return replace(planet, history=events)
+    plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,
+                           hill_radius_km=hill, age_years=age_years,
+                           equilibrium_temperature_k=planet.equilibrium_temperature_k, events=events)
+    return replace(planet, moons=realize_moons(rng, planet, star, age_years, plan), rings=plan.rings,
+                   history=plan.events)
+
+
+def moon_atmosphere(rng: SeededRandom, variety: str, mass_kg: float, radius_km: float, temperature_k: float) -> Atmosphere:
+    """Organic and terrestrial moons may hold air if Jeans escape allows (Titan: cold N2/CH4)."""
+    chance = MOON_ATMOSPHERE_CHANCE.get(variety, 0.0)
+    if not chance or rng.uniform(0, 1) >= chance:
+        return NO_ATMOSPHERE
+    kind = "N2_CH4" if variety == "O" else "N2"
+    escape = pg.calculate_escape_velocity_km_s(mass_kg, radius_km)
+    if not pg.can_retain_atmosphere(escape, temperature_k, pg.ATMOSPHERE_MOLECULAR_MASSES[kind]):
+        return NO_ATMOSPHERE
+    return build_atmosphere(rng, kind, mass_kg, radius_km, temperature_k)
+
+
+def moon_raw_composition(rng: SeededRandom, variety: str) -> dict[str, Any]:
+    if variety == "M":  # a captured metallic core fragment (Psyche-like); no native moon forms this way
+        return {"iron_content": rng.uniform(0.6, 0.95), "ice_content": 0.0, "has_methane": False,
+                "has_sulfur": rng.uniform(0.0, 0.05), "water_coverage": 0.0,
+                "carbon_content": rng.uniform(0.0, 0.05), "organic_haze": 0.0}
+    return pg.generate_moon_composition(rng, variety)
+
+
+def generate_moon(
+    rng: SeededRandom, planet: Body, star: Star, semi_major_axis_km: float, name: str, *,
+    age_years: float, mass_kg: float | None = None, variety: str | None = None, origin: str = "native",
+    inclination_deg: float | None = None, known: dict[str, Any] | None = None,
+) -> Body:
+    """A moon at a given orbit. History plans supply mass, origin and, for captured vagrants, the
+    composition class of the reservoir they came from; otherwise procgen's tables draw them."""
+    inputs = _Inputs(known)
+    variety = inputs.pick("type_code", lambda: variety or pg.generate_moon_variety_by_parent(
+        rng, planet.type_code, semi_major_axis_km / AU_KM))
+    raw_composition = moon_raw_composition(rng, variety)
+    composition = inputs.pick("composition", lambda: composition_from(raw_composition))
+    size = pg.generate_moon_size(rng, variety, planet.mass_kg, is_orbiting_star=False)
+    mass = inputs.pick("mass_kg", lambda: mass_kg if mass_kg is not None else size["mass_kg"])
+    density = inputs.pick("density_kg_m3", lambda: pg.calculate_density_from_composition(rng, raw_composition, None))
+    radius = inputs.pick("radius_km", lambda: radius_from_density_km(mass, density))
+    distance_au = planet.heliocentric_distance_au
+    first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, 0.3)
+    atmosphere = inputs.pick("atmosphere", lambda: moon_atmosphere(rng, variety, mass, radius, first_teq))
+    tidal = tidal_heating_relative_to_io(planet.mass_kg, radius, semi_major_axis_km)
+    albedo = inputs.pick("albedo", lambda: settle_albedo(
+        rng, pg.generate_albedo(rng, raw_composition, None, atmosphere.present), atmosphere, composition,
+        equilibrium_temperature_k=first_teq, tidal_heating_io=tidal))
+    orbit = Orbit(
+        semi_major_axis_km=semi_major_axis_km,
+        period_days=inputs.pick("orbital_period_days", lambda: orbital_period_days(semi_major_axis_km, planet.mass_kg)),
+        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.01, 0.3)),
+        inclination_deg=inputs.pick("inclination_deg", lambda: inclination_deg if inclination_deg is not None
+                                    else abs(rng.gauss(0, 1))),
+        longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
+    )
+    lock = inputs.pick("tidal_lock", lambda: moon_tidal_lock(semi_major_axis_km, planet.radius_km))
+    drawn_spin = generate_spin(rng, kind="moon", type_code=variety, lock=lock, orbital_period_days_=orbit.period_days)
+    spin = Spin(
+        rotation_period_hours=inputs.pick("rotation_period_hours", lambda: drawn_spin.rotation_period_hours),
+        axial_tilt_deg=inputs.pick("axial_tilt_deg", lambda: drawn_spin.axial_tilt_deg),
+        pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
+        tidal_lock=lock,
+    )
+    moon = assemble(
+        rng=rng, name=name, kind="moon", type_code=variety, source="catalog" if inputs.is_catalog else "procgen",
+        star=star, parent=planet, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
+        composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
+        heliocentric_longitude_deg=planet.orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
+        estimated=tuple(inputs.estimated),
+    )
+    return replace(moon, origin=origin)
+
+
+def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float, plan: SatellitePlan) -> tuple[Body, ...]:
+    """Turn a history's moon plan into bodies, innermost first, through the normal cascade."""
+    moons = []
+    for index, spec in enumerate(plan.moons):
+        moon_rng = SeededRandom(rng.randint(0, 2**31 - 1), f"{planet.name}/moon{index}")
+        moons.append(generate_moon(
+            moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
+            f"{planet.name} {ROMAN[index]}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
+            origin=spec.origin, inclination_deg=spec.inclination_deg))
+    return tuple(moons)
+
+
+def generate_system(seed: int, name: str, *, spectral_class: str | None = None, stellar_density: float = 1.0) -> StarSystem:
+    """`stellar_density` is the local star density relative to the solar neighbourhood (higher toward
+    the galactic centre); it scales interstellar captures and close encounters."""
+    rng = SeededRandom(seed, name)
+    star = make_star(rng, f"{name} A", spectral_class)
+    age = rng.uniform(1e9, 1e10)
+    count = rng.randint(1, 6) if star.spectral_class == "M" else rng.randint(3, 9)
+    # Inner edge scales with dust sublimation (∝ √L); spacing is roughly geometric (Titius–Bode-like).
+    distance = rng.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
+    planets = []
+    for index in range(count):
+        planet_rng = SeededRandom(seed, f"{name}/{index}")
+        planets.append(generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}", age_years=age,
+                                       stellar_density=stellar_density))
+        distance *= rng.uniform(1.4, 2.2)
+    return StarSystem(name=name, seed=seed, age_years=age, star=star, planets=tuple(planets),
+                      stellar_density=stellar_density)

@@ -1,0 +1,983 @@
+<!doctype html>
+<!--
+  PROTOTYPE v2 — throwaway. Same question as v1, but the physics now lives in the data model
+  (galactic package): climate, surface materials, clouds, giant classes, spin, tidal locks and
+  illumination all come from bodies.js. This page only maps model values to pixels.
+
+  Knobs are art direction or camera placement, never physics. Light comes from the host star
+  (its color, irradiance and real direction); pole orientation from axial tilt and pole longitude.
+
+  Regenerate data (from galactic/):  uv run python -m galactic.export prototypes/bodies.js
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE v2 · galactic planet sandbox</title>
+<style>
+  :root { --bg:#07080c; --panel:#10131b; --line:#232838; --fg:#c9d1e4; --dim:#7c859c; --acc:#6fd3ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:12px/1.35 "Consolas","Lucida Console",monospace; display:grid; grid-template-columns:330px 1fr; height:100vh; overflow:hidden; }
+  aside { background:var(--panel); border-right:1px solid var(--line); overflow-y:auto; padding:8px 10px 40px; }
+  main { overflow-y:auto; padding:10px 14px 40px; }
+  h1 { font-size:13px; color:var(--acc); margin:2px 0 6px; letter-spacing:1px; }
+  .banner { color:#ffb86b; font-size:11px; margin-bottom:8px; }
+  details { border-top:1px solid var(--line); padding:4px 0; }
+  summary { cursor:pointer; color:var(--acc); padding:3px 0; }
+  .row { display:grid; grid-template-columns:118px 1fr 46px; gap:6px; align-items:center; margin:2px 0; }
+  .row label { color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row input[type=range] { width:100%; }
+  .row output { text-align:right; color:var(--fg); }
+  .row select, .row input[type=color] { width:100%; background:#0b0d13; color:var(--fg); border:1px solid var(--line); }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  button { background:#1a2030; color:var(--fg); border:1px solid var(--line); padding:3px 8px; cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--acc); }
+  #hero { display:grid; grid-template-columns:auto 1fr; gap:14px; margin-bottom:14px; }
+  #heroCanvas { width:640px; height:480px; image-rendering:pixelated; border:1px solid var(--line); background:#000; }
+  #heroInfo { min-width:0; }
+  #heroInfo table { border-collapse:collapse; width:100%; margin-bottom:8px; }
+  #heroInfo td { padding:1px 6px 1px 0; vertical-align:top; }
+  #heroInfo td:first-child { color:var(--dim); white-space:nowrap; }
+  #heroInfo h2 { font-size:14px; margin:0 0 4px; color:#fff; }
+  #heroInfo h3 { font-size:12px; margin:10px 0 3px; color:var(--acc); }
+  pre { background:#0b0d13; border:1px solid var(--line); padding:6px; max-height:220px; overflow:auto; margin:0; font-size:11px; }
+  #gallery { display:flex; flex-wrap:wrap; gap:8px; }
+  .card { width:150px; cursor:pointer; border:1px solid var(--line); background:#05060a; }
+  .card.sel { border-color:var(--acc); }
+  .card.moon { width:120px; }
+  .card canvas { width:148px; height:148px; image-rendering:pixelated; display:block; }
+  .card.moon canvas { width:118px; height:118px; }
+  .card .cap { padding:3px 4px; font-size:10.5px; color:var(--dim); height:42px; overflow:hidden; }
+  .card .cap b { color:var(--fg); font-weight:normal; }
+  .tag { display:inline-block; padding:0 3px; border:1px solid var(--line); margin-right:3px; }
+  #status { color:var(--dim); margin:6px 0; }
+  #err { color:#ff6b6b; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>GALACTIC · PLANET SANDBOX v2</h1>
+  <div class="banner">PROTOTYPE v2: physics comes from the galactic data model. Knobs = art direction + camera.</div>
+  <div class="row"><label>System</label><select id="systemSel"></select><output></output></div>
+  <div class="btns">
+    <button id="copyKnobs">Copy knobs JSON</button>
+    <button id="resetKnobs">Reset knobs</button>
+  </div>
+  <div id="knobs"></div>
+</aside>
+<main>
+  <div id="err"></div>
+  <section id="hero">
+    <canvas id="heroCanvas" width="320" height="240"></canvas>
+    <div id="heroInfo"></div>
+  </section>
+  <div id="status"></div>
+  <section id="gallery"></section>
+</main>
+
+<script src="bodies.js"></script>
+<script>
+'use strict';
+
+// ============================================================================
+// Knobs: art direction and camera placement only. Physics is in the data.
+// ============================================================================
+const KNOBS = [
+  ['Pixel pipeline', [
+    ['tileRes', 'Tile resolution', 32, 256, 8, 96, 'Internal pixels per gallery tile (shown upscaled, nearest-neighbour).'],
+    ['heroRes', 'Hero height px', 60, 480, 4, 240, 'Internal vertical resolution of the large view (4:3).'],
+    ['colorMode', 'Color depth', ['Truecolor', 'Posterize (levels/channel)', 'Indexed (per-body VGA palette)'], 1],
+    ['levels', 'Levels / channel', 2, 64, 1, 32, '32 = PlayStation 15-bit color.'],
+    ['shades', 'Indexed shades', 2, 8, 1, 5, 'Shades per palette color in indexed mode (≤64 colors total).'],
+    ['dither', 'Dither', ['None', 'Bayer 4×4', 'Bayer 8×8'], 1],
+    ['ditherAmt', 'Dither strength', 0, 2, 0.05, 1],
+  ]],
+  ['Camera & exposure', [
+    ['phase', 'Viewer phase angle', 0, 175, 1, 60, 'Camera position around the body, degrees from the star direction, in the ecliptic.'],
+    ['viewEl', 'Viewer elevation', -60, 60, 1, 0, 'Camera height above the ecliptic. 0 = the star sits on the screen horizon.'],
+    ['timeScale', 'Time (hours / s)', 0, 48, 0.5, 4, 'Simulation hours per real second. Every body turns at its own physical rate.'],
+    ['animate', 'Animate', ['Hero only', 'Everything', 'Nothing'], 0],
+    ['sizeByRadius', 'Size by radius', 0, 1, 0.05, 0.35, '0 = every body fills its tile; 1 = log-scaled by physical radius.'],
+    ['exposure', 'Exposure compression', 0, 0.5, 0.01, 0.12, 'Brightness ∝ insolation^γ. 0 = all equally exposed; 0.5 = Neptune visibly dim.'],
+    ['ambient', 'Ambient floor', 0, 0.3, 0.005, 0.02, 'Art lift added to the physical planetshine.'],
+    ['planetshine', 'Planetshine gain', 0, 50, 1, 10, 'Multiplies the model’s planetshine ratio (moons lit by their parent).'],
+    ['terminator', 'Terminator ×', 0, 4, 0.05, 1, 'Multiplies the model’s terminator width (stellar disc + atmospheric twilight).'],
+  ]],
+  ['Terrain noise', [
+    ['freq', 'Base frequency', 0.3, 8, 0.05, 1.8],
+    ['oct', 'Octaves', 1, 10, 1, 7],
+    ['lac', 'Lacunarity', 1.5, 3, 0.05, 2.1],
+    ['gain', 'Gain', 0.2, 0.8, 0.01, 0.5],
+    ['warp', 'Domain warp', 0, 2, 0.05, 0.4],
+    ['ridge', 'Ridged', 0, 1, 0.05, 0.15],
+    ['elevSigma', 'Elevation σ', 0.03, 0.3, 0.005, 0.1, 'Noise spread; turns the model’s basin_fraction into a sea level. Calibrate with "Measure σ".'],
+    ['craterFreq', 'Crater scale', 1, 12, 0.25, 4],
+  ]],
+  ['Layering', [
+    ['shell', 'Shell spacing', 0, 0.05, 0.001, 0, '0 = single heightfield. >0 = basins, land, vegetation and snow on concentric spheres.'],
+    ['ink', 'Edge ink', 0, 1, 0.05, 0.2, 'Darkens coastlines and snowlines.'],
+  ]],
+  ['Surface expression', [
+    ['relief', 'Relief ×', 0, 2, 0.05, 0.5, 'Multiplies the model’s relief_scale (gravity-driven).'],
+    ['craterK', 'Craters ×', 0, 3, 0.05, 1, 'Multiplies the model’s crater_density.'],
+    ['lineaeK', 'Ice lineae ×', 0, 2, 0.05, 0.6, 'Crack networks, scaled by the water-ice surface fraction.'],
+    ['rust', 'Rust pigment', 0.5, 4, 0.05, 2, 'Hematite tints far beyond its area fraction.'],
+    ['vegK', 'Vegetation strength', 0, 1, 0.05, 1, 'Only on bodies the model gives a biosphere.'],
+    ['albedoK', 'Albedo influence', 0, 1, 0.05, 0.6, 'Pulls surface brightness toward the body’s Bond albedo.'],
+    ['highland', 'Highland contrast', 0, 0.8, 0.02, 0.25],
+    ['lapse', 'Altitude cooling', 0, 2, 0.05, 0.5, 'Extra snow on high ground (bodies with air only).'],
+    ['lavaGlow', 'Lava glow', 0, 3, 0.05, 1.2],
+  ]],
+  ['Clouds & atmosphere', [
+    ['cloudK', 'Cloud amount ×', 0, 2, 0.05, 1, 'Multiplies partial cloud coverage from the model (overcast stays overcast).'],
+    ['cloudFreq', 'Cloud scale', 0.5, 10, 0.1, 2.4],
+    ['cloudWarp', 'Cloud swirl', 0, 2, 0.05, 0.7],
+    ['cloudSoft', 'Cloud softness', 0, 0.5, 0.01, 0.12],
+    ['cloudShell', 'Cloud altitude', 0, 0.06, 0.002, 0.01],
+    ['atmoK', 'Atmosphere rim', 0, 3, 0.05, 1, 'Strength from log(pressure).'],
+    ['atmoExag', 'Rim thickness ×', 0, 40, 0.5, 10, 'Exaggerates the model’s atmosphere height / radius.'],
+  ]],
+  ['Gas giants', [
+    ['bands', 'Bands', 2, 30, 0.5, 10, 'Scaled by rotation rate and radius.'],
+    ['bandWarp', 'Band wobble', 0, 2, 0.05, 0.35],
+    ['bandStretch', 'Band stretch', 1, 8, 0.1, 3],
+    ['turb', 'Turbulence', 0, 2, 0.05, 0.6],
+    ['bandContrast', 'Band contrast', 0, 1.5, 0.05, 0.8, 'Reduced for colder giants (blander, like Uranus).'],
+    ['methaneK', 'Methane blue ×', 0, 2, 0.05, 1, 'Multiplies the model’s methane_absorption.'],
+    ['hazeK', 'Chromophore ×', 0, 2, 0.05, 1, 'Multiplies the model’s chromophore_haze.'],
+    ['gasEmitK', 'Thermal glow ×', 0, 3, 0.05, 1, 'Multiplies the model’s thermal_glow.'],
+  ]],
+  ['Stars', [
+    ['limb', 'Limb darkening', 0, 1, 0.02, 0.6],
+    ['gran', 'Granulation', 0, 1, 0.02, 0.25],
+    ['granFreq', 'Granule scale', 2, 30, 0.5, 10],
+    ['glow', 'Corona', 0, 2, 0.05, 0.5],
+  ]],
+  ['Rings', [
+    ['ringOpacity', 'Ring opacity ×', 0, 2, 0.05, 1, 'Multiplies the model’s optical depth.'],
+    ['ringGain', 'Faint ring lift', 0, 300, 1, 40, 'Art lift for dusty rings (τ ≪ 0.1) so Jupiter/Neptune-style rings read at all.'],
+    ['ringBands', 'Ringlets & gaps', 0, 1, 0.02, 0.6, 'Radial structure contrast.'],
+  ]],
+  ['Background (hero)', [
+    ['neb', 'Nebula', 0, 1.5, 0.05, 0.4],
+    ['stars', 'Starfield', 0, 1, 0.02, 0.25],
+  ]],
+  ['Material palette', [
+    ['mRock', 'Silicate', '#8a8378'], ['mRust', 'Hematite', '#a8522e'], ['mIron', 'Metal', '#4a4542'],
+    ['mIce', 'Water ice', '#dfe8ee'], ['mSulfur', 'Sulfur', '#d8c040'], ['mCarbon', 'Carbon', '#2e2a26'],
+    ['mTholin', 'Tholins', '#9a5a2c'], ['mDeep', 'Ocean deep', '#0d2448'], ['mShallow', 'Ocean shallow', '#24609a'],
+    ['mVeg', 'Vegetation', '#3f6b2e'], ['mSand', 'Desert sand', '#c8ac74'], ['mSnow', 'Snow', '#f2f5f7'],
+    ['mCo2', 'CO2 frost', '#f4f0ee'], ['mLava', 'Lava', '#ff5a10'],
+    ['cWater', 'Cloud: water', '#f0f0ec'], ['cSulfuric', 'Cloud: sulfuric acid', '#e8d8a0'], ['cHaze', 'Cloud: organic haze', '#c08038'],
+    ['cDust', 'Cloud: dust', '#c08a5a'], ['cSteam', 'Cloud: steam', '#f6f8fa'], ['cSO2', 'Cloud: SO2', '#d8c860'],
+    ['mRayleigh', 'Rayleigh sky', '#5a8fe0'],
+    ['gClassI', 'Giant I (ammonia)', '#d2b48a'], ['gClassII', 'Giant II (water)', '#e6eaee'], ['gClassIII', 'Giant III (clear)', '#4a6ab0'],
+    ['gClassIV', 'Giant IV (alkali)', '#4a3a40'], ['gClassV', 'Giant V (silicate)', '#a09890'], ['gMethane', 'Giant methane', '#6ac8e0'],
+    ['gChromo', 'Giant chromophore', '#b0602a'], ['nebA', 'Nebula A', '#3a1030'], ['nebB', 'Nebula B', '#10204a'],
+    ['rIce', 'Ring: ice', '#d8cbb0'], ['rRock', 'Ring: rock', '#8a7f74'], ['rDust', 'Ring: dust', '#6a5a50'],
+  ]],
+];
+
+const DEFAULT_KNOBS = {};
+for (const [, items] of KNOBS) for (const k of items) DEFAULT_KNOBS[k[0]] = k.length === 3 ? k[2] : Array.isArray(k[2]) ? k[3] : k[5];
+
+// ============================================================================
+// Math helpers
+// ============================================================================
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const toHex = c => '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const mul = (a, s) => a.map(v => v * s);
+const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const rad = d => d * Math.PI / 180;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+function rotateAbout(v, k, angle) { // Rodrigues
+  const c = Math.cos(angle), s = Math.sin(angle), kv = cross(k, v), kd = dot(k, v);
+  return [0, 1, 2].map(i => v[i] * c + kv[i] * s + k[i] * kd * (1 - c));
+}
+function blackbody(T) { // only for the hot-giant thermal glow color; stars carry their own chromaticity
+  const t = T / 100; let r, g, b;
+  if (t <= 66) { r = 255; g = 99.4708025861 * Math.log(t) - 161.1195681661; b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307; }
+  else { r = 329.698727446 * Math.pow(t - 60, -0.1332047592); g = 288.1221695283 * Math.pow(t - 60, -0.0755148492); b = 255; }
+  const c = [r, g, b].map(v => clamp(v, 0, 255) / 255); const m = Math.max(...c);
+  return c.map(v => v / m);
+}
+function erfinv(x) { const a = 0.147, ln = Math.log(1 - x * x), t = 2 / (Math.PI * a) + ln / 2; return Math.sign(x) * Math.sqrt(Math.sqrt(t * t - ln / a) - t); }
+const probit = p => Math.SQRT2 * erfinv(2 * clamp(p, 0.001, 0.999) - 1);
+
+// ============================================================================
+// Geometry: camera, star direction and body orientation, all in the ecliptic frame
+// (x, y in the body's orbital plane, z = ecliptic north). The light IS the host star.
+// ============================================================================
+function viewGeometry(b, K, hours) {
+  const s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
+  let c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                          // body → camera
+  c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
+  const spin = b.spin, tilt = rad(spin.axial_tilt_deg), poleLon = rad(spin.pole_longitude_deg);
+  const pole = [Math.sin(tilt) * Math.cos(poleLon), Math.sin(tilt) * Math.sin(poleLon), Math.cos(tilt)];
+  // Camera choice: with rings, look at their sunlit face (mirror the camera across the ring plane).
+  if (b.rings && Math.sign(dot(c, pole)) !== Math.sign(dot(s, pole))) c = sub(c, mul(pole, 2 * dot(c, pole)));
+  const up = norm(sub([0, 0, 1], mul(c, c[2])));
+  const right = cross(up, c);
+  const toView = v => [dot(v, right), dot(v, up), dot(v, c)];
+
+  let meridian; // the body-fixed prime meridian, before projecting onto the equator plane
+  if (spin.tidal_lock === 'star') meridian = s;                       // same face to the star, always
+  else if (spin.tidal_lock === 'parent') {                            // same face to the parent planet
+    const around = rad(b.orbit.longitude_at_epoch_deg) + 2 * Math.PI * hours / (b.orbit.period_days * 24);
+    meridian = [Math.cos(around + Math.PI), Math.sin(around + Math.PI), 0];
+  } else {
+    const ref = Math.abs(pole[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    meridian = rotateAbout(ref, pole, rad(b.view_seed % 360) + 2 * Math.PI * hours / spin.rotation_period_hours);
+  }
+  const basis = m => {
+    const x = norm(sub(m, mul(pole, dot(m, pole))));
+    const xs = toView(x), ys = toView(pole), zs = toView(cross(x, pole));
+    return new Float32Array([xs[0], ys[0], zs[0], xs[1], ys[1], zs[1], xs[2], ys[2], zs[2]]); // GLSL: d = R·v
+  };
+  return { L: toView(s), rot: basis(meridian), cloudRot: basis(rotateAbout(meridian, pole, 0.7 + 0.05 * 2 * Math.PI * hours / Math.max(spin.rotation_period_hours, 1))) };
+}
+
+// ============================================================================
+// Interpretation: model values → render parameters. No physics is computed here.
+// ============================================================================
+const CONSTANTS = (window.GALAXY && window.GALAXY.constants) || { water_freeze_k: 273.15, rock_solidus_k: 1150 };
+const MATERIAL_COLOR = { silicate: 'mRock', hematite: 'mRust', metal: 'mIron', water_ice: 'mIce', sulfur: 'mSulfur', carbon: 'mCarbon', tholins: 'mTholin' };
+// Cloud type → [palette key, texture contrast, latitudinal stretch]. Overcast decks are smooth and banded.
+const CLOUD_LOOK = { water: ['cWater', 1, 1], sulfuric_acid: ['cSulfuric', 0.25, 4], organic_haze: ['cHaze', 0.15, 3], dust: ['cDust', 1, 1], steam: ['cSteam', 0.4, 2], sulfur_dioxide: ['cSO2', 1, 1] };
+const RIM_COLOR = { N2_O2: 'mRayleigh', N2: 'mRayleigh', CO2_THIN: 'cDust', CO2_THICK: 'cSulfuric', N2_CH4: 'cHaze', H2O: 'cSteam', SO2: 'cSO2' };
+const GIANT_COLOR = { I: 'gClassI', II: 'gClassII', III: 'gClassIII', IV: 'gClassIV', V: 'gClassV' };
+const PROFILE_SLOTS = 40; // packed into vec4[10]
+
+function packProfile(values) {
+  const out = new Float32Array(PROFILE_SLOTS); out.set(values.slice(0, PROFILE_SLOTS)); return out;
+}
+
+function interpret(b, K, hours) {
+  const C = {}; for (const k in K) if (typeof K[k] === 'string' && K[k][0] === '#') C[k] = hex(K[k]);
+  const U = { uSeed: b.view_seed >>> 0 };
+  const rel = clamp((Math.log10(b.radius_km) - 3) / (Math.log10(150000) - 3), 0, 1);
+
+  if (b.kind === 'star') {
+    U.uKind = 0; U.uScale = 0.62;
+    U.uRot = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    U.uStarCol = b.chromaticity_rgb;
+    U.uLimb = K.limb; U.uGran = K.gran; U.uGranFreq = K.granFreq;
+    U.uGlow = K.glow * clamp(0.5 + 0.15 * Math.log10(b.luminosity_solar || 1), 0.2, 1.6);
+    return { U, palette: [U.uStarCol, [1, 1, 1]] };
+  }
+
+  const geo = viewGeometry(b, K, hours);
+  const ill = b.illumination;
+  U.uRot = geo.rot; U.uCloudRot = geo.cloudRot; U.uL = geo.L;
+  U.uScale = 0.86 * (1 - K.sizeByRadius) + (0.22 + 0.64 * rel) * K.sizeByRadius;
+  U.uLightCol = b.starObj.chromaticity_rgb;
+  U.uExposure = clamp(Math.pow(ill.insolation_earth, K.exposure), 0.15, 3);
+  U.uAmb = K.ambient + ill.planetshine_ratio * K.planetshine;
+  U.uWrap = K.terminator * Math.sin(rad(Math.min(ill.terminator_width_deg, 60)));
+
+  if (b.giant) {
+    const g = b.giant, teq = b.equilibrium_temperature_k;
+    U.uKind = 1;
+    let base = mix(C[GIANT_COLOR[g.sudarsky_class]], C.gMethane, clamp(g.methane_absorption * K.methaneK, 0, 1));
+    const chroma = clamp(g.chromophore_haze * K.hazeK, 0, 1);
+    const contrast = K.bandContrast * clamp((teq - 30) / 80, 0.25, 1);
+    const ramp = [mul(base, 1.08), mul(mix(base, C.gChromo, 0.5 * chroma), 0.88), mix(base, [1, 1, 1], 0.18), mul(mix(base, C.gChromo, chroma), 0.72)];
+    [U.cB0, U.cB1, U.cB2, U.cB3] = ramp.map(c => mix(base, c, contrast));
+    U.uBands = K.bands * clamp(Math.sqrt(24 / b.spin.rotation_period_hours), 0.5, 2) * clamp(Math.pow(b.radius_km / 69911, 0.3), 0.6, 1.3);
+    U.uBandWarp = K.bandWarp; U.uBandStretch = K.bandStretch; U.uTurb = K.turb;
+    U.uGasEmit = K.gasEmitK * g.thermal_glow; U.cGasEmit = blackbody(teq * 1.6);
+    U.cAtmo = mix(base, C.mRayleigh, 0.4); U.uAtmo = 0.5 * K.atmoK; U.uAtmoThick = 0.035;
+    applyRings(U, b, K, C);
+    return { U, palette: [...ramp, U.cGasEmit, U.cAtmo, U.cRing || [0, 0, 0]] };
+  }
+
+  // Solid bodies
+  const cl = b.climate, s = b.surface, atm = b.atmosphere, sky = b.sky;
+  U.uKind = 2;
+  U.uProfile = packProfile(cl.profile_k); U.uProfileCold = packProfile(cl.profile_coldest_k);
+  U.uProfileN = cl.profile_k.length; U.uProfileSpan = cl.profile_axis === 'latitude' ? 90 : 180;
+  U.uProfileAxis = cl.profile_axis === 'latitude' ? 0 : 1;
+  U.uFreeze = CONSTANTS.water_freeze_k; U.uLavaK = CONSTANTS.rock_solidus_k; U.uLavaGlow = K.lavaGlow;
+  U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.water_boiling_point_k ? 1 : 0;
+  U.uHasWater = b.composition.water_coverage > 0.01 ? 1 : 0;
+  U.uSnowLand = U.uHasWater && atm.kind !== 'NONE' ? 1 : 0;
+  U.uCo2Frost = cl.co2_frost_point_k || 0;
+  U.uLapse = atm.kind !== 'NONE' && atm.surface_pressure_bar > 0.05 ? K.lapse : 0;
+  U.uSea = 0.5 + K.elevSigma * probit(s.basin_fraction);
+
+  let land = [0, 0, 0];
+  let weight = 0;
+  for (const [material, fraction] of Object.entries(s.materials)) {
+    const w = fraction * (material === 'hematite' ? K.rust : 1);
+    land = land.map((v, i) => v + C[MATERIAL_COLOR[material]][i] * w); weight += w;
+  }
+  land = mul(land, 1 / weight);
+  const target = Math.pow(clamp(b.albedo, 0.02, 0.98), 0.6);
+  land = mul(land, 1 + (target / Math.max(lum(land), 0.02) - 1) * K.albedoK);
+  U.cHigh = mix(land, [1, 1, 1], K.highland * 0.5).map(v => clamp(v, 0, 1));
+  U.cLow = mul(land, 1 - K.highland * 0.5).map(v => clamp(v, 0, 1));
+  U.cBasin = mul(U.cLow, 0.72);
+  U.cDeep = C.mDeep; U.cShallow = C.mShallow; U.cIce = C.mIce; U.cSnow = C.mSnow; U.cCo2 = C.mCo2; U.cLava = C.mLava;
+  U.cVeg = C.mVeg; U.cDesert = C.mSand;
+  U.uVeg = s.biosphere ? K.vegK : 0;
+  U.uRelief = K.relief * s.relief_scale;
+  U.uCrater = K.craterK * s.crater_density; U.uCraterFreq = K.craterFreq;
+  U.uLineae = K.lineaeK * (s.materials.water_ice || 0);
+  U.uSpec = 0.35; U.uShine = 28;
+
+  const look = CLOUD_LOOK[sky.cloud_type];
+  if (look) {
+    U.uCloudCov = sky.cloud_coverage >= 1 ? 1 : clamp(sky.cloud_coverage * K.cloudK, 0, 0.98);
+    U.cCloud = C[look[0]]; U.uCloudAlpha = sky.cloud_coverage >= 1 ? 1 : 0.85;
+    U.uCloudContrast = look[1]; U.uCloudStretch = look[2];
+  }
+  U.cAtmo = RIM_COLOR[atm.kind] ? C[RIM_COLOR[atm.kind]] : [0, 0, 0];
+  U.uAtmo = atm.kind !== 'NONE' ? K.atmoK * clamp(0.35 + 0.25 * Math.log10(atm.surface_pressure_bar + 1e-3), 0.05, 1) : 0;
+  U.uAtmoThick = clamp(atm.height_km / b.radius_km * K.atmoExag, 0.01, 0.12);
+  applyRings(U, b, K, C);
+  return { U, palette: [U.cHigh, U.cLow, U.cBasin, U.cDeep, U.cShallow, U.cSnow, U.cVeg, U.cDesert, U.cLava, U.cCloud || [1, 1, 1], U.cAtmo, U.cRing || [0, 0, 0]] };
+}
+
+// Rings from the model: equatorial, so their plane is the planet's equator (shader works in planet frame).
+const RING_COLOR = { ice: 'rIce', rock: 'rRock', dust: 'rDust' };
+function applyRings(U, b, K, C) {
+  if (!b.rings) return;
+  const r = b.rings;
+  U.uRingIn = r.inner_radius_planet_radii; U.uRingOut = r.outer_radius_planet_radii;
+  U.uRingTau = r.optical_depth * K.ringOpacity; U.uRingAlbedo = r.albedo;
+  U.uRingGain = K.ringGain; U.uRingBands = K.ringBands; U.cRing = C[RING_COLOR[r.composition]];
+  U.uScale = Math.min(U.uScale, 0.95 / r.outer_radius_planet_radii); // keep the whole ring system in frame
+}
+
+// ============================================================================
+// Shader
+// ============================================================================
+const VERT = `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 outColor;
+
+uniform vec2 uRes; uniform uint uSeed; uniform int uKind; uniform int uDebug; uniform int uBg;
+uniform mat3 uRot; uniform mat3 uCloudRot; uniform float uScale;
+uniform vec3 uL; uniform vec3 uLightCol; uniform float uAmb, uWrap, uExposure;
+uniform float uFreq, uLac, uGain, uWarp, uRidge; uniform int uOct;
+uniform vec3 uStarCol; uniform float uLimb, uGran, uGranFreq, uGlow;
+uniform vec3 cB0, cB1, cB2, cB3, cGasEmit; uniform float uBands, uBandWarp, uBandStretch, uTurb, uGasEmit;
+uniform vec4 uProfile[10]; uniform vec4 uProfileCold[10]; uniform int uProfileN, uProfileAxis; uniform float uProfileSpan;
+uniform float uSea, uLapse, uFreeze, uBoil, uLiquid, uHasWater, uCo2Frost, uSnowLand, uLavaK, uLavaGlow;
+uniform vec3 cHigh, cLow, cBasin, cDeep, cShallow, cIce, cSnow, cCo2, cVeg, cDesert, cLava;
+uniform float uVeg, uRelief, uCrater, uCraterFreq, uLineae, uShell, uInk, uSpec, uShine;
+uniform float uCloudCov, uCloudAlpha, uCloudFreq, uCloudWarp, uCloudSoft, uCloudContrast, uCloudStretch, uCloudShell;
+uniform vec3 cCloud, cAtmo; uniform float uAtmo, uAtmoThick;
+uniform float uRingIn, uRingOut, uRingTau, uRingAlbedo, uRingGain, uRingBands; uniform vec3 cRing;
+uniform vec3 cNebA, cNebB; uniform float uNeb, uStars;
+uniform int uColorMode, uDither, uPalN; uniform float uLevels, uDitherAmt, uPalStep; uniform vec3 uPal[64];
+
+// ---- integer hash + Perlin gradient noise (deterministic per seed) ----
+uvec3 pcg3d(uvec3 v){
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return v;
+}
+vec3 grad(ivec3 c, uint s){
+  uvec3 h = pcg3d(uvec3(c + 32768) ^ uvec3(s, s * 0x9E3779B9u, s * 0x85EBCA6Bu));
+  return vec3(h & 0xFFFFu) * (2.0 / 65535.0) - 1.0;
+}
+float perlin(vec3 p, uint s){
+  ivec3 i = ivec3(floor(p)); vec3 f = fract(p);
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float n000 = dot(grad(i, s), f);
+  float n100 = dot(grad(i + ivec3(1,0,0), s), f - vec3(1,0,0));
+  float n010 = dot(grad(i + ivec3(0,1,0), s), f - vec3(0,1,0));
+  float n110 = dot(grad(i + ivec3(1,1,0), s), f - vec3(1,1,0));
+  float n001 = dot(grad(i + ivec3(0,0,1), s), f - vec3(0,0,1));
+  float n101 = dot(grad(i + ivec3(1,0,1), s), f - vec3(1,0,1));
+  float n011 = dot(grad(i + ivec3(0,1,1), s), f - vec3(0,1,1));
+  float n111 = dot(grad(i + ivec3(1,1,1), s), f - vec3(1,1,1));
+  return mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y), mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
+}
+float fbm(vec3 p, uint s, int oct, float ridge){
+  float a = 1.0, sum = 0.0, norm = 0.0;
+  for (int k = 0; k < 10; k++){
+    if (k >= oct) break;
+    float n = perlin(p, s + uint(k) * 0x9E3779B9u);
+    if (ridge > 0.0){ float r = 1.0 - abs(n) * 2.0; n = mix(n, (r - 0.6) * 0.6, ridge); }
+    sum += a * n; norm += a; a *= uGain; p = p * uLac + vec3(19.1, 7.3, 3.7);
+  }
+  return sum / norm;
+}
+float craters(vec3 p, uint s){
+  ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float h = 0.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+    ivec3 o = ivec3(x, y, z);
+    uvec3 hh = pcg3d(uvec3(i + o + 32768) ^ uvec3(s, s * 0x85EBCA6Bu, s * 0xC2B2AE35u));
+    if (float(hh.z >> 24u) / 255.0 > 0.55) continue;
+    vec3 c = vec3(o) + vec3(hh & 0xFFFFu) / 65535.0;
+    float r = 0.18 + 0.32 * float(hh.x >> 16u) / 65535.0;
+    float q = length(f - c) / r;
+    if (q < 1.0) h += (q * q - 1.0) * 0.8;
+    if (q < 2.0) h += 0.3 * exp(-pow((q - 1.0) * 5.0, 2.0));
+  }
+  return h;
+}
+float terrain(vec3 d){
+  vec3 p = d * uFreq;
+  if (uWarp > 0.0){
+    vec3 q = vec3(fbm(p + vec3(1.7, 9.2, 3.1), uSeed ^ 0xA511E9B3u, 3, 0.0),
+                  fbm(p + vec3(8.3, 2.8, 5.5), uSeed ^ 0x63D83595u, 3, 0.0),
+                  fbm(p + vec3(4.4, 6.6, 1.1), uSeed ^ 0x2F6B1C8Du, 3, 0.0));
+    p += uWarp * 2.0 * q;
+  }
+  float e = 0.5 + fbm(p, uSeed, uOct, uRidge);
+  if (uCrater > 0.0) e += uCrater * 0.04 * (craters(d * uCraterFreq, uSeed ^ 0x01234567u) + 0.6 * craters(d * uCraterFreq * 2.7, uSeed ^ 0x07654321u));
+  return e;
+}
+vec3 bumpNormal(vec3 d, float e){
+  vec3 up = abs(d.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
+  vec3 t1 = normalize(cross(up, d)); vec3 t2 = cross(d, t1);
+  float eps = 0.0035;
+  float e1 = terrain(normalize(d + eps * t1)); float e2 = terrain(normalize(d + eps * t2));
+  vec3 g = ((e1 - e) * t1 + (e2 - e) * t2) / eps;
+  return normalize(d - uRelief * 0.08 * g);
+}
+
+// ---- lighting: the host star, scaled by exposure ----
+vec3 shade(vec3 col, vec3 nG, vec3 nB, float ocean, float emit, vec3 emitCol){
+  float diff = clamp((dot(nB, uL) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
+  float term = clamp((dot(nG, uL) + uWrap) / (1.0 + uWrap) * 4.0, 0.0, 1.0);
+  vec3 c = col * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * diff * term);
+  if (ocean > 0.0){ vec3 r = reflect(-uL, nG); c += ocean * uSpec * uLightCol * uExposure * pow(max(r.z, 0.0), uShine) * step(0.0, dot(nG, uL)); }
+  return c + emit * emitCol;
+}
+
+// ---- model temperature profile lookup ----
+float profileAt(vec4 table[10], float angleDeg){
+  float x = clamp(angleDeg / uProfileSpan, 0.0, 1.0) * float(uProfileN - 1);
+  int i0 = int(floor(x)); int i1 = min(i0 + 1, uProfileN - 1);
+  float a = table[i0 / 4][i0 % 4]; float b = table[i1 / 4][i1 % 4];
+  return mix(a, b, fract(x));
+}
+float profileAngle(vec3 dP, vec3 nW){
+  return uProfileAxis == 0 ? degrees(asin(clamp(abs(dP.y), 0.0, 1.0))) : degrees(acos(clamp(dot(nW, uL), -1.0, 1.0)));
+}
+
+// ---- rocky surfaces ----
+struct Surf { vec3 col; float ocean; float emit; int cls; float edge; float T; };
+Surf rockySurface(vec3 d, vec3 nW, float e){
+  Surf s; s.ocean = 0.0; s.emit = 0.0; s.cls = 0;
+  float angle = profileAngle(d, nW);
+  float T = profileAt(uProfile, angle) - uLapse * max(e - uSea, 0.0) * 200.0; s.T = T;
+  float Tcold = profileAt(uProfileCold, angle);
+  float lava = smoothstep(uLavaK - 150.0, uLavaK + 100.0, T);
+  float coast = abs(e - uSea) * 40.0;
+  s.edge = coast;
+  if (e < uSea){
+    float depth = smoothstep(uSea - 0.15, uSea, e);
+    if (uHasWater > 0.5 && T < uFreeze) s.col = mix(cIce, cSnow, 0.5);
+    else if (uHasWater > 0.5 && uLiquid > 0.5 && T < uBoil){ s.col = mix(cDeep, cShallow, depth); s.ocean = 1.0; }
+    else s.col = cBasin * (0.85 + 0.3 * depth);
+    if (uCo2Frost > 0.0 && Tcold < uCo2Frost) s.col = mix(s.col, cCo2, 0.85);
+    s.col = mix(s.col, cLava, lava); s.emit = lava; s.ocean *= 1.0 - lava;
+    return s;
+  }
+  s.cls = 1;
+  float h = clamp((e - uSea) / 0.35, 0.0, 1.0);
+  vec3 land = mix(cLow, cHigh, smoothstep(0.1, 0.8, h));
+  if (uVeg > 0.0 && T > uFreeze + 3.0 && T < 325.0){
+    float m = clamp(0.5 + 1.2 * fbm(d * 2.3 + 7.0, uSeed ^ 0x51ED270Bu, 4, 0.0), 0.0, 1.0);
+    float v = uVeg * smoothstep(0.35, 0.6, m) * (1.0 - smoothstep(0.55, 0.9, h));
+    land = mix(mix(land, cDesert, (1.0 - m) * uVeg * 0.6), cVeg, v);
+    if (v > 0.5) s.cls = 2;
+  }
+  if (uLineae > 0.0){
+    float l = clamp(1.0 - abs(fbm(d * uFreq * 3.0, uSeed ^ 0x3C6EF372u, 4, 0.0)) * 14.0, 0.0, 1.0);
+    land = mix(land, land * 0.5, uLineae * l);
+  }
+  float snow = uSnowLand > 0.5 ? smoothstep(uFreeze + 4.0, uFreeze - 4.0, T) : 0.0;
+  float frost = uCo2Frost > 0.0 ? smoothstep(uCo2Frost + 3.0, uCo2Frost - 3.0, Tcold) : 0.0;
+  if (max(snow, frost) > 0.5) s.cls = 3;
+  land = mix(land, cSnow, snow);
+  land = mix(land, cCo2, frost);
+  float crack = clamp(1.0 - abs(fbm(d * uFreq * 4.0, uSeed ^ 0x6A09E667u, 3, 0.0)) * 8.0, 0.0, 1.0);
+  land = mix(land, cLava, lava * crack);
+  s.emit = lava * crack;
+  s.col = land;
+  if (uSnowLand > 0.5) s.edge = min(s.edge, abs(T - uFreeze) / 6.0);
+  return s;
+}
+vec3 renderRocky(vec2 xy, float r2, out bool hit, out Surf surf){
+  hit = false;
+  int top = uShell > 0.0 ? 3 : 0;
+  for (int k = 3; k >= 0; k--){
+    if (k > top) continue;
+    float r = 1.0 + float(k) * uShell;
+    if (r2 >= r * r) continue;
+    vec3 nG = vec3(xy, sqrt(r * r - r2)) / r;
+    vec3 d = uRot * nG;
+    float e = terrain(d);
+    Surf s = rockySurface(d, nG, e);
+    if (s.cls < k) continue;
+    hit = true; surf = s;
+    if (uDebug == 1) return vec3(clamp(e, 0.0, 1.0));
+    vec3 nB = nG;
+    if (s.ocean < 0.5 && uRelief > 0.0) nB = transpose(uRot) * bumpNormal(d, e);
+    vec3 c = s.col * (1.0 - uInk * (1.0 - clamp(s.edge, 0.0, 1.0)));
+    return shade(c, nG, nB, s.ocean, s.emit * uLavaGlow, cLava);
+  }
+  return vec3(0.0);
+}
+
+// ---- gas giants ----
+vec3 gasColor(vec3 d){
+  vec3 p = vec3(d.x, d.y * uBandStretch, d.z) * uFreq;
+  vec3 q = vec3(fbm(p + 5.2, uSeed ^ 0xA54FF53Au, 3, 0.0), fbm(p + 1.3, uSeed ^ 0x510E527Fu, 3, 0.0), fbm(p + 9.1, uSeed ^ 0x9B05688Cu, 3, 0.0));
+  float w = fbm(p + uTurb * 2.0 * q, uSeed ^ 0x3C6EF372u, uOct, 0.0);
+  float t = d.y * uBands + uBandWarp * w * 4.0;
+  float f = fract(t * 0.25) * 4.0;
+  int i0 = int(floor(f)) % 4; int i1 = (i0 + 1) % 4;
+  vec3 cs[4] = vec3[4](cB0, cB1, cB2, cB3);
+  vec3 c = mix(cs[i0], cs[i1], smoothstep(0.2, 0.8, fract(f)));
+  return c * (0.9 + 0.4 * w);
+}
+
+// ---- stars ----
+vec3 renderStar(vec2 xy, float r2){
+  if (r2 < 1.0){
+    float mu = sqrt(1.0 - r2);
+    vec3 d = uRot * vec3(xy, mu);
+    float g = fbm(d * uGranFreq, uSeed, 4, 0.6);
+    float limb = 1.0 - uLimb * (1.0 - pow(mu, 0.6));
+    return uStarCol * limb * (1.0 + uGran * g * 2.0);
+  }
+  return uStarCol * uGlow * exp(-(sqrt(r2) - 1.0) * 6.0);
+}
+
+// ---- background, atmosphere, post ----
+vec3 background(vec2 frag){
+  vec3 c = vec3(0.0);
+  if (uBg == 1 && uNeb > 0.0){
+    vec2 uv = frag / uRes.y;
+    float n = fbm(vec3(uv * 2.2, 0.37), uSeed ^ 0x9E3779B1u, 6, 0.0);
+    float n2 = fbm(vec3(uv * 3.7, 4.1), uSeed ^ 0x85EBCA77u, 5, 0.0);
+    c = mix(cNebA, cNebB, smoothstep(-0.3, 0.3, n2)) * smoothstep(-0.1, 0.45, n) * uNeb;
+  }
+  uvec3 h = pcg3d(uvec3(uvec2(frag), uSeed ^ 0xC2B2AE3Du));
+  float r = float(h.x & 0xFFFFFFu) / 16777215.0;
+  float th = uStars * (uBg == 1 ? 0.02 : 0.006);
+  if (r < th) c += vec3(0.35 + 0.65 * (r / th));
+  return c;
+}
+vec3 atmosphere(vec3 col, vec2 xy, float r2){
+  if (uAtmo <= 0.0) return col;
+  float rr = sqrt(r2);
+  vec3 n = rr <= 1.0 ? vec3(xy, sqrt(max(1.0 - r2, 0.0))) : vec3(xy / rr, 0.0);
+  float light = clamp(dot(n, uL) + 0.35, 0.0, 1.0);
+  float a = rr <= 1.0 ? pow(1.0 - n.z, 3.0) : pow(max(1.0 - (rr - 1.0) / max(uAtmoThick, 1e-3), 0.0), 2.0);
+  return col + cAtmo * uLightCol * uExposure * uAtmo * a * light;
+}
+float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+float bayer8(vec2 a){ return bayer4(0.5 * a) * 0.25 + bayer2(a); }
+vec3 post(vec3 c){
+  c = clamp(c, 0.0, 1.0);
+  float b = 0.0;
+  if (uDither == 1) b = bayer4(gl_FragCoord.xy) - 0.5 + 1.0 / 32.0;
+  else if (uDither == 2) b = bayer8(gl_FragCoord.xy) - 0.5 + 1.0 / 128.0;
+  if (uColorMode == 1){
+    float L = uLevels - 1.0;
+    c = floor(c * L + 0.5 + b * uDitherAmt) / L;
+  } else if (uColorMode == 2){
+    c += b * uDitherAmt * uPalStep;
+    float best = 1e9; vec3 bc = vec3(0.0);
+    for (int i = 0; i < 64; i++){
+      if (i >= uPalN) break;
+      vec3 dd = (c - uPal[i]) * vec3(0.55, 0.77, 0.33);
+      float dist = dot(dd, dd);
+      if (dist < best){ best = dist; bc = uPal[i]; }
+    }
+    c = bc;
+  } else if (uDither > 0) c += b * uDitherAmt / 255.0;
+  return clamp(c, 0.0, 1.0);
+}
+vec3 heat(float t){ return clamp(vec3(1.5 * t, 1.5 * t - 0.5, 2.0 * t - 1.5) + vec3(0.0, 0.0, 0.4 - t), 0.0, 1.0); }
+
+// ---- rings: a thin slab in the planet's equatorial plane (planet frame y = 0) ----
+float ringTau(float r){
+  if (uRingOut <= 0.0 || r < uRingIn || r > uRingOut) return 0.0;
+  float x = (r - uRingIn) / (uRingOut - uRingIn);
+  float structure = clamp(1.0 + uRingBands * 3.0 * fbm(vec3(r * 18.0, 0.31, 0.77), uSeed ^ 0x2545F491u, 4, 0.0), 0.0, 2.5);
+  float tau = uRingTau * structure * smoothstep(0.0, 0.04, x) * smoothstep(1.0, 0.96, x);
+  return tau + min(tau * uRingGain, 0.15);  // art lift so dusty rings read at all
+}
+// Light path: does a world-space point see the star past the planet (unit sphere at the origin)?
+float planetShadow(vec3 pw){
+  float b = dot(pw, uL), c = dot(pw, pw) - 1.0, disc = b * b - c;
+  return (disc > 0.0 && -b - sqrt(disc) > 0.0) ? 1.0 : 0.0;
+}
+// Starlight transmitted through the rings to a point on the planet.
+float ringTransmission(vec3 pw){
+  vec3 p = uRot * pw, l = uRot * uL;
+  if (abs(l.y) < 1e-4) return 1.0;
+  float s = -p.y / l.y;
+  if (s <= 0.0) return 1.0;
+  vec3 h = p + s * l;
+  return exp(-ringTau(length(h.xz)) / max(abs(l.y), 0.05));
+}
+// Color and opacity of the ring where this pixel's sight line crosses the ring plane; t = depth.
+vec4 ringSample(vec2 xy, out float t){
+  t = -1e9;
+  if (uRingOut <= 0.0) return vec4(0.0);
+  vec3 a = uRot * vec3(xy, 0.0), view = uRot * vec3(0.0, 0.0, 1.0);
+  if (abs(view.y) < 1e-4) return vec4(0.0);  // exactly edge-on
+  t = -a.y / view.y;
+  float tau = ringTau(length((a + t * view).xz));
+  if (tau <= 0.0) return vec4(0.0);
+  float alpha = 1.0 - exp(-tau / max(abs(view.y), 0.03));
+  vec3 l = uRot * uL;
+  // Lommel–Seeliger: a particle layer reflects ∝ μ₀/(μ₀+μ), so rings stay bright with the sun low;
+  // the dark face only sees light that leaks through.
+  float mu0 = abs(l.y), mu = max(abs(view.y), 0.03);
+  float scatter = 2.0 * mu0 / (mu0 + mu);
+  bool sunlitFace = (l.y > 0.0) == (view.y > 0.0);
+  float light = sunlitFace ? scatter : scatter * 0.35 * exp(-tau);
+  float lit = 1.0 - planetShadow(vec3(xy, t));
+  vec3 c = cRing * (uRingAlbedo / 0.5) * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * light * lit);
+  return vec4(c, alpha);
+}
+
+void main(){
+  vec2 frag = gl_FragCoord.xy;
+  vec2 xy = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y) * uScale);
+  float r2 = dot(xy, xy);
+  vec3 col = background(frag);
+  if (uKind == 0){ outColor = vec4(post(col + renderStar(xy, r2)), 1.0); return; }
+  float tRing;
+  vec4 ring = ringSample(xy, tRing);
+  bool ringInFront = ring.a > 0.0 && tRing > (r2 < 1.0 ? sqrt(1.0 - r2) : 0.0);
+  if (ring.a > 0.0 && !ringInFront && uDebug == 0) col = mix(col, ring.rgb, ring.a);  // behind; the planet paints over
+  bool hit = false;
+  Surf surf;
+  if (uKind == 1){
+    if (r2 < 1.0){
+      vec3 nG = vec3(xy, sqrt(1.0 - r2));
+      float night = 1.0 - clamp(dot(nG, uL) * 2.0 + 0.5, 0.0, 1.0);
+      col = shade(gasColor(uRot * nG), nG, nG, 0.0, uGasEmit * (0.3 + 0.7 * night), cGasEmit);
+      hit = true;
+    }
+  } else {
+    vec3 rc = renderRocky(xy, r2, hit, surf);
+    if (hit) col = rc;
+    if (uDebug > 0){
+      if (!hit){ outColor = vec4(0.0); return; }
+      if (uDebug == 1) { outColor = vec4(rc, 1.0); return; }
+      if (uDebug == 2) { outColor = vec4(heat(clamp(log(max(surf.T, 20.0) / 20.0) / log(100.0), 0.0, 1.0)), 1.0); return; } // 20 K → 2000 K, log
+      vec3 cls[4] = vec3[4](vec3(0.1, 0.3, 0.8), vec3(0.6, 0.5, 0.3), vec3(0.2, 0.7, 0.2), vec3(1.0));
+      outColor = vec4(cls[surf.cls] * (surf.ocean > 0.5 ? 1.2 : 0.8) + vec3(surf.emit, 0.0, 0.0), 1.0); return;
+    }
+    if (uCloudCov > 0.0){
+      float rc2 = 1.0 + uCloudShell + 3.0 * uShell;
+      if (r2 < rc2 * rc2){
+        vec3 nc = vec3(xy, sqrt(rc2 * rc2 - r2)) / rc2;
+        vec3 dc = uCloudRot * nc;
+        vec3 p = vec3(dc.x, dc.y * uCloudStretch, dc.z) * uCloudFreq;
+        vec3 q = vec3(fbm(p + 3.3, uSeed ^ 0x1B873593u, 3, 0.0), fbm(p + 7.7, uSeed ^ 0xCC9E2D51u, 3, 0.0), fbm(p + 1.9, uSeed ^ 0xE6546B64u, 3, 0.0));
+        float n = 0.5 + 1.2 * fbm(p + uCloudWarp * 2.0 * q, uSeed ^ 0x7F4A7C15u, 6, 0.0);
+        float a = uCloudCov >= 0.99 ? 1.0 : smoothstep(1.0 - uCloudCov, 1.0 - uCloudCov + uCloudSoft + 1e-3, n);
+        a *= uCloudAlpha;
+        vec3 cc = cCloud * mix(1.0, 0.7 + 0.6 * n, uCloudContrast);
+        float diff = clamp((dot(nc, uL) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
+        col = mix(col, cc * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * diff), a);
+      }
+    }
+  }
+  if (hit && uRingOut > 0.0) {  // the rings' shadow on the planet dims the starlit part
+    col *= mix(1.0, ringTransmission(vec3(xy, sqrt(max(1.0 - r2, 0.0)))), 1.0 - uAmb);
+  }
+  col = atmosphere(col, xy, r2);
+  if (ringInFront) col = mix(col, ring.rgb, ring.a);
+  outColor = vec4(post(col), 1.0);
+}`;
+
+// ============================================================================
+// WebGL plumbing: one offscreen GL canvas renders every body, then blits.
+// ============================================================================
+const glc = document.createElement('canvas');
+const gl = glc.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false });
+const errBox = document.getElementById('err');
+if (!gl) errBox.textContent = 'WebGL2 is not available in this browser.';
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+try {
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+} catch (e) { errBox.textContent = 'Shader error:\n' + e.message; throw e; }
+gl.useProgram(prog);
+gl.bindVertexArray(gl.createVertexArray());
+
+const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis']);
+const locCache = {};
+const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
+function setUniform(name, v) {
+  if (name === 'uProfile' || name === 'uProfileCold') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
+  const l = loc(name); if (l === null) return;
+  if (name === 'uSeed') gl.uniform1ui(l, v >>> 0);
+  else if (v instanceof Float32Array && v.length === 9) gl.uniformMatrix3fv(l, false, v);
+  else if (Array.isArray(v)) v.length === 2 ? gl.uniform2fv(l, v) : gl.uniform3fv(l, v);
+  else if (INT_UNIFORMS.has(name)) gl.uniform1i(l, v);
+  else gl.uniform1f(l, v);
+}
+
+// Defaults for every per-body uniform, so a giant never inherits a rocky body's leftovers.
+const ZERO_BODY = {
+  uL: [0, 0, 1], uLightCol: [1, 1, 1], uExposure: 1, uAmb: 0, uWrap: 0,
+  uStarCol: [0, 0, 0], uLimb: 0, uGran: 0, uGranFreq: 1, uGlow: 0,
+  cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
+  uProfile: new Float32Array(40), uProfileCold: new Float32Array(40), uProfileN: 2, uProfileAxis: 0, uProfileSpan: 90,
+  uSea: 0, uLapse: 0, uFreeze: 273.15, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSnowLand: 0, uLavaK: 1e9, uLavaGlow: 0,
+  cHigh: [0, 0, 0], cLow: [0, 0, 0], cBasin: [0, 0, 0], cDeep: [0, 0, 0], cShallow: [0, 0, 0], cIce: [0, 0, 0], cSnow: [0, 0, 0], cCo2: [0, 0, 0], cVeg: [0, 0, 0], cDesert: [0, 0, 0], cLava: [0, 0, 0],
+  uVeg: 0, uRelief: 0, uCrater: 0, uCraterFreq: 1, uLineae: 0, uSpec: 0, uShine: 8,
+  uCloudCov: 0, uCloudAlpha: 0, uCloudContrast: 0, uCloudStretch: 1, cCloud: [0, 0, 0], cAtmo: [0, 0, 0], uAtmo: 0, uAtmoThick: 0.01,
+  uCloudRot: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+  uRingIn: 0, uRingOut: 0, uRingTau: 0, uRingAlbedo: 0, uRingGain: 0, uRingBands: 0, cRing: [0, 0, 0],
+};
+
+function buildPalette(colors, K, lightCol) {
+  const shades = Math.max(2, Math.min(K.shades, Math.floor(63 / colors.length)));
+  const pal = [[0, 0, 0]];
+  for (const c of colors) for (let k = 0; k < shades; k++) pal.push(c.map((v, i) => clamp(v * lightCol[i] * (k + 1) / shades, 0, 1)));
+  return { pal: pal.slice(0, 64), step: 1 / shades };
+}
+
+function renderBody(body, w, h, opts) {
+  if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+  gl.viewport(0, 0, w, h);
+  const K = knobs;
+  const { U, palette } = interpret(body, K, opts.hours);
+  const global = {
+    uRes: [w, h],
+    uFreq: K.freq, uLac: K.lac, uGain: K.gain, uWarp: K.warp, uRidge: K.ridge, uOct: K.oct,
+    uShell: K.shell, uInk: K.ink, uCloudFreq: K.cloudFreq, uCloudWarp: K.cloudWarp, uCloudSoft: K.cloudSoft, uCloudShell: K.cloudShell,
+    uBg: opts.bg, uNeb: K.neb, uStars: opts.bg ? K.stars : 0.4, cNebA: hex(K.nebA), cNebB: hex(K.nebB),
+    uColorMode: opts.debug ? 0 : K.colorMode, uDither: opts.debug ? 0 : K.dither, uLevels: K.levels, uDitherAmt: K.ditherAmt, uDebug: opts.debug || 0,
+  };
+  for (const [k, v] of Object.entries({ ...ZERO_BODY, ...global, ...U })) setUniform(k, v);
+  if (K.colorMode === 2) {
+    const extra = opts.bg ? [hex(K.nebA), hex(K.nebB), [1, 1, 1]] : [[1, 1, 1]];
+    const { pal, step } = buildPalette([...palette, ...extra], K, U.uLightCol || [1, 1, 1]);
+    const flat = new Float32Array(64 * 3); pal.forEach((c, i) => flat.set(c, i * 3));
+    gl.uniform3fv(loc('uPal[0]'), flat); gl.uniform1i(loc('uPalN'), pal.length); gl.uniform1f(loc('uPalStep'), step);
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ============================================================================
+// Data: flatten systems into star, planets and their moons, each knowing its star and orbit.
+// ============================================================================
+const systems = (window.GALAXY && window.GALAXY.systems) || [];
+const allBodies = [];
+for (const sys of systems) {
+  allBodies.push({ ...sys.star, kind: 'star', system: sys.name, view_seed: (sys.seed * 2654435761) >>> 0 });
+  for (const p of sys.planets) {
+    allBodies.push({ ...p, system: sys.name, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    for (const m of p.moons) allBodies.push({ ...m, system: sys.name, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+  }
+}
+
+// ============================================================================
+// UI
+// ============================================================================
+let knobs = { ...DEFAULT_KNOBS };
+let currentSystem = 'Sol System';
+let bodies = [];
+let selected = 0;
+let debugView = 0;
+let simHours = 0, lastFrame = performance.now();
+let tileQueue = [];
+let cards = [];
+
+function loadHash() {
+  try {
+    const s = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}');
+    if (s.knobs) knobs = { ...DEFAULT_KNOBS, ...s.knobs };
+    if (s.system && systems.some(x => x.name === s.system)) currentSystem = s.system;
+    if (s.body) selectedName = s.body;
+  } catch (e) { /* ignore a bad hash */ }
+}
+let selectedName = 'Earth';
+function saveHash() {
+  const diff = {}; for (const k in knobs) if (knobs[k] !== DEFAULT_KNOBS[k]) diff[k] = knobs[k];
+  history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify({ knobs: diff, system: currentSystem, body: bodies[selected] && bodies[selected].name })));
+}
+
+function buildKnobs() {
+  const root = document.getElementById('knobs'); root.innerHTML = '';
+  KNOBS.forEach(([group, items], gi) => {
+    const det = document.createElement('details'); det.open = gi < 3;
+    det.innerHTML = `<summary>${group}</summary>`;
+    for (const item of items) {
+      const [key, label] = item;
+      const row = document.createElement('div'); row.className = 'row';
+      const lab = document.createElement('label'); lab.textContent = label; lab.title = item[item.length - 1] || label;
+      let input; const out = document.createElement('output');
+      if (item.length === 3) {
+        input = document.createElement('input'); input.type = 'color'; input.value = knobs[key];
+        input.oninput = () => { knobs[key] = input.value; changed(); };
+      } else if (Array.isArray(item[2])) {
+        input = document.createElement('select');
+        item[2].forEach((o, i) => { const op = document.createElement('option'); op.value = i; op.textContent = o; input.appendChild(op); });
+        input.value = knobs[key];
+        input.onchange = () => { knobs[key] = +input.value; changed(); };
+      } else {
+        const [, , min, max, step] = item;
+        input = document.createElement('input'); input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = knobs[key];
+        out.textContent = knobs[key];
+        input.oninput = () => { knobs[key] = +input.value; out.textContent = input.value; changed(); };
+        if (item[6]) lab.title = item[6];
+      }
+      row.append(lab, input, out); det.appendChild(row);
+    }
+    root.appendChild(det);
+  });
+}
+
+function buildSystemSelect() {
+  const sel = document.getElementById('systemSel');
+  sel.innerHTML = systems.map(s => `<option>${s.name}</option>`).join('');
+  sel.value = currentSystem;
+  sel.onchange = () => { currentSystem = sel.value; selectedName = null; showSystem(); };
+}
+
+function showSystem() {
+  bodies = allBodies.filter(b => b.system === currentSystem);
+  selected = Math.max(0, bodies.findIndex(b => b.name === selectedName));
+  if (selected === 0 && bodies.length > 1 && !selectedName) selected = 1;
+  buildGallery(); renderHeroInfo(); changed();
+}
+
+function buildGallery() {
+  const g = document.getElementById('gallery'); g.innerHTML = ''; cards = [];
+  bodies.forEach((b, i) => {
+    const card = document.createElement('div'); card.className = 'card' + (b.kind === 'moon' ? ' moon' : '') + (i === selected ? ' sel' : '');
+    const cv = document.createElement('canvas');
+    card.appendChild(cv);
+    const cap = document.createElement('div'); cap.className = 'cap';
+    const detail = b.kind === 'star' ? `${Math.round(b.temperature_k)} K`
+      : `${Math.round(b.climate.surface_temperature_k)} K ${b.atmosphere.kind !== 'NONE' ? b.atmosphere.kind : ''} ${b.type_code === 'AB' ? '(belt)' : ''}`;
+    const tag2 = b.kind === 'moon' ? (b.origin || 'unknown').replace('_', ' ') : (b.source || 'star');
+    cap.innerHTML = `<b>${b.name}</b><br><span class="tag">${b.kind} ${b.type_code || b.spectral_class}</span><span class="tag">${tag2}</span><br>${detail}`;
+    card.appendChild(cap);
+    card.onclick = () => { selected = i; cards.forEach((c, j) => c.card.classList.toggle('sel', j === i)); saveHash(); heroDirty = true; renderHeroInfo(); };
+    g.appendChild(card);
+    cards.push({ card, cv, ctx: cv.getContext('2d') });
+  });
+}
+
+const heroCanvas = document.getElementById('heroCanvas');
+const heroCtx = heroCanvas.getContext('2d');
+let heroDirty = true;
+
+function renderHero() {
+  const b = bodies[selected]; if (!b) return;
+  const h = knobs.heroRes, w = Math.round(h * 4 / 3);
+  if (heroCanvas.width !== w || heroCanvas.height !== h) { heroCanvas.width = w; heroCanvas.height = h; }
+  renderBody(b, w, h, { bg: 1, hours: simHours, debug: debugView });
+  heroCtx.clearRect(0, 0, w, h);
+  heroCtx.drawImage(glc, 0, 0);
+}
+
+function fmt(v) { return typeof v === 'number' ? (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-2 && v !== 0) ? v.toExponential(3) : +v.toFixed(3)) : v; }
+function renderHeroInfo() {
+  const b = bodies[selected]; if (!b) return;
+  let rows;
+  if (b.kind === 'star') {
+    rows = [['class', b.spectral_class], ['temperature', `${Math.round(b.temperature_k)} K`], ['luminosity', `${fmt(b.luminosity_solar)} L☉`],
+            ['mass / radius', `${fmt(b.mass_kg)} kg / ${fmt(b.radius_km)} km`], ['chromaticity', toHex(b.chromaticity_rgb)]];
+  } else {
+    const c = b.climate, s = b.surface, i = b.illumination;
+    rows = [
+      ['source', b.source + (b.parent ? ` · moon of ${b.parent}` : '')],
+      ['view_seed', '0x' + (b.view_seed >>> 0).toString(16).padStart(8, '0') + ' (hash of physics)'],
+      ['mass / radius / g', `${fmt(b.mass_kg)} kg / ${fmt(b.radius_km)} km / ${fmt(b.surface_gravity_m_s2)} m/s²`],
+      ['orbit', `${fmt(b.heliocentric_distance_au)} AU from ${b.starObj.name}${b.parent ? `, ${fmt(b.orbit.semi_major_axis_km)} km from ${b.parent}` : ''}`],
+      ['spin', `${fmt(b.spin.rotation_period_hours)} h, tilt ${fmt(b.spin.axial_tilt_deg)}°, lock: ${b.spin.tidal_lock}`],
+      ['light', `${fmt(i.insolation_earth)}× Earth, star ${fmt(i.star_angular_diameter_deg)}°, terminator ${fmt(i.terminator_width_deg)}°, season ${fmt(i.subsolar_latitude_deg)}°`],
+      ['atmosphere', `${b.atmosphere.kind} ${fmt(b.atmosphere.surface_pressure_bar)} bar`],
+      ['climate', `Teq ${Math.round(b.equilibrium_temperature_k)} K → Ts ${Math.round(c.surface_temperature_k)} K (τ ${fmt(c.greenhouse_optical_depth)}); ${c.profile_axis} profile ${Math.round(c.profile_k[0])}→${Math.round(c.profile_k[c.profile_k.length - 1])} K`],
+      ['water', `${c.water_phase}: ocean ${fmt(c.ocean_fraction)}, ice ${fmt(c.ice_cover_fraction)}${c.co2_frost_fraction ? `, CO2 frost ${fmt(c.co2_frost_fraction)}` : ''}${c.melt_fraction ? `, lava ${fmt(c.melt_fraction)}` : ''}`],
+      ['sky', `${b.sky.cloud_type} ${fmt(b.sky.cloud_coverage)}`],
+      s ? ['surface', Object.entries(s.materials).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ')] : null,
+      s ? ['geology', `craters ${fmt(s.crater_density)}, resurfacing ${fmt(s.resurfacing)}, tidal heating ${fmt(s.tidal_heating_io)}× Io, relief ×${fmt(s.relief_scale)}${s.biosphere ? ', biosphere' : ''}`] : null,
+      b.giant ? ['giant', `Sudarsky ${b.giant.sudarsky_class}, methane ${fmt(b.giant.methane_absorption)}, chromophore ${fmt(b.giant.chromophore_haze)}, glow ${fmt(b.giant.thermal_glow)}`] : null,
+      b.type_code === 'AB' ? ['note', 'asteroid belt: rendered as a representative body until belts are modeled (TODO)'] : null,
+      b.kind === 'moon' ? ['origin', `${b.origin || 'unknown'}${b.orbit.inclination_deg > 90 ? ' (retrograde orbit)' : ''}`] : null,
+      b.rings ? ['rings', `${b.rings.composition} (${b.rings.origin}), ${fmt(b.rings.inner_radius_planet_radii)}–${fmt(b.rings.outer_radius_planet_radii)} R, τ ${fmt(b.rings.optical_depth)}, albedo ${fmt(b.rings.albedo)}${b.rings.age_myr != null ? `, ${Math.round(b.rings.age_myr)} Myr old` : ''}`] : null,
+      b.history && b.history.length ? ['history', b.history.map(e => `${Math.round(e.time_myr)} Myr: ${e.kind.replace('_', ' ')}${e.variety ? ` [${e.variety}]` : ''} (${e.source}) ${e.note}`).join('<br>')] : null,
+      b.estimated.length ? ['estimated (procgen fill)', b.estimated.join(', ')] : null,
+    ].filter(Boolean);
+  }
+  document.getElementById('heroInfo').innerHTML = `
+    <h2>${b.name}</h2>
+    <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
+    <div class="btns">${['Final', 'Elevation', 'Temperature', 'Layer classes'].map((n, i) => `<button data-dbg="${i}" ${i === debugView ? 'style="border-color:var(--acc)"' : ''}>${n}</button>`).join('')}<button id="measure">Measure σ</button></div>`;
+  document.querySelectorAll('[data-dbg]').forEach(btn => btn.onclick = () => { debugView = +btn.dataset.dbg; heroDirty = true; renderHeroInfo(); });
+  document.getElementById('measure').onclick = measureSigma;
+}
+
+function measureSigma() {
+  const b = bodies[selected]; if (!b || !b.surface) return;
+  const w = 256, h = 192; renderBody(b, w, h, { bg: 0, hours: simHours, debug: 1 });
+  const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let n = 0, s = 0, s2 = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0) { const v = px[i] / 255; n++; s += v; s2 += v * v; }
+  const mean = s / n, sd = Math.sqrt(Math.max(s2 / n - mean * mean, 0));
+  document.getElementById('status').textContent = `measured elevation on ${b.name}: mean ${mean.toFixed(3)}, σ ${sd.toFixed(3)} over ${n} px (knob Elevation σ = ${knobs.elevSigma})`;
+  heroDirty = true;
+}
+
+function changed() { heroDirty = true; tileQueue = bodies.map((_, i) => i); saveHash(); }
+
+function frame(now) {
+  const dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
+  if (knobs.animate !== 2) { simHours += dt * knobs.timeScale; heroDirty = true; }
+  if (knobs.animate === 1 && tileQueue.length === 0) tileQueue = bodies.map((_, i) => i);
+  const t0 = performance.now();
+  if (heroDirty) { renderHero(); heroDirty = false; }
+  const tile = knobs.tileRes;
+  let n = 0;
+  while (tileQueue.length && (performance.now() - t0 < 24 || n === 0)) {
+    const i = tileQueue.shift(); const c = cards[i]; if (!c) continue;
+    if (c.cv.width !== tile) { c.cv.width = tile; c.cv.height = tile; }
+    renderBody(bodies[i], tile, tile, { bg: 0, hours: simHours, debug: 0 });
+    c.ctx.drawImage(glc, 0, 0); n++;
+  }
+  requestAnimationFrame(frame);
+}
+
+document.getElementById('copyKnobs').onclick = () => navigator.clipboard.writeText(JSON.stringify(knobs, null, 1));
+document.getElementById('resetKnobs').onclick = () => { knobs = { ...DEFAULT_KNOBS }; buildKnobs(); changed(); };
+
+if (!systems.length) errBox.textContent = 'bodies.js is missing or empty: from galactic/, run  uv run python -m galactic.export prototypes/bodies.js';
+loadHash();
+buildKnobs();
+buildSystemSelect();
+showSystem();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
