@@ -1,0 +1,374 @@
+<!doctype html>
+<!--
+  PROTOTYPE — system view (layout B: tilted orrery). Throwaway until the layout is settled.
+
+  The whole system on its own night sky: distances on a √ scale, sizes on a log scale (both exaggerated
+  so everything fits and reads), every body drawn by the sandbox's planet shader (render-core.js) and lit
+  from the star's real direction, so phases follow the geometry. Click a planet to fly to it and its
+  moons; click again (or Enter) for its card. Drag to orbit the camera, wheel to zoom, Esc to back out.
+
+  Regenerate data (from galactic/):  uv run python -m galactic.export prototypes/bodies.js
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · galactic system view</title>
+<style>
+  :root { --fg:#c9d1e4; --dim:#7c859c; --line:#232838; --ph:#41ff6a; --ph-dim:#1d7a34; --ph-glow:rgba(65,255,106,0.45); }
+  body.amber { --ph:#ffb000; --ph-dim:#8a5d00; --ph-glow:rgba(255,176,0,0.45); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#000; color:var(--fg); font:12px/1.35 "Consolas","Lucida Console",monospace; overflow:hidden; }
+  #map { position:fixed; inset:0; width:100vw; height:100vh; image-rendering:pixelated; cursor:grab; }
+  #map.dragging { cursor:grabbing; }
+  #bar { position:fixed; top:8px; left:8px; display:flex; gap:10px; align-items:center; background:rgba(8,10,16,0.8); border:1px solid var(--line); padding:5px 8px; }
+  #bar select, #bar input { background:#0b0d13; color:var(--fg); border:1px solid var(--line); font:inherit; }
+  #bar label { color:var(--dim); }
+  #help { position:fixed; bottom:8px; left:8px; color:var(--dim); background:rgba(8,10,16,0.7); padding:3px 8px; }
+  #err { position:fixed; top:48px; left:8px; color:#ff6b6b; white-space:pre-wrap; }
+  #status { position:fixed; top:48px; left:8px; color:var(--dim); }
+
+  /* The card: a full-colour animated render beside a phosphor terminal readout. */
+  #card { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.55); }
+  #card.open { display:flex; }
+  #cardBox { display:grid; grid-template-columns:auto 460px; gap:0; border:1px solid var(--ph-dim); background:#020403; box-shadow:0 0 24px var(--ph-glow); }
+  #cardCanvas { width:640px; height:480px; image-rendering:pixelated; display:block; border-right:1px solid var(--ph-dim); }
+  #term { position:relative; padding:18px 20px; color:var(--ph); font:15px/1.45 "Lucida Console","Consolas",monospace; text-shadow:0 0 4px var(--ph-glow), 0 0 10px var(--ph-glow); white-space:pre-wrap; overflow:hidden; height:480px; }
+  #term::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.35) 3px); }
+  #term .cursor { display:inline-block; width:0.6em; height:1.05em; background:var(--ph); vertical-align:text-bottom; animation:blink 1s steps(1) infinite; }
+  #term .dim { color:var(--ph-dim); text-shadow:none; }
+  @keyframes blink { 50% { opacity:0; } }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="bar">
+  <select id="systemSel"></select>
+  <label>Orbits <input id="orbitSpeed" type="range" min="0" max="60" step="0.5" value="8"> <span id="orbitSpeedOut"></span></label>
+  <label><input id="labels" type="checkbox" checked> Labels</label>
+  <label>Phosphor <select id="phosphor"><option value="green">Green</option><option value="amber">Amber</option></select></label>
+</div>
+<div id="err"></div>
+<div id="status"></div>
+<div id="help">drag: orbit camera · wheel: zoom · click: fly to / open card · Enter: card · Esc: back</div>
+<div id="card"><div id="cardBox"><canvas id="cardCanvas"></canvas><div id="term"></div></div></div>
+
+<script src="bodies.js"></script>
+<script src="render-core.js"></script>
+<script>
+'use strict';
+
+let knobs = { ...DEFAULT_KNOBS };
+
+// ============================================================================
+// Layout: exaggerated so a whole system reads on one screen.
+// ============================================================================
+const AU_KM = 1.495978707e8;
+const PIXEL = 2;                 // map pixels are 2×2 screen pixels (the renderer's chunky look)
+const FOV = rad(40);
+const DEFAULT_PITCH = rad(28);   // camera height above the orbital plane
+const MIN_BODY_W = 0.006;        // smallest body, in world units (orbit radii are √AU)
+// Distances: √(AU), so Mercury:Neptune is ~1:9 instead of 1:77. Sizes: log of the radius, exaggerated
+// far past scale (a true-scale Jupiter would be a fraction of a pixel).
+const orbitW = au => Math.sqrt(au);
+// Body sizes follow the system's extent (Sol's Neptune sits at √30 ≈ 5.5), so a sprawling O-star system
+// and a compact M-dwarf one both read like Sol.
+const SOL_EXTENT = 5.5;
+let sizeScale = 1;
+function bodyW(b) {
+  const r = Math.max(MIN_BODY_W, 0.065 * Math.pow(Math.max(Math.log10(b.radius_km) - 2.4, 0), 1.3));
+  return sizeScale * (b.kind === 'star' ? 0.9 * r : r);
+}
+// Moons on their own compressed orbits around the (exaggerated) planet.
+const moonOrbitW = (moon, planet) => bodyW(planet) * (1.6 + 0.9 * Math.sqrt(moon.orbit.semi_major_axis_km / planet.radius_km));
+
+// ============================================================================
+// State
+// ============================================================================
+const map = document.getElementById('map'), mctx = map.getContext('2d');
+const sky = document.createElement('canvas'), skyCtx = sky.getContext('2d');
+let system = null, star = null, planets = [], belts = [];
+let focus = null, cardBody = null;
+let cam = { yaw: rad(-90), pitch: DEFAULT_PITCH, dist: 0, distGoal: 0, target: [0, 0, 0] };
+let orbitDays = 0, spinHours = 0, lastFrame = performance.now();
+let drawn = [];  // this frame's sprites, for hit-testing
+
+function systemExtent() {
+  return Math.max(0.05, ...planets.map(p => orbitW(p.heliocentric_distance_au)), ...belts.map(b => orbitW(b.heliocentric_distance_au)));
+}
+// "Showcase-1350 b" → "b": the system's own prefix is noise on its map (catalog names like Earth stay whole).
+function shortName(b) {
+  const prefix = system.name.replace(/ System$/, '') + ' ';
+  return b.name.startsWith(prefix) ? b.name.slice(prefix.length) : b.name;
+}
+function loadSystem(name) {
+  system = systems.find(s => s.name === name) || systems[0];
+  const flat = allBodies.filter(b => b.system === system.name);
+  star = flat.find(b => b.kind === 'star');
+  const all = flat.filter(b => b.kind === 'planet');
+  planets = all.filter(p => p.type_code !== 'AB').map(p => ({ ...p, moonList: flat.filter(m => m.kind === 'moon' && m.parent === p.name) }));
+  belts = all.filter(p => p.type_code === 'AB');
+  focus = null; closeCard();
+  cam.target = [0, 0, 0];
+  sizeScale = systemExtent() / SOL_EXTENT;
+  cam.dist = cam.distGoal = systemExtent() * 2.3;
+  renderSky();
+}
+
+// ============================================================================
+// Positions (world: x, y in the orbital plane, z = north; the star at the origin)
+// ============================================================================
+function orbitAngle(body, days) {
+  const sense = body.orbit.inclination_deg > 90 ? -1 : 1;  // retrograde moons run the other way
+  return rad(body.orbit.longitude_at_epoch_deg) + sense * 2 * Math.PI * days / body.orbit.period_days;
+}
+function planetPos(p) {
+  const r = orbitW(p.heliocentric_distance_au), a = orbitAngle(p, orbitDays);
+  return [r * Math.cos(a), r * Math.sin(a), 0];
+}
+function moonPos(m, planet, pPos) {
+  const r = moonOrbitW(m, planet), a = orbitAngle(m, orbitDays);
+  return [pPos[0] + r * Math.cos(a), pPos[1] + r * Math.sin(a), 0];
+}
+
+// ============================================================================
+// Camera: perspective around a target; screen up is the projection of north (as in the sandbox).
+// ============================================================================
+function camera() {
+  const c = [Math.cos(cam.pitch) * Math.cos(cam.yaw), Math.cos(cam.pitch) * Math.sin(cam.yaw), Math.sin(cam.pitch)];
+  const pos = [cam.target[0] + cam.dist * c[0], cam.target[1] + cam.dist * c[1], cam.target[2] + cam.dist * c[2]];
+  const up = norm(sub([0, 0, 1], mul(c, c[2]))), right = cross(up, c);
+  const f = (map.height / 2) / Math.tan(FOV / 2);
+  return { pos, c, up, right, f };
+}
+function project(cv, p) {
+  const v = sub(p, cv.pos), depth = -dot(v, cv.c);
+  if (depth <= 1e-4) return null;
+  return { x: map.width / 2 + dot(v, cv.right) * cv.f / depth, y: map.height / 2 - dot(v, cv.up) * cv.f / depth, depth, k: cv.f / depth };
+}
+
+// ============================================================================
+// Rendering
+// ============================================================================
+function resize() {
+  const w = Math.max(160, Math.floor(innerWidth / PIXEL)), h = Math.max(120, Math.floor(innerHeight / PIXEL));
+  if (map.width === w && map.height === h) return;
+  map.width = w; map.height = h; renderSky();
+}
+
+function renderSky() {
+  if (!star || !map.width) return;
+  sky.width = map.width; sky.height = map.height;
+  renderBody(star, sky.width, sky.height, { bg: 1, skyOnly: true, hours: 0, keepCanvas: true });
+  blitRendered(skyCtx, sky.width, sky.height, 0, 0);
+}
+
+// The shader frames a body at uScale of half its tile (rings shrink it to fit), so the tile follows.
+function tileScale(b) {
+  if (b.kind === 'star') return 0.62;
+  return b.rings ? Math.min(0.86, 0.95 / b.rings.outer_radius_planet_radii) : 0.86;
+}
+
+// Light from the star's real direction: the sandbox's camera is described by the phase angle (camera
+// azimuth from the star direction, around north) and elevation, both read off the 3D geometry here.
+function spriteKnobs(pos, cv) {
+  const toStar = norm(sub([0, 0, 0], pos)), toCam = norm(sub(cv.pos, pos));
+  const phase = Math.atan2(toCam[1], toCam[0]) - Math.atan2(toStar[1], toStar[0]);
+  return { ...knobs, phase: phase * 180 / Math.PI, viewEl: Math.asin(clamp(toCam[2], -1, 1)) * 180 / Math.PI, sizeByRadius: 0, stars: 0, neb: 0 };
+}
+
+function drawSprite(b, pos, cv) {
+  const s = project(cv, pos); if (!s) return;
+  const r = bodyW(b) * s.k;
+  const tile = Math.round(clamp(2 * r / tileScale(b), 3, 384));
+  if (s.x + tile < 0 || s.y + tile < 0 || s.x - tile > map.width || s.y - tile > map.height) return;
+  const body = b.kind === 'star' ? b : { ...b, helioLon: Math.atan2(pos[1], pos[0]) * 180 / Math.PI };
+  renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, K: b.kind === 'star' ? knobs : spriteKnobs(pos, cv) });
+  blitRendered(mctx, tile, tile, Math.round(s.x - tile / 2), Math.round(s.y - tile / 2));
+  drawn.push({ b, x: s.x, y: s.y, r: Math.max(r, 3), depth: s.depth });
+  if (document.getElementById('labels').checked) {
+    mctx.fillStyle = b === focus ? '#e8eefc' : 'rgba(150,160,185,0.85)';
+    mctx.font = '8px "Lucida Console", monospace'; mctx.textAlign = 'center';
+    mctx.fillText(shortName(b), s.x, s.y + Math.max(r, 2) + 7);
+  }
+}
+
+function drawOrbit(cv, center, radius, style) {
+  mctx.strokeStyle = style; mctx.lineWidth = 1; mctx.beginPath();
+  let first = true;
+  for (let i = 0; i <= 128; i++) {
+    const a = 2 * Math.PI * i / 128, s = project(cv, [center[0] + radius * Math.cos(a), center[1] + radius * Math.sin(a), center[2]]);
+    if (!s) { first = true; continue; }
+    first ? mctx.moveTo(s.x, s.y) : mctx.lineTo(s.x, s.y); first = false;
+  }
+  mctx.stroke();
+}
+
+// Asteroid belts aren't modelled as bodies yet: a seeded scatter of dust and boulders along the orbit.
+function drawBelt(cv, belt) {
+  const r = orbitW(belt.heliocentric_distance_au);
+  let seed = belt.view_seed >>> 0;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 900; i++) {
+    const a = rnd() * 2 * Math.PI + orbitDays / (belt.orbit.period_days || 1000) * 2 * Math.PI;
+    const rr = r * (1 + (rnd() + rnd() - 1) * 0.06), z = (rnd() - 0.5) * 0.02 * r;
+    const s = project(cv, [rr * Math.cos(a), rr * Math.sin(a), z]); if (!s) continue;
+    const v = 70 + rnd() * 90;
+    mctx.fillStyle = `rgba(${v + 20},${v + 10},${v},${0.35 + rnd() * 0.5})`;
+    mctx.fillRect(Math.round(s.x), Math.round(s.y), rnd() < 0.08 ? 2 : 1, 1);
+  }
+}
+
+function drawMap() {
+  mctx.clearRect(0, 0, map.width, map.height);
+  mctx.drawImage(sky, 0, 0);
+  const cv = camera();
+  drawn = [];
+  for (const belt of belts) drawBelt(cv, belt);
+  for (const p of planets) drawOrbit(cv, [0, 0, 0], orbitW(p.heliocentric_distance_au), p === focus ? 'rgba(140,170,220,0.55)' : 'rgba(90,110,150,0.32)');
+  // Everything visible this frame, far to near: the star, the planets, and the focused planet's moons.
+  const items = [{ b: star, pos: [0, 0, 0] }];
+  for (const p of planets) {
+    const pos = planetPos(p);
+    items.push({ b: p, pos });
+    if (p === focus) {
+      for (const m of p.moonList) {
+        drawOrbit(cv, pos, moonOrbitW(m, p), 'rgba(90,110,150,0.25)');
+        items.push({ b: m, pos: moonPos(m, p, pos) });
+      }
+    }
+  }
+  for (const it of items) { const s = project(cv, it.pos); it.depth = s ? s.depth : -1; }
+  items.filter(it => it.depth > 0).sort((a, b) => b.depth - a.depth).forEach(it => drawSprite(it.b, it.pos, cv));
+}
+
+// ============================================================================
+// The card: the sandbox-quality animated render, and a phosphor readout typed out line by line.
+// ============================================================================
+const cardCanvas = document.getElementById('cardCanvas'), cardCtx = cardCanvas.getContext('2d');
+const term = document.getElementById('term');
+let cardText = '', cardTyped = 0;
+const TYPE_NAMES = { SI: 'SILICATE WORLD', TE: 'TERRESTRIAL', SE: 'SUPER-EARTH', CT: 'CTHONIAN CORE', IG: 'ICE GIANT', GG: 'GAS GIANT', AB: 'ASTEROID BELT' };
+const MOON_NAMES = { R: 'ROCKY MOON', I: 'ICY MOON', O: 'ORGANIC-RICH MOON', M: 'METALLIC MOON', T: 'TERRESTRIAL MOON' };
+const pad = (k, v) => (k + ' ').padEnd(14, '.') + ' ' + v;
+const num = (v, d = 2) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-2 && v !== 0)) ? v.toExponential(d) : (+v.toFixed(d)).toString();
+
+function cardLines(b) {
+  if (b.kind === 'star') {
+    return [`> ${b.name.toUpperCase()}`, '', pad('CLASS', `${b.spectral_class}-TYPE STAR`), pad('SURFACE', `${Math.round(b.temperature_k)} K`),
+      pad('LUMINOSITY', `${num(b.luminosity_solar)} SOL`), pad('MASS', `${num(b.mass_kg / 1.989e30)} SOL`), pad('RADIUS', `${num(b.radius_km / 695700)} SOL`),
+      pad('SYSTEM AGE', `${num(system.age_years / 1e9, 1)} GYR`), pad('PLANETS', `${planets.length}${belts.length ? ` + ${belts.length} BELT` : ''}`)];
+  }
+  const day = b.spin.tidal_lock !== 'none' ? `LOCKED TO ${b.spin.tidal_lock === 'star' ? 'STAR' : 'PARENT'}`
+    : `${num(Math.abs(b.spin.rotation_period_hours), 1)} H${b.spin.rotation_period_hours < 0 ? ' (RETROGRADE)' : ''}`;
+  const year = b.kind === 'moon' ? `${num(b.orbit.period_days, 1)} D AROUND ${b.parent.toUpperCase()}` : b.orbit.period_days > 730 ? `${num(b.orbit.period_days / 365.25, 1)} YR` : `${num(b.orbit.period_days, 1)} D`;
+  const t = b.climate.surface_temperature_k;
+  const lines = [`> ${b.name.toUpperCase()}`, '',
+    pad('CLASS', b.kind === 'moon' ? (MOON_NAMES[b.type_code] || b.type_code) : (TYPE_NAMES[b.type_code] || b.type_code)),
+    pad('MASS', `${num(b.mass_kg / 5.972e24, 3)} EARTH`), pad('RADIUS', `${Math.round(b.radius_km)} KM`),
+    pad('GRAVITY', `${num(b.surface_gravity_m_s2 / 9.81)} G`), pad('DAY', day), pad(b.kind === 'moon' ? 'ORBIT' : 'YEAR', year),
+    pad('SURFACE TEMP', `${Math.round(t)} K / ${Math.round(t - 273.15)} C`),
+    pad('ATMOSPHERE', b.atmosphere.kind === 'NONE' ? 'NONE' : `${b.atmosphere.kind.replace('_', '/')} ${num(b.atmosphere.surface_pressure_bar)} BAR`)];
+  if (b.kind === 'planet') lines.push(pad('MOONS', String((planets.find(p => p.name === b.name) || { moonList: [] }).moonList.length)));
+  if (b.kind === 'moon' && b.origin) lines.push(pad('ORIGIN', b.origin.replace('_', ' ').toUpperCase()));
+  const events = (b.history || []).filter(e => e.kind !== 'partial_capture').slice(0, 2);
+  if (events.length) {
+    lines.push('', '> HISTORY');
+    for (const e of events) lines.push(`  ${num(e.time_myr / 1000, 2)} GYR  ${e.kind.replace('_', ' ').toUpperCase()}`);
+  }
+  lines.push('', '[ESC] BACK');
+  return lines;
+}
+
+function openCard(b) {
+  cardBody = b; cardText = cardLines(b).join('\n'); cardTyped = 0;
+  document.getElementById('card').classList.add('open');
+}
+function closeCard() { cardBody = null; document.getElementById('card').classList.remove('open'); }
+
+function drawCard(dt) {
+  const h = 360, w = 480;
+  if (cardCanvas.width !== w) { cardCanvas.width = w; cardCanvas.height = h; }
+  renderBody(cardBody, w, h, { bg: 1, hours: spinHours, keepCanvas: true });
+  blitRendered(cardCtx, w, h, 0, 0);
+  if (cardTyped < cardText.length) {
+    cardTyped = Math.min(cardText.length, cardTyped + dt * 420);
+    const shown = cardText.slice(0, Math.floor(cardTyped)).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    term.innerHTML = shown.replace(/(\.{2,})/g, '<span class="dim">$1</span>') + '<span class="cursor"></span>';
+  }
+}
+
+// ============================================================================
+// Interaction
+// ============================================================================
+function flyTo(b) {
+  focus = b;
+  cam.distGoal = b ? Math.max(bodyW(b) * 14, b.moonList && b.moonList.length ? moonOrbitW(b.moonList[b.moonList.length - 1], b) * 2.6 : 0) : systemExtent() * 2.3;
+}
+function hit(ev) {
+  const rect = map.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) / PIXEL, y = (ev.clientY - rect.top) / PIXEL;
+  const near = drawn.filter(d => Math.hypot(d.x - x, d.y - y) <= d.r + 3).sort((a, b) => a.depth - b.depth);
+  return near.length ? near[0].b : null;
+}
+
+let drag = null;
+map.addEventListener('mousedown', ev => { drag = { x: ev.clientX, y: ev.clientY, moved: false }; map.classList.add('dragging'); });
+addEventListener('mousemove', ev => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.006, rad(3), rad(89));
+  drag.x = ev.clientX; drag.y = ev.clientY;
+});
+addEventListener('mouseup', ev => {
+  map.classList.remove('dragging');
+  if (drag && !drag.moved && !cardBody) {
+    const b = hit(ev);
+    if (b && (b === focus || b.kind === 'moon' || b.kind === 'star')) openCard(b);
+    else if (b && b.kind === 'planet') flyTo(b);
+  }
+  drag = null;
+});
+map.addEventListener('wheel', ev => { ev.preventDefault(); cam.distGoal *= Math.exp(ev.deltaY * 0.0012); }, { passive: false });
+addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { if (cardBody) closeCard(); else if (focus) flyTo(null); }
+  else if (ev.key === 'Enter' && !cardBody) openCard(focus || star);
+});
+document.getElementById('card').addEventListener('click', ev => { if (ev.target.id === 'card') closeCard(); });
+
+const sel = document.getElementById('systemSel');
+sel.innerHTML = systems.map(s => `<option>${s.name}</option>`).join('');
+sel.onchange = () => loadSystem(sel.value);
+const speed = document.getElementById('orbitSpeed'), speedOut = document.getElementById('orbitSpeedOut');
+const showSpeed = () => { speedOut.textContent = `${speed.value} d/s`; };
+speed.oninput = showSpeed; showSpeed();
+document.getElementById('phosphor').onchange = ev => document.body.classList.toggle('amber', ev.target.value === 'amber');
+addEventListener('resize', resize);
+
+function frame(now) {
+  const dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
+  orbitDays += dt * +speed.value;
+  spinHours += dt * knobs.timeScale;
+  // Ease toward the focus (it keeps moving along its orbit) and toward the wanted zoom.
+  const goal = focus ? planetPos(focus) : [0, 0, 0];
+  const ease = 1 - Math.exp(-dt * 4);
+  cam.target = cam.target.map((v, i) => v + (goal[i] - v) * ease);
+  cam.dist += (cam.distGoal - cam.dist) * ease;
+  resize();
+  drawMap();
+  if (cardBody) drawCard(dt);
+  requestAnimationFrame(frame);
+}
+
+if (!systems.length) document.getElementById('err').textContent = 'bodies.js is missing or empty: from galactic/, run  uv run python -m galactic.export prototypes/bodies.js';
+document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
+whenProgramReady(() => {
+  document.getElementById('status').textContent = '';
+  resize();
+  loadSystem('Sol System');
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>

@@ -84,8 +84,35 @@ noise terrain, so Earth, Mars and Venus differ only in color.
 ## Asteroid belts (`AB`)
 
 solar's planet-type table produces belts (`AB`) as if they were planets. A belt is a distribution
-of bodies, not a sphere. Model it as a belt (radial extent, mass, composition) and render it as a
-band in the system view; the sandbox currently draws a representative rocky body.
+of bodies, not a sphere. Build `AB` objects properly:
+- Model: radial extent, total mass, composition mix (the reservoir varieties), a size distribution
+  (the bombardment size law), and the largest members (Ceres-class) as real small bodies.
+- Origin: the leftovers between giants or beyond the last planet, tied to `bombardment.sources`. A
+  belt should be the visible face of the local reservoir that the bombardment already counts.
+- Rendering: the system view draws a seeded dust-and-boulder ring as a stand-in; the sandbox still
+  draws a representative rocky body.
+
+## Binary and multiple stars
+
+solar's data model allowed binary stars; the catalog loader splits a multi-star system into one
+system per star, and procgen never makes binaries. To work out:
+- Architecture: close binaries (planets circle both stars around the shared barycenter, like
+  Kepler-16) versus wide ones (each star keeps its own planets, the companion a distant perturber).
+  Where is the stability boundary (Holman & Wiegert 1999: circumbinary orbits beyond ~2–4× the
+  binary separation; S-type orbits inside ~0.2–0.5× it)?
+- Light: two light sources with their own colors, so two terminators, double shadows, and climate
+  from summed insolation.
+- Bombardment and history: a companion stirs the reservoir and truncates the disk.
+- System view: the barycenter at the origin, stars orbiting it; the camera centers there.
+
+## System view prototype (`prototypes/system-view.html`)
+
+Layout B (tilted orrery) is the keeper; shares `render-core.js` with the sandbox.
+- Orbits are drawn as circles in the ecliptic: no eccentricity or inclination yet (the data has
+  both, minus the longitude of perihelion and of the node).
+- The sky is a static backdrop; it doesn't pan with the camera.
+- At planet zoom the exaggerated star can fill much of the screen.
+- Saturn can read nearly edge-on: true for its pole against the default 28° camera pitch.
 
 ## Catalog data gaps (data/milkyway-v005.xml)
 
