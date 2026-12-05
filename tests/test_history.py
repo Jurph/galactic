@@ -63,13 +63,19 @@ def test_captured_vagrants_keep_their_reservoirs_composition_not_their_parents(s
 
 
 def test_large_giant_impacts_tip_the_pole(sol):
-    uranus = find_body((sol,), "Uranus")
+    uranus, jupiter = find_body((sol,), "Uranus"), find_body((sol,), "Jupiter")
     upright = replace(uranus.spin, axial_tilt_deg=0.0)
     impact = Event("giant_impact", 50.0, "native", 0.15 * uranus.mass_kg, "R", "")
-    tilts = [apply_impacts_to_spin(SeededRandom(seed, "kick"), upright, (impact,), uranus.mass_kg).axial_tilt_deg
-             for seed in range(50)]
+    tilts = [apply_impacts_to_spin(SeededRandom(seed, "kick"), upright, (impact,), uranus.mass_kg, uranus.radius_km,
+                                   giant=True).axial_tilt_deg for seed in range(50)]
     assert max(tilts) > 60
-    assert apply_impacts_to_spin(SeededRandom(0, "kick"), upright, (), uranus.mass_kg).axial_tilt_deg == 0.0
+    assert apply_impacts_to_spin(SeededRandom(0, "kick"), upright, (), uranus.mass_kg, uranus.radius_km,
+                                 giant=True).axial_tilt_deg == 0.0
+    # Angular momentum, not mass ratio alone: an Earth mass barely tips Jupiter.
+    earth_mass = Event("giant_impact", 50.0, "native", 5.97e24, "R", "")
+    jupiter_upright = replace(jupiter.spin, axial_tilt_deg=0.0)
+    assert max(apply_impacts_to_spin(SeededRandom(seed, "kick"), jupiter_upright, (earth_mass,), jupiter.mass_kg,
+                                     jupiter.radius_km, giant=True).axial_tilt_deg for seed in range(50)) < 5
 
 
 def test_catalog_records_published_moon_origins_and_rings(sol):

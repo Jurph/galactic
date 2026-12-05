@@ -24,6 +24,7 @@ from typing import Any
 
 from . import procgen as pg
 from .atmospheres import solid_atmosphere_type
+from .bombardment import Target, crater_record, embryo_impact, sample_impacts
 from .climate import derive_climate, derive_sky
 from .galaxy import draw_setting
 from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events, with_resonance_gaps
@@ -34,7 +35,9 @@ from .orbits import (
     subsolar_latitude_deg, terminator_width_deg, tidally_despun,
 )
 from .procgen import SeededRandom
-from .surface import ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, tidal_heating_relative_to_io
+from .surface import (
+    ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, resurfacing_rate, tidal_heating_relative_to_io,
+)
 
 M_SUN = 1.989e30
 M_EARTH = 5.972e24
@@ -49,6 +52,7 @@ ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
 SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Mercury 0.09)
 VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface frost
+WATER_FREEZING_K = 273.15
 
 
 def rocky_radius_km(rng: SeededRandom, mass_kg: float, iron_fraction: float) -> float:
@@ -166,13 +170,16 @@ def assemble(
     *, rng: SeededRandom, name: str, kind: str, type_code: str, source: str, star: Star, parent: Body | None,
     mass_kg: float, radius_km: float, density_kg_m3: float, albedo: float, composition: Composition,
     atmosphere: Atmosphere, orbit: Orbit, heliocentric_distance_au: float, heliocentric_longitude_deg: float,
-    spin: Spin, age_years: float, estimated: tuple[str, ...] = (),
+    spin: Spin, age_years: float, estimated: tuple[str, ...] = (), stellar_density: float = 1.0,
+    giant_impacts: tuple[Event, ...] = (), surface_reset_myr: float | None = None,
 ) -> Body:
     """Derive everything that follows from a body's physical inputs."""
     teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, heliocentric_distance_au, albedo)
     gravity = G * mass_kg / (radius_km * 1000) ** 2
     is_gas = type_code in GAS_TYPES or atmosphere.kind == "H2_HE"
     locked_to_star = spin.tidal_lock == "star"
+    seed = view_seed(type_code, mass_kg, radius_km, composition, atmosphere.kind,
+                     atmosphere.surface_pressure_bar, orbit.semi_major_axis_km, star.temperature_k)
     if is_gas:
         giant, sky = derive_giant(rng, type_code, teq, composition, mass_kg, age_years)
         climate = derive_climate(teq, atmosphere, composition, locked_to_star=locked_to_star,
@@ -185,8 +192,27 @@ def assemble(
                                  axial_tilt_deg=spin.axial_tilt_deg, solid_surface=True)
         sky = derive_sky(rng, atmosphere, climate)
         tidal = tidal_heating_relative_to_io(parent.mass_kg, radius_km, orbit.semi_major_axis_km) if parent else 0.0
-        surface = derive_surface(rng, mass_kg=mass_kg, surface_gravity_m_s2=gravity, composition=composition,
-                                 atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal)
+        resurfacing = resurfacing_rate(mass_kg, climate, tidal, icy=composition.ice >= 0.3)
+        # Vagrants see the body's heliocentric motion; a moon's parent focuses them onto it.
+        target = Target(
+            mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
+            orbital_speed_km_s=math.sqrt(G * star.mass_kg / (heliocentric_distance_au * AU_KM * 1000)) / 1000,
+            insolation_equivalent_au=insolation_equivalent_au(star, heliocentric_distance_au),
+            age_years=age_years, stellar_density=stellar_density,
+            parent_escape_km_s=(math.sqrt(2 * G * parent.mass_kg / (orbit.semi_major_axis_km * 1000)) / 1000
+                                if parent else 0.0),
+            icy=composition.ice >= 0.3)
+        bombardment_rng = SeededRandom(seed, "bombardment")
+        impacts = sample_impacts(bombardment_rng, target) + tuple(
+            embryo_impact(target, e.mass_kg, e.time_myr) for e in giant_impacts if e.kind == "giant_impact")
+        craters = crater_record(
+            bombardment_rng, target, tuple(sorted(impacts, key=lambda i: i.time_myr)), climate=climate,
+            composition=composition, resurfacing=resurfacing, tidal_heating_io=tidal,
+            surface_pressure_bar=atmosphere.surface_pressure_bar, freeze_k=WATER_FREEZING_K,
+            reset_myr=surface_reset_myr)
+        surface = derive_surface(rng, radius_km=radius_km, surface_gravity_m_s2=gravity, composition=composition,
+                                 atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal,
+                                 resurfacing=resurfacing, craters=craters)
     irradiance = irradiance_w_m2(star, heliocentric_distance_au)
     star_diameter = star_angular_diameter_deg(star, heliocentric_distance_au)
     illumination = Illumination(
@@ -205,15 +231,14 @@ def assemble(
         composition=composition, atmosphere=atmosphere, orbit=orbit,
         heliocentric_distance_au=heliocentric_distance_au, spin=spin, climate=climate,
         illumination=illumination, sky=sky, surface=surface, giant=giant, estimated=estimated,
-        view_seed=view_seed(type_code, mass_kg, radius_km, composition, atmosphere.kind,
-                            atmosphere.surface_pressure_bar, orbit.semi_major_axis_km, star.temperature_k),
+        view_seed=seed,
     )
 
 
 def generate_planet(
     rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float,
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
-    stellar_density: float = 1.0,
+    stellar_density: float = 1.0, history: tuple[Event, ...] = (),
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
@@ -270,27 +295,27 @@ def generate_planet(
         pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
         tidal_lock=lock,
     )
-    # Encounter history (procgen only; catalog planets carry their real moons and spin).
     hill = pg.calculate_hill_sphere_radius_km(mass, star.mass_kg, distance_au, orbit.eccentricity)
-    events: tuple[Event, ...] = ()
+    # Encounter history: catalog planets carry the published one; procgen rolls its own.
+    events: tuple[Event, ...] = history
     if not inputs.is_catalog:
         events = roll_events(rng, planet_type=ptype, mass_kg=mass, hill_radius_km=hill,
                              insolation_equivalent_au=d_eq, age_years=age_years, stellar_density=stellar_density)
         if lock == "none" and not tidally_despun(distance_au, star, ptype):  # tides would undo the kicks
-            spin = apply_impacts_to_spin(rng, spin, events, mass)
+            spin = apply_impacts_to_spin(rng, spin, events, mass, radius, giant=ptype in GAS_TYPES)
     planet = assemble(
         rng=rng, name=name, kind="planet", type_code=ptype, source="catalog" if inputs.is_catalog else "procgen",
         star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
-        estimated=tuple(inputs.estimated),
+        estimated=tuple(inputs.estimated), stellar_density=stellar_density, giant_impacts=events,
     )
     if not with_moons:
         return replace(planet, history=events)
     plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,
                            hill_radius_km=hill, age_years=age_years,
                            equilibrium_temperature_k=planet.equilibrium_temperature_k, events=events)
-    moons = realize_moons(rng, planet, star, age_years, plan)
+    moons = realize_moons(rng, planet, star, age_years, plan, stellar_density)
     rings = with_resonance_gaps(plan.rings, [(m.orbit.semi_major_axis_km / radius, m.mass_kg) for m in moons], mass)
     return replace(planet, moons=moons, rings=rings, history=plan.events)
 
@@ -318,7 +343,8 @@ def moon_raw_composition(rng: SeededRandom, variety: str) -> dict[str, Any]:
 def generate_moon(
     rng: SeededRandom, planet: Body, star: Star, semi_major_axis_km: float, name: str, *,
     age_years: float, mass_kg: float | None = None, variety: str | None = None, origin: str = "native",
-    inclination_deg: float | None = None, known: dict[str, Any] | None = None,
+    inclination_deg: float | None = None, known: dict[str, Any] | None = None, stellar_density: float = 1.0,
+    tidal_melt_myr: float | None = None,
 ) -> Body:
     """A moon at a given orbit. History plans supply mass, origin and, for captured vagrants, the
     composition class of the reservoir they came from; otherwise procgen's tables draw them."""
@@ -359,12 +385,13 @@ def generate_moon(
         star=star, parent=planet, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=planet.orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
-        estimated=tuple(inputs.estimated),
+        estimated=tuple(inputs.estimated), stellar_density=stellar_density, surface_reset_myr=tidal_melt_myr,
     )
     return replace(moon, origin=origin)
 
 
-def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float, plan: SatellitePlan) -> tuple[Body, ...]:
+def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float, plan: SatellitePlan,
+                  stellar_density: float) -> tuple[Body, ...]:
     """Turn a history's moon plan into bodies, innermost first, through the normal cascade."""
     moons = []
     for index, spec in enumerate(plan.moons):
@@ -372,7 +399,8 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
         moons.append(generate_moon(
             moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
             f"{planet.name} {ROMAN[index]}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
-            origin=spec.origin, inclination_deg=spec.inclination_deg))
+            stellar_density=stellar_density, origin=spec.origin, inclination_deg=spec.inclination_deg,
+            tidal_melt_myr=spec.tidal_melt_myr))
     return tuple(moons)
 
 

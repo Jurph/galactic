@@ -16,7 +16,7 @@ from .generate import (
     blackbody_rgb, build_atmosphere, composition_from, generate_moon, generate_planet, NO_ATMOSPHERE,
 )
 from .galaxy import setting_from_catalog
-from .model import Rings, Star, StarSystem
+from .model import Event, Rings, Star, StarSystem
 from .procgen import SeededRandom, calculate_equilibrium_temperature
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / "data" / "milkyway-v005.xml"
@@ -49,6 +49,16 @@ CATALOG_RINGS = {
     "Uranus": Rings("unknown", "rock", 1.64, 2.00, 0.01, 1e16, 0.02, None),
     "Neptune": Rings("unknown", "dust", 1.69, 2.54, 1e-4, 1e16, 0.05, None),
 }
+
+# Giant impacts the literature broadly agrees on. Theia: ~0.1 Earth masses some 30–100 Myr in (Canup 2004).
+# Uranus: ~2 Earth masses (Kegerreis et al. 2018). Borealis on Mars is left to the bombardment (debated).
+CATALOG_HISTORY = {
+    "Earth": (Event("giant_impact", 60.0, "native", 0.1 * 5.972e24, "R", "Theia: the Moon-forming impact"),),
+    "Uranus": (Event("giant_impact", 20.0, "native", 2 * 5.972e24, "R", "the tipping impact"),),
+}
+# Surface clocks restarted from outside the bombardment: Triton's crater count says 10–100 Myr
+# (Schenk & Zahnle 2007), its capture tides melted it (time after formation, Myr).
+CATALOG_TIDAL_MELT_MYR = {"Triton": 4550.0}
 
 
 def _float(node: ET.Element, tag: str) -> float | None:
@@ -132,7 +142,9 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                 teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                         _float(planet_node, "albedo") or 0.3)
                 known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq)
-                planet = generate_planet(rng, star, distance, name, age_years=age, known=known, with_moons=False)
+                density = galaxy.stellar_density if galaxy else 1.0
+                planet = generate_planet(rng, star, distance, name, age_years=age, known=known, with_moons=False,
+                                         stellar_density=density, history=CATALOG_HISTORY.get(name, ()))
                 if _float(planet_node, "orbital_distance_au") is None:
                     planet = replace(planet, estimated=planet.estimated + ("orbital_distance_au",))
                 moons = []
@@ -143,6 +155,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                     moon_teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                                  _float(moon_node, "albedo") or 0.3)
                     moons.append(generate_moon(moon_rng, planet, star, semi_major_axis, moon_name, age_years=age,
+                                               stellar_density=density, tidal_melt_myr=CATALOG_TIDAL_MELT_MYR.get(moon_name),
                                                origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
                                                known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq)))
                 planets.append(replace(planet, moons=tuple(moons), rings=CATALOG_RINGS.get(name)))

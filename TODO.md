@@ -15,14 +15,33 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
 ## Encounter model follow-ups
 
-- The "star-captured vagrant re-rolls on every pass" reservoir is folded into flat rates. Make it an
-  explicit population that drains over time (Centaurs and Jupiter-family comets live ~10 Myr).
+- The leftover small bodies are now an explicit size-law population (`bombardment.py`) that bombards
+  every solid body from formation to `star.age`: Neukum chronology, calibrated on the Moon's ~43
+  basins ≥300 km, crater scaling with gravity and strength regimes, hemisphere cap and Benz–Asphaug
+  shattering as global resets, ice relaxation (palimpsests), and fills of water, ice, magma or lava.
+  Embryo giant impacts stay a separate population (runaway growth, not the size law). Still flat:
+  captures and near encounters keep their calibrated rates instead of drawing on the same reservoirs.
 - Small irregular moons (Jupiter has ~90) are not generated, only major captures (~200 km and up).
 - Saturn's mid-sized moons and Phobos/Deimos are `unknown` in the catalog because their origins are
   contested; the JAXA MMX Phobos sample should settle Mars's.
 - **Galactic sky follow-ups:** the starfield and nebula follow the system's position, but the sky has
   no Milky Way band yet. It needs a seeded orientation of the galactic plane relative to each
   system's ecliptic, and a band whose brightness and width follow `stellar_density` and height.
+
+## Bombardment follow-ups
+
+- Mercury's smooth and intercrater plains aren't modelled, so it keeps oversized early basins
+  (single draws up to ~0.8 D; Caloris is 0.32). It still passes the exam, on a wide spread.
+- Callisto's Valhalla: the model makes a palimpsest *or* a ringed basin. The real thing is both, a
+  relaxed center inside surviving ring scarps (graded edge, 0.97).
+- Triton is young only in draws that capture it disruptively (the tidal melt is tied to that path):
+  it grades edge, along with its origin.
+- Young craters should show bright ejecta rays (Tycho, Copernicus) that darken with age; the data
+  has basin ages, the shader doesn't use them yet.
+- Catalog bodies carry simulated basins at random positions. Sol's real ones (South Pole–Aitken,
+  Imbrium, Hellas, Utopia, Caloris, Herschel) could be catalog overrides.
+- Mars's Borealis (hemispheric, debated) is left to chance: the bombardment can make one.
+- Antipodal chaos terrain opposite the largest basins (Caloris → Mercury's hilly terrain).
 
 ## Interior: core state → tectonics → continents (assessment)
 

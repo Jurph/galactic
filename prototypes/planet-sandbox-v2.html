@@ -119,6 +119,7 @@ const KNOBS = [
   ['Surface expression', [
     ['relief', 'Relief ×', 0, 2, 0.05, 0.5, 'Multiplies the model’s relief_scale (gravity-driven).'],
     ['craterK', 'Craters ×', 0, 3, 0.05, 1, 'Multiplies the model’s crater_density.'],
+    ['basinDepth', 'Basin depth', 0, 0.4, 0.01, 0.14, 'Relief of the model’s impact basins (floor, rim, ring scarps). 0 hides their relief; fills still show.'],
     ['lineaeK', 'Ice lineae ×', 0, 2, 0.05, 0.6, 'Crack networks, scaled by the water-ice surface fraction.'],
     ['rust', 'Rust pigment', 0.5, 4, 0.05, 2, 'Hematite tints far beyond its area fraction.'],
     ['vegK', 'Vegetation strength', 0, 1, 0.05, 1, 'Only on bodies the model gives a biosphere.'],
@@ -321,11 +322,13 @@ function interpret(b, K, hours) {
   U.cHigh = mix(land, [1, 1, 1], K.highland * 0.5).map(v => clamp(v, 0, 1));
   U.cLow = mul(land, 1 - K.highland * 0.5).map(v => clamp(v, 0, 1));
   U.cBasin = mul(U.cLow, 0.72);
+  U.cMare = mix(mul(U.cLow, 0.45), [0.09, 0.09, 0.1], 0.5);  // solidified magma: dark basalt plains
   U.cDeep = C.mDeep; U.cShallow = C.mShallow; U.cIce = C.mIce; U.cSnow = C.mSnow; U.cCo2 = C.mCo2; U.cLava = C.mLava;
   U.cVeg = C.mVeg; U.cDesert = C.mSand;
   U.uVeg = s.biosphere ? K.vegK : 0;
   U.uRelief = K.relief * s.relief_scale;
   U.uCrater = K.craterK * s.crater_density; U.uCraterFreq = K.craterFreq;
+  applyBasins(U, b, K);
   U.uLineae = K.lineaeK * (s.materials.water_ice || 0);
   U.uSpec = 0.35; U.uShine = 28;
 
@@ -339,9 +342,23 @@ function interpret(b, K, hours) {
   U.uAtmo = atm.kind !== 'NONE' ? K.atmoK * clamp(0.35 + 0.25 * Math.log10(atm.surface_pressure_bar + 1e-3), 0.05, 1) : 0;
   U.uAtmoThick = clamp(atm.height_km / b.radius_km * K.atmoExag, 0.01, 0.12);
   applyRings(U, b, K, C);
-  return { U, palette: [U.cHigh, U.cLow, U.cBasin, U.cDeep, U.cShallow, U.cSnow, U.cVeg, U.cDesert, U.cLava, U.cCloud || [1, 1, 1], U.cAtmo, U.cRing || [0, 0, 0]] };
+  return { U, palette: [U.cHigh, U.cLow, U.cBasin, U.cMare, U.cDeep, U.cShallow, U.cSnow, U.cVeg, U.cDesert, U.cLava, U.cCloud || [1, 1, 1], U.cAtmo, U.cRing || [0, 0, 0]] };
 }
 
+// Impact basins from the model, biggest first: centre (planet frame, y = pole) and angular radius;
+// info = (fill code, ring count, relaxed, unused).
+const BASIN_FILL = { none: 0, water: 1, ice: 2, magma: 3, lava: 4 };
+function applyBasins(U, b, K) {
+  const basins = (b.surface.basins || []).slice(0, 8);
+  U.uBasin = new Float32Array(32); U.uBasinInfo = new Float32Array(32); U.uBasinN = basins.length;
+  U.uBasinDepth = K.basinDepth;
+  basins.forEach((basin, i) => {
+    const lat = basin.latitude_deg * Math.PI / 180, lon = basin.longitude_deg * Math.PI / 180;
+    U.uBasin.set([Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon),
+                  basin.diameter_km / 2 / b.radius_km], i * 4);
+    U.uBasinInfo.set([BASIN_FILL[basin.fill], basin.rings, basin.relaxed ? 1 : 0, 0], i * 4);
+  });
+}
 // Rings from the model: equatorial, so their plane is the planet's equator (shader works in planet frame).
 const RING_COLOR = { ice: 'rIce', rock: 'rRock', dust: 'rDust' };
 function applyRings(U, b, K, C) {
@@ -374,7 +391,8 @@ uniform vec3 uStarCol; uniform float uLimb, uGran, uGranFreq, uGlow;
 uniform vec3 cB0, cB1, cB2, cB3, cGasEmit; uniform float uBands, uBandWarp, uBandStretch, uTurb, uGasEmit;
 uniform vec4 uProfile[10]; uniform vec4 uProfileCold[10]; uniform int uProfileN, uProfileAxis; uniform float uProfileSpan;
 uniform float uSea, uLapse, uFreeze, uBoil, uLiquid, uHasWater, uCo2Frost, uSnowLand, uLavaK, uLavaGlow;
-uniform vec3 cHigh, cLow, cBasin, cDeep, cShallow, cIce, cSnow, cCo2, cVeg, cDesert, cLava;
+uniform vec3 cHigh, cLow, cBasin, cDeep, cShallow, cIce, cSnow, cCo2, cVeg, cDesert, cLava, cMare;
+uniform vec4 uBasin[8], uBasinInfo[8]; uniform int uBasinN; uniform float uBasinDepth;
 uniform float uVeg, uRelief, uCrater, uCraterFreq, uLineae, uShell, uInk, uSpec, uShine;
 uniform float uCloudCov, uCloudAlpha, uCloudFreq, uCloudWarp, uCloudSoft, uCloudContrast, uCloudStretch, uCloudShell;
 uniform vec3 cCloud, cAtmo; uniform float uAtmo, uAtmoThick;
@@ -433,6 +451,33 @@ float craters(vec3 p, uint s){
   }
   return h;
 }
+// Impact basins: a flat floor, a rim, and outer ring scarps at ~√2 spacing (multi-ring basins). Relaxed
+// ones (palimpsests) have flowed flat and carve nothing.
+float basinRelief(vec3 d){
+  float e = 0.0;
+  for (int i = 0; i < uBasinN; i++){
+    vec4 b = uBasin[i], info = uBasinInfo[i];
+    if (info.z > 0.5) continue;
+    float t = acos(clamp(dot(d, b.xyz), -1.0, 1.0)) / b.w;
+    if (t > 3.0) continue;
+    float depth = uBasinDepth * sqrt(min(b.w, 1.0));
+    e -= depth * (1.0 - smoothstep(0.75, 1.0, t));
+    e += 0.35 * depth * exp(-pow((t - 1.0) * 9.0, 2.0));
+    for (int k = 1; k < 4 + uZero; k++){
+      if (float(k) >= info.y) break;
+      e += 0.18 * depth * exp(-pow((t - pow(1.45, float(k))) * 14.0, 2.0));
+    }
+  }
+  return e;
+}
+// The basin whose floor holds this point: (fill code, relaxed), or (−1, 0) outside every floor. Fills
+// follow local topography, so the shoreline wobbles instead of tracing a perfect circle.
+vec2 basinFloor(vec3 d){
+  float wobble = 0.15 * fbm(d * 7.0, uSeed ^ 0x2545F491u, 3, 0.0);
+  for (int i = 0; i < uBasinN; i++)
+    if (acos(clamp(dot(d, uBasin[i].xyz), -1.0, 1.0)) < (0.85 + wobble) * uBasin[i].w) return uBasinInfo[i].xz;
+  return vec2(-1.0, 0.0);
+}
 float terrain(vec3 d){
   vec3 p = d * uFreq;
   if (uWarp > 0.0){
@@ -451,6 +496,7 @@ float terrain(vec3 d){
     }
     e += uCrater * 0.04 * h;
   }
+  if (uBasinN > 0) e += basinRelief(d);
   return e;
 }
 // ---- lighting: the host star, scaled by exposure ----
@@ -475,7 +521,7 @@ float profileAngle(vec3 dP, vec3 nW){
 
 // ---- rocky surfaces ----
 struct Surf { vec3 col; float ocean; float emit; int cls; float edge; float T; };
-Surf rockySurface(vec3 d, vec3 nW, float e){
+Surf rockyBase(vec3 d, vec3 nW, float e){
   Surf s; s.ocean = 0.0; s.emit = 0.0; s.cls = 0;
   float angle = profileAngle(d, nW);
   float T = profileAt(uProfile, angle) - uLapse * max(e - uSea, 0.0) * 200.0; s.T = T;
@@ -515,6 +561,24 @@ Surf rockySurface(vec3 d, vec3 nW, float e){
   s.emit = lava * crack;
   s.col = land;
   if (uSnowLand > 0.5) s.edge = min(s.edge, abs(T - uFreeze) / 6.0);
+  return s;
+}
+// Basin floors hold what the model filled them with: seas (frozen where it's cold), ice, dark mare basalt,
+// or molten lava; palimpsests show as bright ghosts.
+Surf rockySurface(vec3 d, vec3 nW, float e){
+  Surf s = rockyBase(d, nW, e);
+  vec2 floorFill = basinFloor(d);
+  if (floorFill.x < 0.0) return s;
+  if (floorFill.y > 0.5){ s.col = mix(s.col, cIce, 0.35); return s; }
+  int fill = int(floorFill.x + 0.5);
+  if (fill == 0) return s;
+  if (fill == 1){
+    if (s.T < uFreeze) s.col = mix(cIce, cSnow, 0.5);
+    else { s.col = mix(cDeep, cShallow, 0.35); s.ocean = 1.0; }
+  } else if (fill == 2) s.col = mix(cIce, cSnow, 0.4);
+  else if (fill == 3) s.col = cMare;
+  else { s.col = cLava; s.emit = 1.0; }
+  s.cls = 0; s.edge = 1.0;
   return s;
 }
 vec3 renderRocky(vec2 xy, float r2, out bool hit, out Surf surf){
@@ -774,12 +838,13 @@ function whenProgramReady(onReady) {
   onReady();
 }
 
-const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN']);
+const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN']);
 const locCache = {};
 const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
 function setUniform(name, v) {
   if (name === 'uProfile' || name === 'uProfileCold') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
   if (name === 'uRingGaps') { const l = loc('uRingGaps[0]'); if (l !== null) gl.uniform3fv(l, v); return; }
+  if (name === 'uBasin' || name === 'uBasinInfo') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
   const l = loc(name); if (l === null) return;
   if (name === 'uSeed') gl.uniform1ui(l, v >>> 0);
   else if (v instanceof Float32Array && v.length === 9) gl.uniformMatrix3fv(l, false, v);
@@ -795,7 +860,8 @@ const ZERO_BODY = {
   cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
   uProfile: new Float32Array(40), uProfileCold: new Float32Array(40), uProfileN: 2, uProfileAxis: 0, uProfileSpan: 90,
   uSea: 0, uLapse: 0, uFreeze: 273.15, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSnowLand: 0, uLavaK: 1e9, uLavaGlow: 0,
-  cHigh: [0, 0, 0], cLow: [0, 0, 0], cBasin: [0, 0, 0], cDeep: [0, 0, 0], cShallow: [0, 0, 0], cIce: [0, 0, 0], cSnow: [0, 0, 0], cCo2: [0, 0, 0], cVeg: [0, 0, 0], cDesert: [0, 0, 0], cLava: [0, 0, 0],
+  cHigh: [0, 0, 0], cLow: [0, 0, 0], cBasin: [0, 0, 0], cDeep: [0, 0, 0], cShallow: [0, 0, 0], cIce: [0, 0, 0], cSnow: [0, 0, 0], cCo2: [0, 0, 0], cVeg: [0, 0, 0], cDesert: [0, 0, 0], cLava: [0, 0, 0], cMare: [0, 0, 0],
+  uBasin: new Float32Array(32), uBasinInfo: new Float32Array(32), uBasinN: 0, uBasinDepth: 0,
   uVeg: 0, uRelief: 0, uCrater: 0, uCraterFreq: 1, uLineae: 0, uSpec: 0, uShine: 8,
   uCloudCov: 0, uCloudAlpha: 0, uCloudContrast: 0, uCloudStretch: 1, cCloud: [0, 0, 0], cAtmo: [0, 0, 0], uAtmo: 0, uAtmoThick: 0.01,
   uCloudRot: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
@@ -987,6 +1053,8 @@ function renderHeroInfo() {
       ['sky', `${b.sky.cloud_type} ${fmt(b.sky.cloud_coverage)}`],
       s ? ['surface', Object.entries(s.materials).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ')] : null,
       s ? ['geology', `craters ${fmt(s.crater_density)}, resurfacing ${fmt(s.resurfacing)}, tidal heating ${fmt(s.tidal_heating_io)}× Io, relief ×${fmt(s.relief_scale)}${s.biosphere ? ', biosphere' : ''}`] : null,
+      s ? ['impacts', (s.basins.length ? s.basins.slice(0, 3).map(x => `${Math.round(x.diameter_km)} km ${x.relaxed ? 'palimpsest' : x.fill === 'none' ? 'basin' : `${x.fill}-filled`} (${fmt(x.age_myr / 1000)} Gyr)`).join(', ') : 'no basins')
+        + `; cap ${Math.round(s.max_basin_km)} km${s.last_global_reset_myr != null ? `, surface reset ${fmt(s.last_global_reset_myr / 1000)} Gyr ago` : ''}`] : null,
       b.giant ? ['giant', `Sudarsky ${b.giant.sudarsky_class}, methane ${fmt(b.giant.methane_absorption)}, chromophore ${fmt(b.giant.chromophore_haze)}, glow ${fmt(b.giant.thermal_glow)}`] : null,
       b.type_code === 'AB' ? ['note', 'asteroid belt: rendered as a representative body until belts are modeled (TODO)'] : null,
       b.kind === 'moon' ? ['origin', `${b.origin || 'unknown'}${b.orbit.inclination_deg > 90 ? ' (retrograde orbit)' : ''}`] : null,

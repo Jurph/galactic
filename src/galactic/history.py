@@ -38,7 +38,8 @@ MAX_MOONS = 10
 SATELLITE_MASS_RATIO = (5e-5, 3e-4)  # native regular satellites / giant mass (Canup & Ward 2006)
 IMPACT_DISK_MASS_RATIO = (3e-5, 1.5e-4)  # moons re-formed from an ice giant's impact vapor disk (Uranus 1.0e-4)
 
-# Expected events over a planet's history (Poisson means).
+# Expected events over a planet's history (Poisson means). Giant impacts are embryo collisions in the
+# planet-forming era: a population apart from the size-law vagrants (bombardment.py), which can't reach them.
 GIANT_IMPACT_RATE = {"SI": 1.0, "TE": 1.5, "SE": 1.5, "CT": 0.5, "IG": 1.0, "GG": 0.3, "AB": 0.0}
 IMPACTOR_MASS_RATIO = {"rocky": (0.005, 0.3), "IG": (0.005, 0.2), "GG": (0.001, 0.03)}
 MOON_FORMING_IMPACT_RATIO = 0.02  # smaller impactors don't loft a moon-forming disk
@@ -71,6 +72,7 @@ class MoonPlan:
     mass_kg: float | None  # None: procgen's moon-size table draws it
     variety: str | None = None  # None: procgen picks by parent and distance
     inclination_deg: float | None = None  # > 90 is retrograde
+    tidal_melt_myr: float | None = None  # when circularization tides stopped melting it (Triton)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,21 +163,30 @@ def roll_events(
     return tuple(sorted(events, key=lambda e: e.time_myr))
 
 
-def apply_impacts_to_spin(rng: SeededRandom, spin: Spin, events: tuple[Event, ...], mass_kg: float) -> Spin:
-    """Each giant impact tips the pole by up to 180° for impactors ≳10% of the planet's mass.
-    Tidally locked or despun bodies are reset by tides afterwards, so callers skip them."""
+MOMENT_OF_INERTIA_FACTOR = {"solid": 0.33, "giant": 0.25}  # Earth 0.33, Jupiter 0.25, Uranus 0.23
+
+
+def apply_impacts_to_spin(rng: SeededRandom, spin: Spin, events: tuple[Event, ...], mass_kg: float,
+                          radius_km: float, *, giant: bool) -> Spin:
+    """Each giant impact adds its angular momentum (impactor mass × escape speed × impact parameter,
+    uniform over the disk) to the spin's: a Mars-sized hit flips an Earth, Jupiter barely notices an
+    Earth-mass one. Tidally locked or despun bodies are reset by tides afterwards, so callers skip them."""
+    radius_m = radius_km * 1000
+    escape = math.sqrt(2 * 6.674e-11 * mass_kg / radius_m)
+    omega = 2 * math.pi / (abs(spin.rotation_period_hours) * 3600)
+    spin_l = MOMENT_OF_INERTIA_FACTOR["giant" if giant else "solid"] * mass_kg * radius_m**2 * omega
     tilt, longitude = math.radians(spin.axial_tilt_deg), math.radians(spin.pole_longitude_deg)
-    pole = [math.sin(tilt) * math.cos(longitude), math.sin(tilt) * math.sin(longitude), math.cos(tilt)]
+    angular = [spin_l * math.sin(tilt) * math.cos(longitude), spin_l * math.sin(tilt) * math.sin(longitude),
+               spin_l * math.cos(tilt)]
     for event in events:
         if event.kind != "giant_impact":
             continue
-        kick = math.radians(180 * min(1.0, math.sqrt(event.mass_kg / mass_kg / 0.1)) * rng.uniform(0, 1))
-        helper = [1.0, 0.0, 0.0] if abs(pole[0]) < 0.9 else [0.0, 1.0, 0.0]
-        e1 = _normalize(_cross(pole, helper))
-        e2 = _cross(pole, e1)
+        impact_l = event.mass_kg * escape * radius_m * math.sqrt(rng.uniform(0, 1))
+        z = rng.uniform(-1, 1)
         azimuth = rng.uniform(0, 2 * math.pi)
-        side = [math.cos(azimuth) * a + math.sin(azimuth) * b for a, b in zip(e1, e2)]
-        pole = _normalize([math.cos(kick) * p + math.sin(kick) * s for p, s in zip(pole, side)])
+        direction = [math.sqrt(1 - z * z) * math.cos(azimuth), math.sqrt(1 - z * z) * math.sin(azimuth), z]
+        angular = [a + impact_l * d for a, d in zip(angular, direction)]
+    pole = _normalize(angular)
     new_tilt = math.degrees(math.acos(max(-1.0, min(1.0, pole[2]))))
     new_longitude = math.degrees(math.atan2(pole[1], pole[0])) % 360
     return replace(spin, axial_tilt_deg=new_tilt, pole_longitude_deg=new_longitude)
@@ -301,7 +312,11 @@ def plan_satellites(
                     and rng.uniform(0, 1) < DISRUPTIVE_CAPTURE_CHANCE:
                 # Triton: the capture circularizes inward on a retrograde orbit and wrecks the native moons;
                 # their debris re-accretes into small inner moons and dusty rings.
-                moons = [MoonPlan(rng.uniform(10, 20), "captured", event.mass_kg, event.variety, rng.uniform(140, 170))]
+                # Circularizing takes 10^8–10^9 yr of tides that melt the moon (Ross & Schubert 1990; Correia
+                # 2009): its surface clock starts when that ends.
+                melted = event.time_myr + log_uniform(rng, 100, 1000)
+                moons = [MoonPlan(rng.uniform(10, 20), "captured", event.mass_kg, event.variety, rng.uniform(140, 170),
+                                  tidal_melt_myr=min(melted, age_myr))]
                 for _ in range(rng.randint(1, 4)):
                     moons.append(MoonPlan(rng.uniform(2.2, 5), "reaccreted", log_uniform(rng, 1e17, 5e19)))
                 ring("capture_debris", "dust", log_uniform(rng, 1e14, 1e17), event.time_myr)

@@ -95,6 +95,22 @@ class Climate:
     melt_fraction: float  # surface above rock solidus (lava)
 
 
+BasinFill = Literal["none", "water", "ice", "magma", "lava"]  # magma = solidified mare plains; lava = molten now
+
+
+@dataclass(frozen=True, slots=True)
+class Basin:
+    """An impact basin that survived to the present (bombardment.py)."""
+
+    latitude_deg: float
+    longitude_deg: float  # body-fixed
+    diameter_km: float  # surface arc
+    age_myr: float
+    fill: BasinFill
+    rings: int  # concentric scarps (multi-ring basins above ~300 km)
+    relaxed: bool = False  # warm early ice flowed flat: a palimpsest, outline without relief (Ganymede)
+
+
 @dataclass(frozen=True, slots=True)
 class Surface:
     """Solid-surface character. None for gas and ice giants."""
@@ -104,9 +120,12 @@ class Surface:
     oxidizing: bool
     tidal_heating_io: float  # tidal heating relative to Io (moons only; 0 otherwise)
     resurfacing: float  # 0..1 volcanic/hydrologic/tidal renewal
-    crater_density: float  # 0..1, relative to saturated lunar highlands
+    crater_density: float  # 0..1, relative to saturated lunar highlands (from the simulated bombardment)
     relief_scale: float  # topographic amplitude relative to Earth (low gravity → taller)
     biosphere: bool
+    basins: tuple[Basin, ...] = ()  # largest surviving impact basins, biggest first
+    max_basin_km: float = 0.0  # the largest crater the body can keep (a hemisphere); bigger resets the surface
+    last_global_reset_myr: float | None = None  # how long ago an impact last resurfaced the whole body
 
 
 @dataclass(frozen=True, slots=True)

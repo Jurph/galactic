@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import procgen as pg
+from .bombardment import MIN_BASIN_FRACTION
 from .catalog import find_body, load_catalog
 from .generate import generate_moon, generate_planet, insolation_equivalent_au
 from .history import plan_satellites, roll_events
@@ -30,6 +31,15 @@ TEXTBOOK_SURFACE_TEMPERATURE_K = {
     "Jupiter": 165, "Saturn": 134, "Uranus": 76, "Neptune": 72,
     "Luna": 250, "Io": 110, "Europa": 102, "Ganymede": 110, "Callisto": 134,
     "Titan": 94, "Enceladus": 75, "Triton": 38,
+}
+
+# Largest impact basin with relief, as a fraction of the body's diameter. Caloris 1550 km; Mead 270 km;
+# Vredefort ~300 km; Utopia 3300 km (buried, but a basin; Hellas 2300); South Pole–Aitken 2500 km; Io none;
+# Tyre 140 km; Gilgamesh 585 km (older ones are palimpsests); Valhalla's rings 3800 km; Menrva 425 km;
+# Enceladus ~40 km; Triton's Mazomba 27 km. Below the model's floor (8%) they grade as "none recorded".
+TEXTBOOK_LARGEST_BASIN = {
+    "Mercury": 0.32, "Venus": 0.022, "Earth": 0.024, "Mars": 0.49, "Luna": 0.72, "Io": 0.0, "Europa": 0.045,
+    "Ganymede": 0.11, "Callisto": 0.79, "Titan": 0.083, "Enceladus": 0.08, "Triton": 0.01,
 }
 
 
@@ -136,7 +146,18 @@ def _grade_common(real: Body, draws: list[Body], closed_book: bool) -> list[Grad
         grade_numeric("pressure_bar", real.atmosphere.surface_pressure_bar, [d.atmosphere.surface_pressure_bar for d in draws]),
         grade_numeric("surface_temp_k", TEXTBOOK_SURFACE_TEMPERATURE_K[real.name], [d.climate.surface_temperature_k for d in draws]),
     ]
+    if real.surface is not None:
+        textbook = TEXTBOOK_LARGEST_BASIN[real.name]
+        grades.append(grade_numeric("largest_basin_frac", textbook if textbook >= MIN_BASIN_FRACTION else 0.0,
+                                    [largest_basin_fraction(d) for d in draws]))
     return grades
+
+
+def largest_basin_fraction(body: Body) -> float:
+    if body.surface is None:
+        return 0.0
+    live = [b.diameter_km for b in body.surface.basins if not b.relaxed]
+    return max(live, default=0.0) / (2 * body.radius_km)
 
 
 def _exam(real: Body, draw: Callable[[SeededRandom], Body], draws: int, closed_book: bool, extra) -> Result:
@@ -199,7 +220,8 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
         return generate_moon(rng, parent, star, real.orbit.semi_major_axis_km, real.name, age_years=age_years,
                              mass_kg=spec.mass_kg if spec else None, variety=spec.variety if spec else None,
                              origin=spec.origin if spec else "unknown",
-                             inclination_deg=spec.inclination_deg if spec else None, known=known)
+                             inclination_deg=spec.inclination_deg if spec else None, known=known,
+                             tidal_melt_myr=spec.tidal_melt_myr if spec else None)
 
     def extra(real: Body, bodies: list[Body]) -> list[Grade]:
         if real.origin in (None, "unknown"):

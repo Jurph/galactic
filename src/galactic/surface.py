@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from .bombardment import CraterRecord, max_basin_km
 from .climate import OXIDIZING_ATMOSPHERES
 from .model import Atmosphere, Climate, Composition, GiantAtmosphere, Sky, Surface
 from .procgen import SeededRandom
@@ -47,35 +48,47 @@ def surface_materials(
     return {name: value / total for name, value in raw.items() if value > 0}, oxidizing
 
 
+ICE_TIDAL_RESPONSE = 50.0  # ice shells fracture and convect at ~2% of Io's heating (Europa ≈ 0.014 Io)
+
+
+def resurfacing_rate(mass_kg: float, climate: Climate, tidal_heating_io: float, *, icy: bool) -> float:
+    """Renewal, 0..1: tidal volcanism (or ice tectonics), molten surfaces, liquid-water erosion, and the
+    internal heat of large planets (small bodies go quiet and keep their craters; Venus-sized ones keep
+    repaving)."""
+    internal = 1 - min(1.0, max(0.0, 1.3 - 0.35 * math.log10(mass_kg / LUNA_MASS_KG)))
+    tidal = tidal_heating_io * (ICE_TIDAL_RESPONSE if icy else 1.0)
+    return min(1.0, max(tidal, 2 * climate.melt_fraction, 0.6 * min(1.0, climate.ocean_fraction / 0.1), internal))
+
+
 def derive_surface(
     rng: SeededRandom,
     *,
-    mass_kg: float,
+    radius_km: float,
     surface_gravity_m_s2: float,
     composition: Composition,
     atmosphere: Atmosphere,
     climate: Climate,
     tidal_heating_io: float,
+    resurfacing: float,
+    craters: CraterRecord,
 ) -> Surface:
     materials, oxidizing = surface_materials(composition, climate, atmosphere, tidal_heating_io)
     if composition.water_coverage > 0.01:
         basin = composition.water_coverage
     else:  # dry lowland maria; icy crusts relax their basins away
         basin = rng.uniform(0.1, 0.4) * (1 - materials.get("water_ice", 0.0))
-    # Renewal: tidal volcanism, molten surfaces, liquid-water erosion. Large planets stay
-    # geologically active; small ones go quiet and keep their craters.
-    resurfacing = min(1.0, max(tidal_heating_io, 2 * climate.melt_fraction, 0.6 * min(1.0, climate.ocean_fraction / 0.1)))
-    quiescence = min(1.0, max(0.0, 1.3 - 0.35 * math.log10(mass_kg / LUNA_MASS_KG)))
-    erosion = math.exp(-3 * atmosphere.surface_pressure_bar)
     return Surface(
         basin_fraction=basin,
         materials=materials,
         oxidizing=oxidizing,
         tidal_heating_io=tidal_heating_io,
         resurfacing=resurfacing,
-        crater_density=erosion * quiescence * (1 - resurfacing),
+        crater_density=craters.crater_density,
         relief_scale=min(3.0, max(0.5, (EARTH_GRAVITY / surface_gravity_m_s2) ** 0.35)),
         biosphere=atmosphere.kind == "N2_O2" and climate.ocean_fraction > 0.01,
+        basins=craters.basins,
+        max_basin_km=max_basin_km(radius_km),
+        last_global_reset_myr=craters.last_global_reset_myr,
     )
 
 
