@@ -19,7 +19,7 @@ from pathlib import Path
 from . import procgen as pg
 from .bombardment import MIN_BASIN_FRACTION
 from .catalog import find_body, load_catalog
-from .generate import generate_moon, generate_planet, insolation_equivalent_au
+from .generate import generate_moon, generate_planet, vagrant_target
 from .history import plan_satellites, roll_events
 from .model import Body, Star, StarSystem
 from .procgen import SeededRandom
@@ -207,11 +207,13 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
     hill = pg.calculate_hill_sphere_radius_km(parent.mass_kg, star.mass_kg, parent.heliocentric_distance_au,
                                               parent.orbit.eccentricity)
     target = real.orbit.semi_major_axis_km / parent.radius_km
+    parent_target = vagrant_target(star, mass_kg=parent.mass_kg, radius_km=parent.radius_km,
+                                   density_kg_m3=parent.density_kg_m3,
+                                   heliocentric_distance_au=parent.heliocentric_distance_au, age_years=age_years,
+                                   stellar_density=1.0, icy=parent.composition.ice >= 0.3)
 
     def draw(rng: SeededRandom) -> Body:
-        events = roll_events(rng, planet_type=parent.type_code, mass_kg=parent.mass_kg, hill_radius_km=hill,
-                             insolation_equivalent_au=insolation_equivalent_au(star, parent.heliocentric_distance_au),
-                             age_years=age_years, stellar_density=1.0)
+        events = roll_events(rng, planet_type=parent.type_code, target=parent_target, hill_radius_km=hill)
         plan = plan_satellites(rng, planet_type=parent.type_code, mass_kg=parent.mass_kg, radius_km=parent.radius_km,
                                density_kg_m3=parent.density_kg_m3, hill_radius_km=hill, age_years=age_years,
                                equilibrium_temperature_k=parent.equilibrium_temperature_k, events=events)

@@ -15,12 +15,25 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
 ## Encounter model follow-ups
 
-- The leftover small bodies are now an explicit size-law population (`bombardment.py`) that bombards
-  every solid body from formation to `star.age`: Neukum chronology, calibrated on the Moon's ~43
-  basins ≥300 km, crater scaling with gravity and strength regimes, hemisphere cap and Benz–Asphaug
-  shattering as global resets, ice relaxation (palimpsests), and fills of water, ice, magma or lava.
-  Embryo giant impacts stay a separate population (runaway growth, not the size law). Still flat:
-  captures and near encounters keep their calibrated rates instead of drawing on the same reservoirs.
+- Every wanderer comes from one reservoir (`bombardment.py`): native leftovers early, then the local
+  belt, comets and interstellar bodies on a steady tail (the last two scale with local star density),
+  on one size law and the Neukum clock, calibrated on the Moon's ~43 basins ≥300 km. Impacts, captures
+  (Hill sphere, efficiency ∝ 1/v∞²) and partial captures (Roche limit) are passes times an efficiency.
+  Moon stripping needs massive wanderers (stars, ~20 rogue planets per star); at field densities that
+  comes out ~10⁻⁶ per planet, so near encounters effectively never happen. Embryo giant impacts stay a
+  separate population (runaway growth, not the size law).
+- **Triton is now a ~1–2% draw.** The size law makes Pluto-class bodies ~3% of 400+ km vagrants
+  (Nesvorný & Vokrouhlický 2016 imply an even steeper top end), so captures heavy enough to wreck
+  Neptune's native moons are rare. The Sol exam's Triton case is an expected failure. If the
+  literature supports capture efficiency rising with mass (binary exchange), that would be the
+  physics to add, not a Sol-tuned rate.
+- The reservoir follows disk surface density, M★^0.3/√L at a given insolation-equivalent distance,
+  and ends at a disk edge of 50 AU·M★^0.7. Both exponents are uncertain (Andrews 2020). They are what
+  stop O/B planets, which sit hundreds to thousands of AU out with enormous Hill spheres, from
+  logging thousands of captures. The underlying oddity is procgen placing those planets far beyond
+  any disk at all.
+- The birth cluster (stellar densities 100–1000× the field for the first ~100 Myr; Adams 2010) is
+  not modelled; it would raise early comet stirring and close stellar passes.
 - Small irregular moons (Jupiter has ~90) are not generated, only major captures (~200 km and up).
 - Saturn's mid-sized moons and Phobos/Deimos are `unknown` in the catalog because their origins are
   contested; the JAXA MMX Phobos sample should settle Mars's.
@@ -34,12 +47,9 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
   (single draws up to ~0.8 D; Caloris is 0.32). It still passes the exam, on a wide spread.
 - Callisto's Valhalla: the model makes a palimpsest *or* a ringed basin. The real thing is both, a
   relaxed center inside surviving ring scarps (graded edge, 0.97).
-- Triton is young only in draws that capture it disruptively (the tidal melt is tied to that path):
-  it grades edge, along with its origin.
-- Young craters should show bright ejecta rays (Tycho, Copernicus) that darken with age; the data
-  has basin ages, the shader doesn't use them yet.
-- Catalog bodies carry simulated basins at random positions. Sol's real ones (South Pole–Aitken,
-  Imbrium, Hellas, Utopia, Caloris, Herschel) could be catalog overrides.
+- **Feature request: ejecta rays.** Young craters (Tycho, Copernicus) show bright rays that darken
+  over ~1 Gyr. The data has basin ages; the shader ignores them. Worth it only if restrained: a few
+  faint rays on the youngest basin, never a starburst on every crater.
 - Mars's Borealis (hemispheric, debated) is left to chance: the bombardment can make one.
 - Antipodal chaos terrain opposite the largest basins (Caloris → Mercury's hilly terrain).
 

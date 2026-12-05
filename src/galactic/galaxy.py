@@ -7,7 +7,8 @@ A Milky Way-like disk, normalized so the solar neighbourhood is 1:
 * arms: four logarithmic spirals with a ~12° pitch; young stars ionize HII emission nebulae there,
   while dusty inter-arm gas shows as reflection and dark nebulae.
 
-The local star density also scales interstellar captures and close encounters (history.py).
+The local star density also scales the comet and interstellar streams of the vagrant reservoir and the
+passes of massive wanderers (bombardment.py).
 """
 
 from __future__ import annotations

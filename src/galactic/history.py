@@ -8,20 +8,22 @@ Picture each system painted black with three zones around every planet:
 * red (impact): the planet's radius enlarged by gravitational focusing, √(1 + v_esc²/v∞²), so slow
   native bodies see a far bigger target than fast interstellar ones.
 
-Most vagrants are the star's own bodies: leftover planetesimals early, then the scattered disk and
-Oort cloud sending bodies back on repeat passes. Interstellar objects are common but small and
-fast (≈0.1 au⁻³ for 'Oumuamua-sized bodies, Do, Tucker & Tonry 2018) and almost never captured; their
-share scales with the local star density.
+Every wanderer comes from one reservoir (bombardment.py): leftover planetesimals early, then the local
+belt, comets and interstellar bodies on a steady tail, all on one size law and one clock. Impacts,
+captures and shreddings are passes inside the radius, the Hill sphere or the Roche limit, times an
+efficiency. Interstellar bodies are common but small and fast (≈0.1 au⁻³ for 'Oumuamua-sized bodies,
+Do, Tucker & Tonry 2018) and almost never caught. Only massive wanderers (stars, rogue planets) can
+strip moons, and at field densities they almost never come close enough.
 
 A captured vagrant keeps the composition of the reservoir it came from, not of its new parent:
 metallic and icy moons can orbit planets that could never have formed them.
 
-Rates are procgen tables calibrated to formation simulations and to Sol, where all six moon-bearing
-planets show a different history: Earth (giant impact), Mars (impact or partial capture; Kegerreis
-et al. 2025), Jupiter (native resonant chain, Sasaki et al. 2010, plus captured irregulars),
-Saturn (native moons lost with one survivor and icy rings, Canup 2010), Uranus (giant impact and
-impact-disk moons, Ida et al. 2020), Neptune (captured Triton wrecked the native moons, Agnor &
-Hamilton 2006).
+Giant impacts (embryos) and internal events stay procgen tables calibrated to formation simulations and
+to Sol, where all six moon-bearing planets show a different history: Earth (giant impact), Mars (impact
+or partial capture; Kegerreis et al. 2025), Jupiter (native resonant chain, Sasaki et al. 2010, plus
+captured irregulars), Saturn (native moons lost with one survivor and icy rings, Canup 2010), Uranus
+(giant impact and impact-disk moons, Ida et al. 2020), Neptune (captured Triton wrecked the native moons,
+Agnor & Hamilton 2006; a ~1–2% draw under the shared reservoir).
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
+from .bombardment import VARIETY_DENSITY, Target, flyby_mean, sample_encounters
 from .model import Event, Rings, Spin
 from .procgen import SeededRandom
 
@@ -38,29 +41,28 @@ MAX_MOONS = 10
 SATELLITE_MASS_RATIO = (5e-5, 3e-4)  # native regular satellites / giant mass (Canup & Ward 2006)
 IMPACT_DISK_MASS_RATIO = (3e-5, 1.5e-4)  # moons re-formed from an ice giant's impact vapor disk (Uranus 1.0e-4)
 
-# Expected events over a planet's history (Poisson means). Giant impacts are embryo collisions in the
-# planet-forming era: a population apart from the size-law vagrants (bombardment.py), which can't reach them.
+# Giant impacts are embryo collisions in the planet-forming era: a population apart from the size-law
+# vagrants (bombardment.py), which can't reach them. Poisson means over a planet's history.
 GIANT_IMPACT_RATE = {"SI": 1.0, "TE": 1.5, "SE": 1.5, "CT": 0.5, "IG": 1.0, "GG": 0.3, "AB": 0.0}
 IMPACTOR_MASS_RATIO = {"rocky": (0.005, 0.3), "IG": (0.005, 0.2), "GG": (0.001, 0.03)}
 MOON_FORMING_IMPACT_RATIO = 0.02  # smaller impactors don't loft a moon-forming disk
-INTERSTELLAR_CAPTURE_SHARE = 0.02  # of captures, × local star density
-PARTIAL_CAPTURE_RATE = 0.3  # rocky planets: a passing body shredded inside the Roche limit
-NEAR_ENCOUNTER_RATE_PER_GYR = 1.0  # close passes of large vagrants, × local star density
 DESTABILIZATION_RATE = 0.1  # giants with ≥3 moons: a mid-sized moon torn apart (Chrysalis)
-# Major (≥ ~200 km) captures per planet, at the reference Hill radius. Sol: none at Jupiter or Saturn
-# (Phoebe, Himalia are ~100 km), Triton at Neptune, none at Uranus.
-CAPTURE_RATE = {"GG": 0.1, "IG": 0.6, "rocky": 0.05}
-REFERENCE_HILL_KM = {"GG": 5.3e7, "IG": 1.16e8, "rocky": 1.08e6}  # Jupiter, Neptune, Mars
+# Everything else comes from the vagrant reservoir (bombardment.sources), so captures, shreddings and
+# impacts share one flux, one size law and one clock. Keeping a vagrant means shedding its v∞² (gas
+# drag, binary exchange, collisions, tidal shredding), so both kinds of capture weigh each pass by
+# (v_ref/v∞)². Whole captures happen in the Hill sphere, where the captured orbit has to fit (binary
+# exchange; Agnor & Hamilton 2006); shredding needs the Roche limit. Calibrated on Sol: one major capture
+# at Neptune (Jupiter then gets 0.12, Saturn 0.23, Uranus 0.30); Mars ≈0.3 shreddings (Kegerreis 2025).
+CAPTURE_EFFICIENCY = 1.86e-9  # per Hill-sphere pass at the reference speed
+CAPTURE_REFERENCE_VINF_KM_S = 2.4  # Neptune's disk vagrants
+PARTIAL_CAPTURE_EFFICIENCY = 7.6e-5  # per Roche-limit pass of a 1e16–1e19 kg body at the reference speed
+PARTIAL_REFERENCE_VINF_KM_S = 10.8  # Mars's disk vagrants
+PARTIAL_CAPTURE_MASS_KG = (1e16, 1e19)
+MOON_STRIPPING_HILL_FRACTION = 0.3  # a massive wanderer this deep in the Hill sphere strips distant moons
 DISRUPTIVE_CAPTURE_CHANCE = 0.7  # a capture outweighing the native moons spirals in and wrecks them
 CAPTURED_MASS_CAP_KG = {"giant": 3e22, "rocky": 2e21}  # Triton 2.1e22; rocky planets' Hill spheres are small
-
-# Composition (moon variety) of vagrants by reservoir: R rocky, M metallic, O carbonaceous/organic, I icy.
-SOURCE_VARIETIES = {
-    "inner": {"R": 0.6, "M": 0.15, "O": 0.25},  # asteroid-belt-like: S, M and C types
-    "outer": {"I": 0.65, "O": 0.25, "R": 0.1},  # Kuiper-belt and scattered-disk bodies
-    "interstellar": {"I": 0.4, "R": 0.3, "O": 0.2, "M": 0.1},
-}
-SNOW_LINE_EQUIVALENT_AU = 3.0  # insolation-equivalent distance beyond which local vagrants are icy
+SOURCE_NOTES = {"native": "a leftover planetesimal", "reservoir": "from the local belt",
+                "comet": "a comet from the outer reservoir", "interstellar": "an interstellar wanderer"}
 
 ROCKY_TYPES = frozenset({"SI", "TE", "SE", "CT", "AB"})
 
@@ -97,25 +99,18 @@ def log_uniform(rng: SeededRandom, low: float, high: float) -> float:
     return math.exp(rng.uniform(math.log(low), math.log(high)))
 
 
-def _weighted(rng: SeededRandom, weights: dict[str, float]) -> str:
-    roll, total = rng.uniform(0, sum(weights.values())), 0.0
-    for key, weight in weights.items():
-        total += weight
-        if roll <= total:
-            return key
-    return next(reversed(weights))
-
-
 def _family(planet_type: str) -> str:
     return "rocky" if planet_type in ROCKY_TYPES else planet_type
 
 
-def roll_events(
-    rng: SeededRandom, *, planet_type: str, mass_kg: float, hill_radius_km: float,
-    insolation_equivalent_au: float, age_years: float, stellar_density: float,
-) -> tuple[Event, ...]:
+def _diameter_m(mass_kg: float, density: float) -> float:
+    return (6 * mass_kg / (math.pi * density)) ** (1 / 3)
+
+
+def roll_events(rng: SeededRandom, *, planet_type: str, target: Target, hill_radius_km: float) -> tuple[Event, ...]:
     """Draw the planet's encounters and internal events, oldest first."""
-    age_myr = age_years / 1e6
+    age_myr = target.age_years / 1e6
+    mass_kg = target.mass_kg
     family = _family(planet_type)
     events: list[Event] = []
 
@@ -124,28 +119,28 @@ def roll_events(
         events.append(Event("giant_impact", log_uniform(rng, 5, 150), "native", ratio * mass_kg, "R",
                             f"impactor {ratio:.3f} planet masses"))
 
-    # Captures: bigger Hill spheres catch more; icy reservoirs are richer beyond the snow line.
-    local = "outer" if insolation_equivalent_au >= SNOW_LINE_EQUIVALENT_AU else "inner"
-    reference_hill = REFERENCE_HILL_KM.get(family, hill_radius_km)
-    capture_mean = CAPTURE_RATE.get(family, 0.0) * math.sqrt(hill_radius_km / reference_hill)
+    # Captures: Hill-sphere passes by major bodies (the captured orbit has to fit inside it), kept with an
+    # efficiency that favors slow ones.
     cap = CAPTURED_MASS_CAP_KG["rocky" if family == "rocky" else "giant"]
-    for _ in range(poisson(rng, capture_mean)):
-        if rng.uniform(0, 1) < INTERSTELLAR_CAPTURE_SHARE * stellar_density:
-            source, reservoir = "interstellar", "interstellar"
-        else:  # mostly the local reservoir; some scattered from the other side of the snow line
-            source = "reservoir"
-            reservoir = local if rng.uniform(0, 1) < 0.85 else ("inner" if local == "outer" else "outer")
-        # The large end of the vagrant population is poorly known (~1000–4000 primordial Plutos):
-        # log-uniform between the major-moon floor and the cap.
-        events.append(Event("capture", log_uniform(rng, 10, min(1000, age_myr)), source,
-                            log_uniform(rng, MIN_MAJOR_MOON_KG, cap),
-                            _weighted(rng, SOURCE_VARIETIES[reservoir]), f"from the {reservoir} reservoir"))
+    capture_km = hill_radius_km
+    for e in sample_encounters(
+        rng, target, pass_radius_km=capture_km, smallest_m=_diameter_m(MIN_MAJOR_MOON_KG, max(VARIETY_DENSITY.values())),
+        efficiency=lambda v_inf: CAPTURE_EFFICIENCY * (CAPTURE_REFERENCE_VINF_KM_S / v_inf) ** 2,
+    ):
+        if MIN_MAJOR_MOON_KG <= e.mass_kg <= cap:
+            events.append(Event("capture", e.time_myr, e.source, e.mass_kg, e.variety, SOURCE_NOTES[e.source]))
 
-    if family == "rocky":
-        for _ in range(poisson(rng, PARTIAL_CAPTURE_RATE)):
-            events.append(Event("partial_capture", log_uniform(rng, 100, age_myr), "reservoir",
-                                log_uniform(rng, 1e16, 1e19), _weighted(rng, SOURCE_VARIETIES["inner"]),
-                                "shredded inside the Roche limit; debris captured"))
+    if family == "rocky":  # shredded inside the Roche limit, some debris kept
+        low, high = PARTIAL_CAPTURE_MASS_KG
+        roche_km = roche_limit_planet_radii(target.density_kg_m3, VARIETY_DENSITY["R"]) * target.radius_km
+        for e in sample_encounters(rng, target, pass_radius_km=roche_km,
+                                   smallest_m=_diameter_m(low, max(VARIETY_DENSITY.values())),
+                                   largest_m=_diameter_m(high, min(VARIETY_DENSITY.values())),
+                                   efficiency=lambda v_inf: PARTIAL_CAPTURE_EFFICIENCY
+                                   * (PARTIAL_REFERENCE_VINF_KM_S / v_inf) ** 2):
+            if low <= e.mass_kg <= high:
+                events.append(Event("partial_capture", e.time_myr, e.source, e.mass_kg, e.variety,
+                                    "shredded inside the Roche limit; debris captured"))
 
     if planet_type == "GG" and rng.uniform(0, 1) < 1 - min(0.9, max(0.25, mass_kg / JUPITER_MASS_KG)):
         # No inner disk cavity to halt migration: moons spiral in, the last one survives (Sasaki et al. 2010).
@@ -157,8 +152,10 @@ def roll_events(
             events.append(Event("destabilization", rng.uniform(max(0.0, age_myr - 1000), age_myr), "internal",
                                 0.0, "I", "a mid-sized moon destabilized and torn apart"))
 
-    for _ in range(poisson(rng, NEAR_ENCOUNTER_RATE_PER_GYR * age_myr / 1000 * stellar_density)):
-        events.append(Event("near_encounter", rng.uniform(0, age_myr), "reservoir", 0.0, "", "close pass"))
+    # Only massive wanderers (stars, rogue planets) can strip moons; at field densities this is rare.
+    for _ in range(poisson(rng, flyby_mean(target, MOON_STRIPPING_HILL_FRACTION * hill_radius_km))):
+        events.append(Event("near_encounter", rng.uniform(0, age_myr), "interstellar", 0.0, "",
+                            "a passing star or rogue planet"))
 
     return tuple(sorted(events, key=lambda e: e.time_myr))
 
@@ -328,6 +325,8 @@ def plan_satellites(
                                       event.variety, rng.uniform(100, 170) if retrograde else rng.uniform(5, 60)))
                 final_events.append(event)
         elif event.kind == "partial_capture":
+            # A new debris disk sweeps the same low orbits: older moonlets are ground up or absorbed.
+            moons = [m for m in moons if m.origin != "disruption_debris"]
             pieces = rng.randint(1, 2)
             for _ in range(pieces):
                 moons.append(MoonPlan(rng.uniform(2, 7), "disruption_debris", event.mass_kg / pieces,

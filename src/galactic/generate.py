@@ -53,6 +53,7 @@ CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
 SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Mercury 0.09)
 VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface frost
 WATER_FREEZING_K = 273.15
+DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
 
 
 def rocky_radius_km(rng: SeededRandom, mass_kg: float, iron_fraction: float) -> float:
@@ -166,6 +167,21 @@ def view_seed(*parts: Any) -> int:
     return int(hashlib.sha256(text.encode()).hexdigest()[:8], 16)
 
 
+def vagrant_target(
+    star: Star, *, mass_kg: float, radius_km: float, density_kg_m3: float, heliocentric_distance_au: float,
+    age_years: float, stellar_density: float, icy: bool, parent: Body | None = None, moon_orbit_km: float = 0.0,
+) -> Target:
+    """What the vagrant reservoir sees: the body, its heliocentric motion, and a moon's parent's pull."""
+    return Target(
+        mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
+        orbital_speed_km_s=math.sqrt(G * star.mass_kg / (heliocentric_distance_au * AU_KM * 1000)) / 1000,
+        insolation_equivalent_au=insolation_equivalent_au(star, heliocentric_distance_au),
+        age_years=age_years, stellar_density=stellar_density,
+        parent_escape_km_s=math.sqrt(2 * G * parent.mass_kg / (moon_orbit_km * 1000)) / 1000 if parent else 0.0,
+        icy=icy, reservoir_scale=(star.mass_kg / M_SUN) ** 0.3 / math.sqrt(star.luminosity_solar),
+        inside_disk=heliocentric_distance_au <= DISK_EDGE_AU * (star.mass_kg / M_SUN) ** 0.7)
+
+
 def assemble(
     *, rng: SeededRandom, name: str, kind: str, type_code: str, source: str, star: Star, parent: Body | None,
     mass_kg: float, radius_km: float, density_kg_m3: float, albedo: float, composition: Composition,
@@ -194,14 +210,10 @@ def assemble(
         tidal = tidal_heating_relative_to_io(parent.mass_kg, radius_km, orbit.semi_major_axis_km) if parent else 0.0
         resurfacing = resurfacing_rate(mass_kg, climate, tidal, icy=composition.ice >= 0.3)
         # Vagrants see the body's heliocentric motion; a moon's parent focuses them onto it.
-        target = Target(
-            mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
-            orbital_speed_km_s=math.sqrt(G * star.mass_kg / (heliocentric_distance_au * AU_KM * 1000)) / 1000,
-            insolation_equivalent_au=insolation_equivalent_au(star, heliocentric_distance_au),
-            age_years=age_years, stellar_density=stellar_density,
-            parent_escape_km_s=(math.sqrt(2 * G * parent.mass_kg / (orbit.semi_major_axis_km * 1000)) / 1000
-                                if parent else 0.0),
-            icy=composition.ice >= 0.3)
+        target = vagrant_target(star, mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
+                                heliocentric_distance_au=heliocentric_distance_au, age_years=age_years,
+                                stellar_density=stellar_density, icy=composition.ice >= 0.3, parent=parent,
+                                moon_orbit_km=orbit.semi_major_axis_km)
         bombardment_rng = SeededRandom(seed, "bombardment")
         impacts = sample_impacts(bombardment_rng, target) + tuple(
             embryo_impact(target, e.mass_kg, e.time_myr) for e in giant_impacts if e.kind == "giant_impact")
@@ -299,8 +311,10 @@ def generate_planet(
     # Encounter history: catalog planets carry the published one; procgen rolls its own.
     events: tuple[Event, ...] = history
     if not inputs.is_catalog:
-        events = roll_events(rng, planet_type=ptype, mass_kg=mass, hill_radius_km=hill,
-                             insolation_equivalent_au=d_eq, age_years=age_years, stellar_density=stellar_density)
+        target = vagrant_target(star, mass_kg=mass, radius_km=radius, density_kg_m3=density,
+                                heliocentric_distance_au=distance_au, age_years=age_years,
+                                stellar_density=stellar_density, icy=composition.ice >= 0.3)
+        events = roll_events(rng, planet_type=ptype, target=target, hill_radius_km=hill)
         if lock == "none" and not tidally_despun(distance_au, star, ptype):  # tides would undo the kicks
             spin = apply_impacts_to_spin(rng, spin, events, mass, radius, giant=ptype in GAS_TYPES)
     planet = assemble(
@@ -406,8 +420,8 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
 
 def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
                     galaxy: GalacticSetting | None = None) -> StarSystem:
-    """Without `galaxy`, the system is placed at a random disk position; its local star density
-    then scales interstellar captures and close encounters, and its sky follows from the position."""
+    """Without `galaxy`, the system is placed at a random disk position; its local star density then
+    scales the comet and interstellar vagrants every body meets, and its sky follows from the position."""
     rng = SeededRandom(seed, name)
     setting = galaxy or draw_setting(SeededRandom(seed, f"{name}/galaxy"))
     star = make_star(rng, f"{name} A", spectral_class)

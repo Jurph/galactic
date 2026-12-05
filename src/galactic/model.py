@@ -163,7 +163,7 @@ EventKind = Literal[
     "moon_loss",  # internal: native moons migrate into the planet, one survives (Saturn)
     "destabilization",  # internal: a moon is destabilized and torn apart (Chrysalis)
 ]
-VagrantSource = Literal["native", "reservoir", "interstellar", "internal"]
+VagrantSource = Literal["native", "reservoir", "comet", "interstellar", "internal"]
 MoonOrigin = Literal["native", "impact_debris", "captured", "disruption_debris", "reaccreted", "ring_spawned", "unknown"]
 
 

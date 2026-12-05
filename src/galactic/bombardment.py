@@ -1,19 +1,21 @@
-"""Bombardment: vagrants of every size hitting a body for its system's whole age.
+"""The vagrant reservoir: every wanderer that passes a body over its system's whole age, and what it does.
 
-Leftover bodies follow a size law, the flux follows the lunar chronology, and every impact's
-crater follows crater scaling. The largest crater a body can keep is about one hemisphere across
-(≈ πR of surface arc; Mars's Borealis basin is that size): a bigger impactor resurfaces the whole
-body instead, and the same law's large end supplies the giant impacts of the planet-forming era.
+One flux, four sources: native leftovers early, then the local belt, comets and interstellar bodies in
+the tail. Each outcome is a pass inside some radius, times an efficiency: inside the body's radius it
+hits (craters, resets), inside the Hill sphere a slow one can be caught (captures), inside the Roche
+limit it can be shredded and its debris kept (partial captures). Moons are stripped only by massive
+wanderers (passing stars, rogue planets), which are counted from their space density.
 
 * Flux: Neukum, Ivanov & Hartmann (2001) lunar chronology, N(≥1 km) per km² on a surface of age T:
   5.44e-14·(e^(6.93T) − 1) + 8.38e-4·T. Seen from formation, that is an early term decaying with an
   e-folding of 144 Myr (leftover planetesimals) plus a constant tail.
 * Calibration: the Moon carries ~43 basins ≥300 km (Fassett et al. 2012); basin-scale craters follow
-  N(>D) ∝ D^-2, so impactors follow N(>L) ∝ L^-1.76 through crater scaling (D ∝ L^0.88).
-* Crater scaling: Collins, Melosh & Marcus (2005), gravity regime, with the complex-crater collapse.
+  N(>D) ∝ D^-2, so vagrants follow N(>L) ∝ L^-1.76 through crater scaling (D ∝ L^0.88). The top end is
+  Ceres-sized inside the snow line and Pluto-sized beyond it.
+* Crater scaling: Collins, Melosh & Marcus (2005) gravity regime and Holsapple (1993) strength regime.
 * Position: inner-system crater production per area runs ~1.5–2× the Moon's at Mercury (Le Feuvre &
-  Wieczorek 2011): a gentle d^-0.5 falloff on the insolation-equivalent distance. The late tail's comet
-  share is stirred by passing stars, so it scales with the local star density.
+  Wieczorek 2011): a gentle d^-0.5 falloff on the insolation-equivalent distance. Comets and
+  interstellar bodies are stirred in by passing stars, so they scale with the local star density.
 * Survival: a crater bigger than a hemisphere, or an impact energetic enough to shatter the body
   (Benz & Asphaug 1999), resets the surface. Warm early ice flows big basins flat (palimpsests).
 """
@@ -21,6 +23,7 @@ body instead, and the same law's large end supplies the giant impacts of the pla
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .model import Basin, BasinFill, Climate, Composition
@@ -42,9 +45,27 @@ IMPACTOR_SLOPE = CRATER_SLOPE * 0.78 * 1.13  # ≈ 1.76
 
 ASTEROID_VINF_FRACTION = 0.45  # encounter speed / orbital speed for disk vagrants (Moon: ≈13 km/s)
 COMET_VINF_FRACTION = 1.2  # comets arrive on near-parabolic orbits
+INTERSTELLAR_VINF_KM_S = 26.0  # 'Oumuamua arrived at 26 km/s, Borisov at 32
 COMET_SHARE_OF_TAIL = 0.3  # at the solar neighbourhood
-LEFTOVER_MAX_IMPACTOR_KM = 1000.0  # the size law's top end: Ceres-sized (lunar basins need ≲ 300 km)
+INTERSTELLAR_SHARE_OF_TAIL = 0.01  # ≈0.1 au⁻³ 'Oumuamua-class bodies (Do, Tucker & Tonry 2018), all small
+INNER_MAX_VAGRANT_KM = 1000.0  # Ceres
+OUTER_MAX_VAGRANT_KM = 3000.0  # Pluto, Eris, Triton: the primordial Kuiper belt held thousands
+INTERSTELLAR_MAX_VAGRANT_KM = 10.0
 SNOW_LINE_EQUIVALENT_AU = 3.0
+# Composition (moon variety) by reservoir: R rocky, M metallic, O carbonaceous/organic, I icy.
+RESERVOIR_VARIETIES = {
+    "inner": {"R": 0.6, "M": 0.15, "O": 0.25},  # asteroid-belt-like: S, M and C types
+    "outer": {"I": 0.65, "O": 0.25, "R": 0.1},  # Kuiper-belt and scattered-disk bodies
+    "interstellar": {"I": 0.4, "R": 0.3, "O": 0.2, "M": 0.1},
+}
+CROSS_SNOW_LINE_SHARE = 0.15  # local reservoirs carry some bodies scattered from the other side
+VARIETY_DENSITY = {"R": 2700.0, "M": 5300.0, "O": 1700.0, "I": 1000.0}
+# Massive wanderers that can strip moons: field stars (0.1 pc⁻³ near the Sun) and free-floating
+# planets (~20 Earth-mass rogues per star; Sumi et al. 2023), passing at ~40 km/s.
+STARS_PER_CUBIC_PC = 0.1
+ROGUE_PLANETS_PER_STAR = 20.0
+FLYBY_SPEED_KM_S = 40.0
+PC_KM = 3.086e13
 MIN_BASIN_FRACTION = 0.08  # basins below 8% of the body's diameter are left to crater_density
 MAX_SAMPLED_IMPACTS = 300
 RESURFACING_TIMESCALE_MYR = 300.0  # at resurfacing 1 (Earth's ocean floors recycle in ~200 Myr)
@@ -64,8 +85,8 @@ class Impact:
     time_myr: float  # after the system formed
     impactor_mass_kg: float
     crater_km: float  # 0 for giants (no surface to crater)
-    source: str  # native, reservoir, comet
-    variety: str  # R rocky, I icy
+    source: str  # native, reservoir, comet, interstellar
+    variety: str  # R rocky, M metallic, O carbonaceous, I icy
     specific_energy_j_kg: float  # impactor kinetic energy per unit target mass
 
 
@@ -133,6 +154,12 @@ class Target:
     stellar_density: float
     parent_escape_km_s: float = 0.0  # a moon's parent's escape speed at the moon's orbit (focusing)
     icy: bool = False  # ice crust: weaker against cratering and disruption
+    # Disk-born vagrants per unit area at a given insolation-equivalent distance follow the disk's surface
+    # density Σ ∝ M_disk/(R_disk·d). With M_disk ∝ M★ and disk radii growing sublinearly, R_disk ∝ M★^0.7
+    # (Andrews 2020; both exponents uncertain), at d ∝ √L that is M★^0.3/√L (Sol = 1). The pass rate goes
+    # as ΣΩ but clearing takes ∝ 1/Ω, so the lifetime count follows Σ alone. Comet clouds scale the same.
+    reservoir_scale: float = 1.0
+    inside_disk: bool = True  # beyond the disk edge only comets and interstellar bodies pass
     # Planet-forming embryos are a separate population (runaway growth, not the collisional size law):
     # their giant impacts come from history.roll_events and enter the crater record via embryo_impact.
 
@@ -159,15 +186,111 @@ def max_basin_km(radius_km: float) -> float:
     return math.pi * radius_km
 
 
-def _impactor_counts(target: Target, diameter_m: float) -> tuple[float, float]:
-    """Expected early and tail impacts by vagrants at least this large."""
-    v_inf = ASTEROID_VINF_FRACTION * target.orbital_speed_km_s
-    exposure = ((target.radius_km / MOON_RADIUS_KM) ** 2 * target.focusing(v_inf) / MOON_FOCUSING
-                * LUNAR_BASINS_GE_300KM * (diameter_m / REFERENCE_IMPACTOR_M) ** -IMPACTOR_SLOPE)
+@dataclass(frozen=True, slots=True)
+class Source:
+    """One stream of wanderers past a body."""
+
+    name: str  # native, reservoir, comet, interstellar
+    early: bool  # leftover planetesimals decay with the chronology; the tail is steady
+    share: float  # of the Moon-calibrated flux, at this body
+    v_inf_km_s: float
+    largest_m: float
+    varieties: dict[str, float]
+
+
+def _local_varieties(local: str) -> dict[str, float]:
+    other = "inner" if local == "outer" else "outer"
+    mix: dict[str, float] = {}
+    for reservoir, weight in ((local, 1 - CROSS_SNOW_LINE_SHARE), (other, CROSS_SNOW_LINE_SHARE)):
+        for variety, share in RESERVOIR_VARIETIES[reservoir].items():
+            mix[variety] = mix.get(variety, 0.0) + weight * share
+    return mix
+
+
+def sources(target: Target) -> tuple[Source, ...]:
     early, tail = chronology(target.age_years / 1e6)
     disk = max(target.insolation_equivalent_au, 0.05) ** DISK_FLUX_EXPONENT
-    tail_mix = (1 - COMET_SHARE_OF_TAIL) * disk + COMET_SHARE_OF_TAIL * target.stellar_density
-    return exposure * early * disk, exposure * tail * tail_mix
+    local = "outer" if target.insolation_equivalent_au >= SNOW_LINE_EQUIVALENT_AU else "inner"
+    local_cap = (OUTER_MAX_VAGRANT_KM if local == "outer" else INNER_MAX_VAGRANT_KM) * 1000
+    disk_speed = ASTEROID_VINF_FRACTION * target.orbital_speed_km_s
+    stirred = target.stellar_density
+    star = target.reservoir_scale
+    disk_born = disk * star if target.inside_disk else 0.0
+    return (
+        Source("native", True, early * disk_born, disk_speed, local_cap, _local_varieties(local)),
+        Source("reservoir", False, tail * (1 - COMET_SHARE_OF_TAIL - INTERSTELLAR_SHARE_OF_TAIL) * disk_born,
+               disk_speed, local_cap, _local_varieties(local)),
+        Source("comet", False, tail * COMET_SHARE_OF_TAIL * stirred * star,
+               COMET_VINF_FRACTION * target.orbital_speed_km_s, OUTER_MAX_VAGRANT_KM * 1000, RESERVOIR_VARIETIES["outer"]),
+        Source("interstellar", False, tail * INTERSTELLAR_SHARE_OF_TAIL * stirred, INTERSTELLAR_VINF_KM_S,
+               INTERSTELLAR_MAX_VAGRANT_KM * 1000, RESERVOIR_VARIETIES["interstellar"]),
+    )
+
+
+def _passes(target: Target, source: Source, pass_radius_km: float, smallest_m: float, largest_m: float) -> float:
+    """Expected passes inside this radius by vagrants between these sizes, from one source."""
+    cap = min(largest_m, source.largest_m)
+    if smallest_m >= cap:
+        return 0.0
+    escape_sq = 2 * G * target.mass_kg / (pass_radius_km * 1000) / 1e6 + target.parent_escape_km_s**2
+    focusing = 1 + escape_sq / source.v_inf_km_s**2
+    sizes = (smallest_m / REFERENCE_IMPACTOR_M) ** -IMPACTOR_SLOPE - (cap / REFERENCE_IMPACTOR_M) ** -IMPACTOR_SLOPE
+    return ((pass_radius_km / MOON_RADIUS_KM) ** 2 * focusing / MOON_FOCUSING * LUNAR_BASINS_GE_300KM
+            * sizes * source.share)
+
+
+@dataclass(frozen=True, slots=True)
+class Encounter:
+    time_myr: float  # after the system formed
+    diameter_m: float
+    mass_kg: float
+    source: str
+    variety: str
+    v_inf_km_s: float
+
+
+def expected_passes(target: Target, *, pass_radius_km: float, smallest_m: float, largest_m: float = math.inf,
+                    efficiency: Callable[[float], float] = lambda v_inf: 1.0) -> float:
+    return sum(_passes(target, s, pass_radius_km, smallest_m, largest_m) * efficiency(s.v_inf_km_s)
+               for s in sources(target))
+
+
+def sample_encounters(
+    rng: SeededRandom, target: Target, *, pass_radius_km: float, smallest_m: float, largest_m: float = math.inf,
+    efficiency: Callable[[float], float] = lambda v_inf: 1.0,
+) -> tuple[Encounter, ...]:
+    """Draw the vagrants that pass inside `pass_radius_km` and, with `efficiency(v∞)`, do something there."""
+    age_myr = target.age_years / 1e6
+    decay_myr = CHRONO_DECAY_GYR * 1000
+    encounters: list[Encounter] = []
+    for source in sources(target):
+        mean = _passes(target, source, pass_radius_km, smallest_m, largest_m) * efficiency(source.v_inf_km_s)
+        for _ in range(_poisson(rng, mean)):
+            if source.early:
+                time = -decay_myr * math.log(1 - rng.uniform(0, 1) * (1 - math.exp(-age_myr / decay_myr)))
+            else:
+                time = rng.uniform(0, age_myr)
+            diameter = _truncated_power_law(rng, smallest_m, min(largest_m, source.largest_m))
+            variety = weighted_choice(rng, source.varieties)
+            encounters.append(Encounter(time, diameter, math.pi / 6 * VARIETY_DENSITY[variety] * diameter**3,
+                                        source.name, variety, source.v_inf_km_s))
+    return tuple(sorted(encounters, key=lambda e: e.time_myr))
+
+
+def flyby_mean(target: Target, pass_radius_km: float) -> float:
+    """Expected passes of massive wanderers (stars, rogue planets) inside this radius over the body's life."""
+    per_cubic_pc = STARS_PER_CUBIC_PC * (1 + ROGUE_PLANETS_PER_STAR) * target.stellar_density
+    speed_pc_per_myr = FLYBY_SPEED_KM_S * 3.156e13 / PC_KM
+    return per_cubic_pc * math.pi * (pass_radius_km / PC_KM) ** 2 * speed_pc_per_myr * target.age_years / 1e6
+
+
+def weighted_choice(rng: SeededRandom, weights: dict[str, float]) -> str:
+    roll, total = rng.uniform(0, sum(weights.values())), 0.0
+    for key, weight in weights.items():
+        total += weight
+        if roll <= total:
+            return key
+    return next(reversed(weights))
 
 
 def _truncated_power_law(rng: SeededRandom, low: float, high: float) -> float:
@@ -190,44 +313,21 @@ def _poisson(rng: SeededRandom, mean: float) -> int:
 
 
 def sample_impacts(rng: SeededRandom, target: Target) -> tuple[Impact, ...]:
-    """Every basin-scale impact by the size-law vagrants over the body's life."""
-    age_myr = target.age_years / 1e6
-    native_density = _native_density(target)
+    """Every basin-scale impact over the body's life: passes inside its own radius."""
     v_inf = ASTEROID_VINF_FRACTION * target.orbital_speed_km_s
-    smallest = _impactor_for_crater_m(MIN_BASIN_FRACTION * 2 * target.radius_km, native_density,
+    smallest = _impactor_for_crater_m(MIN_BASIN_FRACTION * 2 * target.radius_km, _native_density(target),
                                       target.density_kg_m3, target.speed_m_s(v_inf), target.gravity,
                                       target.strength_pa)
-    early_n, tail_n = _impactor_counts(target, smallest)
-    while early_n + tail_n > MAX_SAMPLED_IMPACTS:  # keep only the largest few hundred
-        smallest *= 1.5
-        early_n, tail_n = _impactor_counts(target, smallest)
-    cap = LEFTOVER_MAX_IMPACTOR_KM * 1000
-    if smallest >= cap:
-        return ()
-    comet_share = (COMET_SHARE_OF_TAIL * target.stellar_density
-                   / ((1 - COMET_SHARE_OF_TAIL) + COMET_SHARE_OF_TAIL * target.stellar_density))
+    while expected_passes(target, pass_radius_km=target.radius_km, smallest_m=smallest) > MAX_SAMPLED_IMPACTS:
+        smallest *= 1.5  # keep only the largest few hundred
     impacts: list[Impact] = []
-    decay_myr = CHRONO_DECAY_GYR * 1000
-    for era, mean in (("early", early_n), ("tail", tail_n)):
-        for _ in range(_poisson(rng, mean)):
-            if era == "early":
-                span = 1 - math.exp(-age_myr / decay_myr)
-                time = -decay_myr * math.log(1 - rng.uniform(0, 1) * span)
-                source, density, speed_inf = "native", native_density, v_inf
-            else:
-                time = rng.uniform(0, age_myr)
-                comet = rng.uniform(0, 1) < comet_share
-                source = "comet" if comet else "reservoir"
-                density = 1000.0 if comet else native_density
-                speed_inf = (COMET_VINF_FRACTION if comet else ASTEROID_VINF_FRACTION) * target.orbital_speed_km_s
-            diameter = _truncated_power_law(rng, smallest, cap)
-            mass = math.pi / 6 * density * diameter**3
-            speed = target.speed_m_s(speed_inf)
-            crater = _final_crater_km(diameter, density, target.density_kg_m3, speed, target.gravity,
-                                      target.strength_pa)
-            impacts.append(Impact(time, mass, crater, source, "I" if density < 2000 else "R",
-                                  0.5 * mass * speed**2 / target.mass_kg))
-    return tuple(sorted(impacts, key=lambda i: i.time_myr))
+    for e in sample_encounters(rng, target, pass_radius_km=target.radius_km, smallest_m=smallest):
+        speed = target.speed_m_s(e.v_inf_km_s)
+        crater = _final_crater_km(e.diameter_m, VARIETY_DENSITY[e.variety], target.density_kg_m3, speed,
+                                  target.gravity, target.strength_pa)
+        impacts.append(Impact(e.time_myr, e.mass_kg, crater, e.source, e.variety,
+                              0.5 * e.mass_kg * speed**2 / target.mass_kg))
+    return tuple(impacts)
 
 
 def _native_density(target: Target) -> float:
@@ -344,6 +444,6 @@ def _crater_density(target: Target, clock_start_myr: float, resurfacing_myr: flo
         survival = math.exp(-(age_myr - 0.5 * (t0 + t1)) / resurfacing_myr)
         retained += ((e1 - e0) + (l1 - l0)) * survival
     v_inf = ASTEROID_VINF_FRACTION * target.orbital_speed_km_s
-    exposure = (target.focusing(v_inf) / MOON_FOCUSING
+    exposure = (target.focusing(v_inf) / MOON_FOCUSING * target.reservoir_scale
                 * max(target.insolation_equivalent_au, 0.05) ** DISK_FLUX_EXPONENT)
     return (1 - math.exp(-2.0 * retained * exposure)) * math.exp(-3 * pressure_bar)

@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from galactic.catalog import find_body, load_catalog
-from galactic.generate import generate_moon
+from galactic.generate import generate_moon, generate_system
 from galactic.history import apply_impacts_to_spin, plan_satellites
 from galactic.model import Event
 from galactic.procgen import SeededRandom
@@ -84,3 +84,16 @@ def test_catalog_records_published_moon_origins_and_rings(sol):
     assert find_body((sol,), "Io").origin == "native"
     assert find_body((sol,), "Saturn").rings.optical_depth >= 0.1
     assert find_body((sol,), "Earth").rings is None
+
+
+@pytest.mark.parametrize("spectral_class", ["B", "G", "M"])
+def test_one_reservoir_keeps_encounters_sane_around_any_star(spectral_class):
+    # Luminous stars' planets sit far out with huge Hill spheres, M dwarfs' close in with dense disks; the
+    # reservoir follows disk surface density and ends at the disk edge, so encounters stay tens at most
+    # (they ran to hundreds and thousands when it didn't).
+    for seed in range(4):
+        system = generate_system(seed, f"T{seed}", spectral_class=spectral_class)
+        for planet in system.planets:
+            kinds = [e.kind for e in planet.history]
+            assert kinds.count("capture") <= 10 and kinds.count("partial_capture") <= 60, (planet.name, kinds)
+            assert len([m for m in planet.moons if m.origin == "disruption_debris"]) <= 2
