@@ -1,227 +1,236 @@
 # Bibliography
 
-Every source the code or docs cite, so a reader can check a number against its paper. Rule: a citation
-added to code gets an entry here in the same change. Seeded from solar's `docs/CITATION_INVENTORY.md`
-(the citations `procgen.py` inherited), then extended with galactic's own. "Used in" names the module or
-doc; volume and page are given where confirmed, otherwise title and venue.
+Every source the code or docs cite, numbered once for the whole project: `README.md`,
+`GENERATION.md` and code comments cite these as `[n]`. Rule: a citation added to code gets an entry
+here in the same change, with the next free number (numbers are never reused or reordered). Seeded
+from solar's `docs/CITATION_INVENTORY.md` (the citations `procgen.py` inherited), then extended with
+galactic's own. "Used in" names the module or doc; volume and page are given where confirmed,
+otherwise title and venue.
 
 ## Stars and the galaxy
 
-- **Baraffe, I., Homeier, D., Allard, F. & Chabrier, G. (2015).** New evolutionary models for pre-main
+- **[1] Baraffe, I., Homeier, D., Allard, F. & Chabrier, G. (2015).** New evolutionary models for pre-main
   sequence and main sequence low-mass stars down to the hydrogen-burning limit. *A&A* 577, A42.
   Used in: `procgen.py` (stellar mass ranges by class).
-- **Bland-Hawthorn, J. & Gerhard, O. (2016).** The Galaxy in Context: Structural, Kinematic, and
+- **[2] Bland-Hawthorn, J. & Gerhard, O. (2016).** The Galaxy in Context: Structural, Kinematic, and
   Integrated Properties. *ARA&A* 54, 529. Used in: `galaxy.py` (disk scale length and height).
-- **Adams, F. C. (2010).** The Birth Environment of the Solar System. *ARA&A* 48, 47. Used in:
+- **[3] Adams, F. C. (2010).** The Birth Environment of the Solar System. *ARA&A* 48, 47. Used in:
   `TODO.md` (birth-cluster densities).
-- **Holman, M. J. & Wiegert, P. A. (1999).** Long-Term Stability of Planets in Binary Systems. *AJ* 117,
+- **[4] Holman, M. J. & Wiegert, P. A. (1999).** Long-Term Stability of Planets in Binary Systems. *AJ* 117,
   621. Used in: `TODO.md` (binary-star stability limits).
-- **Andrews, S. M. (2020).** Observations of Protoplanetary Disk Structures. *ARA&A* 58, 483. Used in:
+- **[5] Andrews, S. M. (2020).** Observations of Protoplanetary Disk Structures. *ARA&A* 58, 483. Used in:
   `bombardment.py`, `generate.py` (disk size scaling with stellar mass).
-- **Kroupa, P. (2001).** On the variation of the initial mass function. *MNRAS* 322, 231. Used in:
+- **[6] Kroupa, P. (2001).** On the variation of the initial mass function. *MNRAS* 322, 231. Used in:
   `stars.py` (star masses).
-- **Duric, N. (2004).** *Advanced Astrophysics.* Cambridge University Press. Used in: `stars.py`
+- **[7] Duric, N. (2004).** *Advanced Astrophysics.* Cambridge University Press. Used in: `stars.py`
   (piecewise main-sequence mass–luminosity relation; lifetime ≈ 10 Gyr·M/L).
-- **Demircan, O. & Kahraman, G. (1991).** Stellar mass-luminosity and mass-radius relations.
+- **[8] Demircan, O. & Kahraman, G. (1991).** Stellar mass-luminosity and mass-radius relations.
   *Astrophysics and Space Science* 181, 313. Used in: `stars.py` (main-sequence radius from mass).
-- **Henry, T. J., Jao, W.-C., Winters, J. G., et al. (2018).** The Solar Neighborhood XLIV: RECONS
+- **[9] Henry, T. J., Jao, W.-C., Winters, J. G., et al. (2018).** The Solar Neighborhood XLIV: RECONS
   Discoveries within 10 parsecs. *AJ* 155, 265. Used in: `galaxy.py` (local star density).
-- **Luck, R. E. & Lambert, D. L. (2011).** The Distribution of the Elements in the Galactic Disk. III. A
+- **[10] Luck, R. E. & Lambert, D. L. (2011).** The Distribution of the Elements in the Galactic Disk. III. A
   Reconsideration of Cepheids from l = 30° to 250°. *AJ* 142, 136. Used in: `galaxy.py` (metallicity
   gradient).
-- **Nordström, B., Mayor, M., Andersen, J., et al. (2004).** The Geneva-Copenhagen survey of the Solar
+- **[11] Nordström, B., Mayor, M., Andersen, J., et al. (2004).** The Geneva-Copenhagen survey of the Solar
   neighbourhood. *A&A* 418, 989. Used in: `galaxy.py` (metallicity scatter, weak age–metallicity
   relation).
-- **Kennicutt, R. C. (1998).** The Global Schmidt Law in Star-forming Galaxies. *ApJ* 498, 541. Used in:
+- **[12] Kennicutt, R. C. (1998).** The Global Schmidt Law in Star-forming Galaxies. *ApJ* 498, 541. Used in:
   `galaxy.py` (star formation ∝ gas^1.4 for emission nebulae).
-- **Fischer, D. A. & Valenti, J. (2005).** The Planet-Metallicity Correlation. *ApJ* 622, 1102. Used in:
+- **[13] Fischer, D. A. & Valenti, J. (2005).** The Planet-Metallicity Correlation. *ApJ* 622, 1102. Used in:
   `procgen.py` (giant planet occurrence ∝ 10^(2·[Fe/H])).
 
 ## Planet populations and structure
 
-- **Cumming, A., Butler, R. P., Marcy, G. W., et al. (2008).** The Keck Planet Search: Detectability and
+- **[14] Cumming, A., Butler, R. P., Marcy, G. W., et al. (2008).** The Keck Planet Search: Detectability and
   the Minimum Mass and Orbital Period Distribution of Extrasolar Planets. *PASP* 120, 531. Used in:
   `procgen.py` (giant planet frequency).
-- **Howard, A. W., Marcy, G. W., Bryson, S. T., et al. (2012).** Planet Occurrence within 0.25 AU of
+- **[15] Howard, A. W., Marcy, G. W., Bryson, S. T., et al. (2012).** Planet Occurrence within 0.25 AU of
   Solar-type Stars from Kepler. *ApJS* 201, 15. Used in: `procgen.py`.
-- **Fressin, F., Torres, G., Charbonneau, D., et al. (2013).** The False Positive Rate of Kepler and the
+- **[16] Fressin, F., Torres, G., Charbonneau, D., et al. (2013).** The False Positive Rate of Kepler and the
   Occurrence of Planets. *ApJ* 766, 81. Used in: `procgen.py` (super-Earths most common).
-- **Petigura, E. A., Howard, A. W. & Marcy, G. W. (2013).** Prevalence of Earth-size planets orbiting
+- **[17] Petigura, E. A., Howard, A. W. & Marcy, G. W. (2013).** Prevalence of Earth-size planets orbiting
   Sun-like stars. *PNAS* 110, 19273. Used in: `procgen.py`.
-- **Petigura, E. A., et al. (2022).** The California-Kepler Survey. X. The Radius Gap as a Function of
+- **[18] Petigura, E. A., et al. (2022).** The California-Kepler Survey. X. The Radius Gap as a Function of
   Stellar Mass, Metallicity, and Age. *AJ* 163, 179. Used in: `procgen.py`.
-- **Dressing, C. D. & Charbonneau, D. (2015).** The Occurrence of Potentially Habitable Planets Orbiting
+- **[19] Dressing, C. D. & Charbonneau, D. (2015).** The Occurrence of Potentially Habitable Planets Orbiting
   M Dwarfs Estimated from the Full Kepler Dataset and an Empirical Measurement of the Detection
   Sensitivity. *ApJ* 807, 45. Used in: `procgen.py`.
-- **Fulton, B. J., Petigura, E. A., Howard, A. W., et al. (2017).** The California-Kepler Survey. III. A
+- **[20] Fulton, B. J., Petigura, E. A., Howard, A. W., et al. (2017).** The California-Kepler Survey. III. A
   Gap in the Radius Distribution of Small Planets. *AJ* 154, 109. Used in: `procgen.py`.
-- **Johnson, J. A., Aller, K. M., Howard, A. W. & Crepp, J. R. (2010).** Giant Planet Occurrence in the
+- **[21] Johnson, J. A., Aller, K. M., Howard, A. W. & Crepp, J. R. (2010).** Giant Planet Occurrence in the
   Stellar Mass-Metallicity Plane. *PASP* 122, 905. Used in: `procgen.py`.
-- **Laughlin, G., Bodenheimer, P. & Adams, F. C. (2004).** The Core Accretion Model Predicts Few
+- **[22] Laughlin, G., Bodenheimer, P. & Adams, F. C. (2004).** The Core Accretion Model Predicts Few
   Jovian-Mass Planets Orbiting Red Dwarfs. *ApJ* 612, L73. Used in: `procgen.py`.
-- **Batygin, K., Bodenheimer, P. H. & Laughlin, G. P. (2016).** In Situ Formation and Dynamical
+- **[23] Batygin, K., Bodenheimer, P. H. & Laughlin, G. P. (2016).** In Situ Formation and Dynamical
   Evolution of Hot Jupiter Systems. *ApJ* 829, 114. Used in: `procgen.py` (cthonian planets).
-- **Seager, S., Kuchner, M., Hier-Majumder, C. A. & Militzer, B. (2007).** Mass-Radius Relationships for
+- **[24] Seager, S., Kuchner, M., Hier-Majumder, C. A. & Militzer, B. (2007).** Mass-Radius Relationships for
   Solid Exoplanets. *ApJ* 669, 1279. Used in: `procgen.py`.
-- **Zeng, L., Sasselov, D. D. & Jacobsen, S. B. (2016).** Mass-Radius Relation for Rocky Planets Based on
+- **[25] Zeng, L., Sasselov, D. D. & Jacobsen, S. B. (2016).** Mass-Radius Relation for Rocky Planets Based on
   PREM. *ApJ* 819, 127. Used in: `generate.py` (rocky radius from mass and core fraction).
-- **Otegi, J. F., Bouchy, F. & Helled, R. (2020).** Revisited mass-radius relations for exoplanets below
+- **[26] Otegi, J. F., Bouchy, F. & Helled, R. (2020).** Revisited mass-radius relations for exoplanets below
   120 M⊕. *A&A* 634, A43. Used in: `procgen.py`, `generate.py`.
-- **Van Eylen, V., Albrecht, S., Huang, X., et al. (2019).** The Orbital Eccentricity of Small Planet
+- **[27] Van Eylen, V., Albrecht, S., Huang, X., et al. (2019).** The Orbital Eccentricity of Small Planet
   Systems. *AJ* 157, 61. Used in: `generate.py` (eccentricity distribution).
-- **Fabrycky, D. C., Lissauer, J. J., Ragozzine, D., et al. (2014).** Architecture of Kepler's
+- **[28] Fabrycky, D. C., Lissauer, J. J., Ragozzine, D., et al. (2014).** Architecture of Kepler's
   Multi-transiting Systems. II. New Investigations with Twice as Many Candidates. *ApJ* 790, 146. Used
   in: `generate.py` (mutual inclinations).
-- **Valencia, D., O'Connell, R. J. & Sasselov, D. D. (2007).** Inevitability of Plate Tectonics on
+- **[29] Valencia, D., O'Connell, R. J. & Sasselov, D. D. (2007).** Inevitability of Plate Tectonics on
   Super-Earths. *ApJ* 670, L45. Used in: `TODO.md` (interior assessment).
-- **O'Neill, C. & Lenardic, A. (2007).** Geological consequences of super-sized Earths. *GRL* 34,
+- **[30] O'Neill, C. & Lenardic, A. (2007).** Geological consequences of super-sized Earths. *GRL* 34,
   L19204. Used in: `TODO.md` (interior assessment).
 
 ## Atmospheres, climate and habitability
 
-- **Walker, J. C. G. (1977).** *Evolution of the Atmosphere.* Macmillan. Used in: `procgen.py` (Jeans
+- **[31] Walker, J. C. G. (1977).** *Evolution of the Atmosphere.* Macmillan. Used in: `procgen.py` (Jeans
   retention rule of thumb).
-- **Kasting, J. F., Whitmire, D. P. & Reynolds, R. T. (1993).** Habitable Zones around Main Sequence
+- **[32] Kasting, J. F., Whitmire, D. P. & Reynolds, R. T. (1993).** Habitable Zones around Main Sequence
   Stars. *Icarus* 101, 108. Used in: `procgen.py`.
-- **Seager, S. & Deming, D. (2010).** Exoplanet Atmospheres. *ARA&A* 48, 631. Used in: `procgen.py`.
-- **Kopparapu, R. K., Ramirez, R., Kasting, J. F., et al. (2013).** Habitable Zones around Main-sequence
+- **[33] Seager, S. & Deming, D. (2010).** Exoplanet Atmospheres. *ARA&A* 48, 631. Used in: `procgen.py`.
+- **[34] Kopparapu, R. K., Ramirez, R., Kasting, J. F., et al. (2013).** Habitable Zones around Main-sequence
   Stars: New Estimates. *ApJ* 765, 131; erratum *ApJ* 770, 82. Used in: `atmospheres.py` (runaway
   greenhouse limit, erratum Table 3).
-- **Lopez, E. D. & Fortney, J. J. (2014).** Understanding the Mass-Radius Relation for Sub-Neptunes:
+- **[35] Lopez, E. D. & Fortney, J. J. (2014).** Understanding the Mass-Radius Relation for Sub-Neptunes:
   Radius as a Proxy for Composition. *ApJ* 792, 1. Used in: `procgen.py`.
-- **Owen, J. E. & Wu, Y. (2017).** The Evaporation Valley in the Kepler Planets. *ApJ* 847, 29. Used in:
+- **[36] Owen, J. E. & Wu, Y. (2017).** The Evaporation Valley in the Kepler Planets. *ApJ* 847, 29. Used in:
   `procgen.py`.
-- **Zahnle, K. J. & Catling, D. C. (2017).** The Cosmic Shoreline: The Evidence that Escape Determines
+- **[37] Zahnle, K. J. & Catling, D. C. (2017).** The Cosmic Shoreline: The Evidence that Escape Determines
   which Planets Have Atmospheres, and what this May Mean for Proxima Centauri b. *ApJ* 843, 122. Used in:
   `atmospheres.py`, `procgen.py`.
-- **Luger, R. & Barnes, R. (2015).** Extreme Water Loss and Abiotic O2 Buildup on Planets Throughout the
+- **[38] Luger, R. & Barnes, R. (2015).** Extreme Water Loss and Abiotic O2 Buildup on Planets Throughout the
   Habitable Zones of M Dwarfs. *Astrobiology* 15, 119. Used in: `atmospheres.py` (abiotic O2), `procgen.py`.
-- **Lyons, T. W., Reinhard, C. T. & Planavsky, N. J. (2014).** The rise of oxygen in Earth's early ocean
+- **[39] Lyons, T. W., Reinhard, C. T. & Planavsky, N. J. (2014).** The rise of oxygen in Earth's early ocean
   and atmosphere. *Nature* 506, 307. Used in: `atmospheres.py` (oxygenation delay).
-- **Sudarsky, D., Burrows, A. & Pinto, P. (2000).** Albedo and Reflection Spectra of Extrasolar Giant
+- **[40] Sudarsky, D., Burrows, A. & Pinto, P. (2000).** Albedo and Reflection Spectra of Extrasolar Giant
   Planets. *ApJ* 538, 885. Used in: `surface.py` (giant-planet classes).
-- **Mellon, M. T. & Jakosky, B. M. (1993).** Geographic variations in the thermal and water budgets of
+- **[41] Mellon, M. T. & Jakosky, B. M. (1993).** Geographic variations in the thermal and water budgets of
   Martian permafrost. *Journal of Geophysical Research* 98, 3345. Used in: `climate.py` (Mars-like
   water frost stability).
-- **Schorghofer, N. & Aharonson, O. (2005).** Stability and exchange of subsurface ice on Mars. *Journal
+- **[42] Schorghofer, N. & Aharonson, O. (2005).** Stability and exchange of subsurface ice on Mars. *Journal
   of Geophysical Research* 110, E05003. Used in: `climate.py` (Mars-like water frost stability).
-- **Watson, K., Murray, B. C. & Brown, H. (1961).** The behavior of volatiles on the lunar surface.
+- **[43] Watson, K., Murray, B. C. & Brown, H. (1961).** The behavior of volatiles on the lunar surface.
   *Journal of Geophysical Research* 66, 3033. Used in: `climate.py` (airless cold traps).
-- **Plaut, J. J., et al. (2007).** Subsurface radar sounding of the South Polar Layered Deposits of Mars.
+- **[44] Plaut, J. J., et al. (2007).** Subsurface radar sounding of the South Polar Layered Deposits of Mars.
   *Science* 316, 92. Used in: `catalog.py` (Mars water inventory).
-- **Phillips, R. J., et al. (2008).** Mars north polar deposits: stratigraphy, age, and geodynamical
+- **[45] Phillips, R. J., et al. (2008).** Mars north polar deposits: stratigraphy, age, and geodynamical
   evolution. *Science* 320, 1182. Used in: `catalog.py` (Mars water inventory).
-- **Grima, C., et al. (2009).** North polar deposits of Mars: high-resolution radar mapping. *Geophysical
+- **[46] Grima, C., et al. (2009).** North polar deposits of Mars: high-resolution radar mapping. *Geophysical
   Research Letters* 36, L03203. Used in: `catalog.py` (Mars water inventory).
-
 
 ## Giant-atmosphere weather morphology
 
-- **Rhines, P. B. (1975).** Waves and turbulence on a beta-plane. *Journal of Fluid Mechanics*
-  69, 417–443. https://doi.org/10.1017/S0022112075001504. Used in: `surface.py` (`L_R ≈
-  sqrt(U/beta)` band-scale trend). The implementation uses a sampled wind proxy and explicitly
-  does not claim a fluid simulation or a universal band count.
-- **Showman, A. P., Tan, X. & Parmentier, V. (2020).** Atmospheric Dynamics of Hot Giant
+- **[47] Rhines, P. B. (1975).** Waves and turbulence on a beta-plane. *Journal of Fluid Mechanics*
+  69, 417–443. https://doi.org/10.1017/S0022112075001504. Used in: `surface.py` (band scale
+  `L_R ≈ sqrt(U/β)`, with a sampled wind speed).
+- **[48] Showman, A. P., Tan, X. & Parmentier, V. (2020).** Atmospheric Dynamics of Hot Giant
   Planets and Brown Dwarfs. *Space Science Reviews* 216, 139.
-  https://doi.org/10.1007/s11214-020-00758-8. Used in: `surface.py`: rotation/forcing
-  regimes, km/s winds and broader flow scales for hot locked giants. The specific wind
-  distribution, morphology conversion factor and storm counts are procedural priors.
-- **Irwin, P. G. J., et al. (2024).** Modelling the seasonal cycle of Uranus's colour and
+  https://doi.org/10.1007/s11214-020-00758-8. Used in: `surface.py` (rotation and forcing regimes;
+  km/s winds and broad flow scales on hot tidally locked giants).
+- **[49] Irwin, P. G. J., et al. (2024).** Modelling the seasonal cycle of Uranus's colour and
   magnitude, and comparison with Neptune. *MNRAS* 527, 11521–11538.
-  https://academic.oup.com/mnras/article/527/4/11521/7511973. Used in: `surface.py` /
-  `render-core.js`: restrained methane-world colours rather than exaggerated deep blue.
-  RGB swatches, aerosol tint, isolated rusty belts and vortex chromophore amounts are
-  illustrative, not measured spectra or identification of the still-uncertain red pigment.
+  https://academic.oup.com/mnras/article/527/4/11521/7511973. Used in: `surface.py`,
+  `render-core.js` (pale methane-world colours).
 
 ## Giant interiors and structure
 
-- **Guillot, T. (2005).** The interiors of giant planets: models and outstanding questions. *Annual Review
+- **[50] Guillot, T. (2005).** The interiors of giant planets: models and outstanding questions. *Annual Review
   of Earth and Planetary Sciences* 33, 493–530. https://doi.org/10.1146/annurev.earth.33.092203.
   Used in: `surface.py` (`derive_giant_structure`): hydrogen-helium interiors and metallic-hydrogen
   pressure scales.
-- **Helled, R., Nettelmann, N. & Guillot, T. (2020).** Uranus and Neptune: Origin, Evolution and
+- **[51] Helled, R., Nettelmann, N. & Guillot, T. (2020).** Uranus and Neptune: Origin, Evolution and
   Internal Structure. *Space Science Reviews* 216, 38. https://doi.org/10.1007/s11214-020-00663-0.
   Used in: `surface.py` (`derive_giant_structure`): ionic water-ammonia envelopes and envelope-base
   radius prior for ice giants.
-- **Nettelmann, N., Becker, A., Holst, B. & Redmer, R. (2012).** Jupiter models with improved hydrogen
+- **[52] Nettelmann, N., Becker, A., Holst, B. & Redmer, R. (2012).** Jupiter models with improved hydrogen
   equation of state. *The Astrophysical Journal* 750, 52. https://doi.org/10.1088/0004-637X/750/1/52.
   Used in: `surface.py` (`derive_giant_structure`): giant-planet interior pressure and core priors.
 
 ## Orbits, tides and moons
 
-- **Murray, C. D. & Dermott, S. F. (1999).** *Solar System Dynamics.* Cambridge University Press. Used in:
+- **[53] Murray, C. D. & Dermott, S. F. (1999).** *Solar System Dynamics.* Cambridge University Press. Used in:
   `procgen.py` (tidal locking timescale).
-- **Domingos, R. C., Winter, O. C. & Yokoyama, T. (2006).** Stable satellites around extrasolar giant
+- **[54] Domingos, R. C., Winter, O. C. & Yokoyama, T. (2006).** Stable satellites around extrasolar giant
   planets. *MNRAS* 373, 1227. Used in: `procgen.py` (stable fraction of the Hill radius).
-- **Standish, E. M. (JPL Solar System Dynamics).** Keplerian Elements for Approximate Positions of the
+- **[55] Standish, E. M. (JPL Solar System Dynamics).** Keplerian Elements for Approximate Positions of the
   Major Planets. JPL web document. Used in: `catalog.py` (Sol's J2000 elements).
-- **Canup, R. M. & Ward, W. R. (2002).** Formation of the Galilean Satellites: Conditions of Accretion.
+- **[56] Canup, R. M. & Ward, W. R. (2002).** Formation of the Galilean Satellites: Conditions of Accretion.
   *AJ* 124, 3404. Used in: `catalog.py`.
-- **Canup, R. M. & Ward, W. R. (2006).** A common mass scaling for satellite systems of gaseous planets.
+- **[57] Canup, R. M. & Ward, W. R. (2006).** A common mass scaling for satellite systems of gaseous planets.
   *Nature* 441, 834. Used in: `history.py` (satellite mass budget).
-- **Canup, R. M. (2004).** Simulations of a late lunar-forming impact. *Icarus* 168, 433. Used in:
+- **[58] Canup, R. M. (2004).** Simulations of a late lunar-forming impact. *Icarus* 168, 433. Used in:
   `catalog.py` (Theia).
-- **Canup, R. M. (2005).** A Giant Impact Origin of Pluto-Charon. *Science* 307, 546. Used in:
+- **[59] Canup, R. M. (2005).** A Giant Impact Origin of Pluto-Charon. *Science* 307, 546. Used in:
   `catalog.py` (Charon).
-- **Canup, R. M. (2010).** Origin of Saturn's rings and inner moons by mass removal from a lost
+- **[60] Canup, R. M. (2010).** Origin of Saturn's rings and inner moons by mass removal from a lost
   Titan-sized satellite. *Nature* 468, 943. Used in: `catalog.py`, `history.py`.
-- **Sasaki, T., Stewart, G. R. & Ida, S. (2010).** Origin of the Different Architectures of the Jovian
+- **[61] Sasaki, T., Stewart, G. R. & Ida, S. (2010).** Origin of the Different Architectures of the Jovian
   and Saturnian Satellite Systems. *ApJ* 714, 1052. Used in: `catalog.py`, `history.py`.
-- **Ida, S., Ueta, S., Sasaki, T. & Ishizawa, Y. (2020).** Uranian satellite formation from a
+- **[62] Ida, S., Ueta, S., Sasaki, T. & Ishizawa, Y. (2020).** Uranian satellite formation from a
   circumplanetary disk generated by impacts. *Nature Astronomy* 4, 880. Used in: `catalog.py`,
   `history.py`.
-- **Agnor, C. B. & Hamilton, D. P. (2006).** Neptune's capture of its moon Triton in a binary–planet
+- **[63] Agnor, C. B. & Hamilton, D. P. (2006).** Neptune's capture of its moon Triton in a binary–planet
   gravitational encounter. *Nature* 441, 192. Used in: `catalog.py`, `history.py`.
-- **Nesvorný, D., Vokrouhlický, D. & Morbidelli, A. (2007).** Capture of Irregular Satellites during
+- **[64] Nesvorný, D., Vokrouhlický, D. & Morbidelli, A. (2007).** Capture of Irregular Satellites during
   Planetary Encounters. *AJ* 133, 1962. Used in: `catalog.py`.
-- **Nesvorný, D. & Vokrouhlický, D. (2016).** Neptune's Orbital Migration Was Grainy, Not Smooth. *ApJ*
+- **[65] Nesvorný, D. & Vokrouhlický, D. (2016).** Neptune's Orbital Migration Was Grainy, Not Smooth. *ApJ*
   825, 94. Used in: `TODO.md` (primordial Pluto-class population).
-- **Kegerreis, J. A., Teodoro, L. F. A., Eke, V. R., et al. (2018).** Consequences of Giant Impacts on
+- **[66] Kegerreis, J. A., Teodoro, L. F. A., Eke, V. R., et al. (2018).** Consequences of Giant Impacts on
   Early Uranus for Rotation, Internal Structure, Debris, and Atmospheric Erosion. *ApJ* 861, 52. Used in:
   `catalog.py` (Uranus's tipping impact).
-- **Kegerreis, J. A., et al. (2025).** Origin of Mars's moons by disruptive partial capture of an
+- **[67] Kegerreis, J. A., et al. (2025).** Origin of Mars's moons by disruptive partial capture of an
   asteroid. *Icarus*. Used in: `history.py`, `model.py` (partial captures).
-- **Iess, L., Militzer, B., Kaspi, Y., et al. (2019).** Measurement and implications of Saturn's gravity
+- **[68] Iess, L., Militzer, B., Kaspi, Y., et al. (2019).** Measurement and implications of Saturn's gravity
   field and ring mass. *Science* 364, eaat2965. Used in: `catalog.py` (Saturn's ring mass).
-- **Ross, M. N. & Schubert, G. (1990).** The coupled orbital and thermal evolution of Triton. *GRL* 17,
+- **[69] Ross, M. N. & Schubert, G. (1990).** The coupled orbital and thermal evolution of Triton. *GRL* 17,
   1749. Used in: `history.py` (capture tidal melt).
-- **Correia, A. C. M. (2009).** Secular Evolution of a Satellite by Tidal Effect: Application to Triton.
+- **[70] Correia, A. C. M. (2009).** Secular Evolution of a Satellite by Tidal Effect: Application to Triton.
   *ApJ* 704, L1. Used in: `history.py` (circularization timescale).
-- **Schenk, P. M. & Zahnle, K. (2007).** On the negligible surface age of Triton. *Icarus* 192, 135.
+- **[71] Schenk, P. M. & Zahnle, K. (2007).** On the negligible surface age of Triton. *Icarus* 192, 135.
   Used in: `catalog.py` (Triton's young surface).
-- **Stern, S. A., Bagenal, F., Ennico, K., et al. (2015).** The Pluto system: Initial results from its
+- **[72] Stern, S. A., Bagenal, F., Ennico, K., et al. (2015).** The Pluto system: Initial results from its
   exploration by New Horizons. *Science* 350, aad1815. Used in: `catalog.py` (Charon).
 
 ## Impacts and the vagrant reservoir
 
-- **Neukum, G., Ivanov, B. A. & Hartmann, W. K. (2001).** Cratering Records in the Inner Solar System in
+- **[73] Neukum, G., Ivanov, B. A. & Hartmann, W. K. (2001).** Cratering Records in the Inner Solar System in
   Relation to the Lunar Reference System. *Space Science Reviews* 96, 55. Used in: `bombardment.py`
   (lunar chronology).
-- **Fassett, C. I., Head, J. W., Kadish, S. J., et al. (2012).** Lunar impact basins: Stratigraphy,
+- **[74] Fassett, C. I., Head, J. W., Kadish, S. J., et al. (2012).** Lunar impact basins: Stratigraphy,
   sequence and ages from superposed impact crater populations measured from Lunar Orbiter Laser
   Altimeter (LOLA) data. *JGR Planets* 117, E00H06. Used in: `bombardment.py` (basin counts).
-- **Collins, G. S., Melosh, H. J. & Marcus, R. A. (2005).** Earth Impact Effects Program: A Web-based
+- **[75] Collins, G. S., Melosh, H. J. & Marcus, R. A. (2005).** Earth Impact Effects Program: A Web-based
   computer program for calculating the regional environmental consequences of a meteoroid impact on
   Earth. *Meteoritics & Planetary Science* 40, 817. Used in: `bombardment.py` (crater scaling).
-- **Holsapple, K. A. (1993).** The Scaling of Impact Processes in Planetary Sciences. *Annual Review of
+- **[76] Holsapple, K. A. (1993).** The Scaling of Impact Processes in Planetary Sciences. *Annual Review of
   Earth and Planetary Sciences* 21, 333. Used in: `bombardment.py` (strength regime).
-- **Benz, W. & Asphaug, E. (1999).** Catastrophic Disruptions Revisited. *Icarus* 142, 5. Used in:
+- **[77] Benz, W. & Asphaug, E. (1999).** Catastrophic Disruptions Revisited. *Icarus* 142, 5. Used in:
   `bombardment.py` (disruption threshold).
-- **Le Feuvre, M. & Wieczorek, M. A. (2011).** Nonuniform cratering of the Moon and a revised crater
+- **[78] Le Feuvre, M. & Wieczorek, M. A. (2011).** Nonuniform cratering of the Moon and a revised crater
   chronology of the inner Solar System. *Icarus* 214, 1. Used in: `bombardment.py` (flux vs distance).
-- **Do, A., Tucker, M. A. & Tonry, J. (2018).** Interstellar Interlopers: Number Density and Origin of
+- **[79] Do, A., Tucker, M. A. & Tonry, J. (2018).** Interstellar Interlopers: Number Density and Origin of
   ʻOumuamua-like Objects. *ApJL* 855, L10. Used in: `bombardment.py`, `history.py`.
-- **Sumi, T., Koshimoto, N., Bennett, D. P., et al. (2023).** Free-floating Planet Mass Function from
+- **[80] Sumi, T., Koshimoto, N., Bennett, D. P., et al. (2023).** Free-floating Planet Mass Function from
   MOA-II 9 yr Survey toward the Galactic Bulge. *AJ* 166, 108. Used in: `bombardment.py` (rogue
   planets per star).
 
 ## Data sources and tools
 
-- **Williams, D. R. (NASA Goddard / NSSDCA).** Planetary Fact Sheet. NASA web document. Used in:
+- **[81] Williams, D. R. (NASA Goddard / NSSDCA).** Planetary Fact Sheet. NASA web document. Used in:
   `exam.py` (textbook mean surface temperatures, moon system masses).
-- **NASA Exoplanet Archive** (NASA Exoplanet Science Institute, Caltech/IPAC). Used in: `procgen.py`
+- **[82] NASA Exoplanet Archive** (NASA Exoplanet Science Institute, Caltech/IPAC). Used in: `procgen.py`
   (occurrence notes inherited from solar).
-- **Helland, T. (2012).** How to Convert Temperature (K) to RGB: Algorithm and Sample Code. Blog post.
+- **[83] Helland, T. (2012).** How to Convert Temperature (K) to RGB: Algorithm and Sample Code. Blog post.
   Used in: `stars.py`, `render-core.js` (blackbody colour fit for stars and hot giants).
-- **gifenc 1.0.3** (DesLauriers, M.; MIT licence, vendored with its licence in `prototypes/vendor/`).
+- **[84] gifenc 1.0.3** (DesLauriers, M.; MIT licence, vendored with its licence in `prototypes/vendor/`).
   Used in: `planet-sandbox-v2.html` (GIF export).
+
+## Added for GENERATION.md
+
+- **[85] Chen, J. & Kipping, D. (2017).** Probabilistic Forecasting of the Masses and Radii of Other Worlds.
+  *ApJ* 834, 17. Used in: `GENERATION.md` (the 2 M⊕ terrestrial/super-Earth boundary in
+  `generate.classified_planet_type`).
+- **[86] Wisdom, J., Dbouk, R., Militzer, B., et al. (2022).** Loss of a satellite could explain Saturn's
+  obliquity and young rings. *Science* 377, 1285. Used in: `GENERATION.md` (moon destabilization events
+  in `history.py`).
+- **[87] Pierrehumbert, R. T. (2010).** *Principles of Planetary Climate.* Cambridge University Press.
+  Used in: `GENERATION.md` (equilibrium temperature, grey Eddington greenhouse, Clausius–Clapeyron
+  boiling and frost points, daily-mean insolation, scale height, Lambert planetshine).

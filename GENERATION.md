@@ -1,0 +1,617 @@
+# How galactic generates a star system
+
+This document walks the generator in execution order, from a star's position in the galaxy to the last
+crater on its outermost moon. Every step names the function that performs it, gives the formula and
+constants as the code uses them, and cites the numbered [bibliography](bibliography.md) as `[n]`. Where a
+value, distribution or mechanism has no source yet, the step carries `[TODO - find source for …]`; where a
+value is a deliberate tuning knob, it says "design choice". The value-dependency graph for the whole
+cascade is in [`generation-graph.graphml`](generation-graph.graphml) (open it in yEd and apply
+*Layout → Hierarchic*).
+
+Conventions:
+
+- Units are SI unless a name says otherwise: `_au`, `_km`, `_myr`, `_earth` (Earth = 1), `_solar` (Sun = 1).
+  1 AU = 1.496×10⁸ km, M⊕ = 5.972×10²⁴ kg, R⊕ = 6371 km, M☉ = 1.989×10³⁰ kg, G = 6.674×10⁻¹¹ SI.
+- `U(a, b)` is uniform on [a, b); `N(μ, σ)` is Gaussian; `logU(a, b)` is `exp(U(ln a, ln b))`;
+  `randint(a, b)` includes both ends.
+- Module names are under `src/galactic/` (`generate.py`, `stars.py`, …); `pg.` is `procgen.py`.
+
+```mermaid
+flowchart TD
+  G[1. Galaxy: position → densities, sky] --> S[2. Star: sector, IMF mass, age, metallicity]
+  S --> Y[3. System: planet count and spacing]
+  Y --> P[4. Planet draws: type, mass, composition, radius, atmosphere, albedo, orbit, spin]
+  P --> H[5. Encounter history: giant impacts, captures, flybys]
+  H --> A[6. Assemble: climate, giant or solid branch, bombardment, surface, illumination]
+  A --> M[7. Satellite plan and rings]
+  M --> N[8. Moons: each assembled like a planet]
+  C[9. Catalog: real systems override draws] -.-> P
+  N --> E[10. Sol exam: ensembles graded against Sol]
+```
+
+## 0. Determinism
+
+0.1 **Seeded streams.** All randomness comes from `pg.SeededRandom`, a wrapper around Python's
+`random.Random`. A string seed is reduced to `MD5(seed) mod 2³¹`; an optional name adds
+`MD5(name) mod 2³¹`. Each stage opens its own named stream so that adding draws to one stage never shifts
+another's: `"sector/ix/iy/iz"` for star placement (§2.2), `name + "/planets"` for planet count and
+spacing (§3), `name/index` per planet (§4), `planet/moonN` per moon (§8), `(view_seed, "giant-weather")`
+for giant cloud morphology (§6.3.3), and `(view_seed, "bombardment")` for impacts (§6.4.7).
+
+0.2 **View seed.** `generate.view_seed` hashes the body's physical inputs into a uint32: floats are
+rounded to six significant figures, dataclasses and dicts are canonicalized (sorted keys), the list is
+serialized as compact JSON and hashed with SHA-256; the first eight hex digits are the seed. Inputs: type
+code, mass, radius, full composition, atmosphere kind and pressure, orbital semi-major axis and stellar
+temperature. The body name is excluded, so physically identical bodies look identical, and renderers
+seed terrain noise from it.
+
+0.3 **Model version.** The atlas stores a `model_version` per system: a hash of the physics source files.
+A row whose version differs from the running code is regenerated on request (`serve.py`) or by
+`rebuild.py`; see the README.
+
+## 1. The galaxy (`galaxy.py`)
+
+1.1 **Galaxy specification.** `GalaxySpec` holds the parameters; `MILKY_WAY` sets:
+
+| Parameter | Value | Source |
+|---|---|---|
+| seed | 20250607 | design choice |
+| disk scale length h_R | 2.6 kpc | [2] |
+| thin-disk scale height h_z | 300 pc | [2] |
+| gas scale height | 100 pc | [2] |
+| bulge scale length h_b / weight | 0.6 kpc / 40 | [2]; weight is `[TODO - find source for the bulge-to-disk normalization weight 40]` |
+| arms: count, pitch | 4, 12° | [2] |
+| arms: width, reference radius, phase | 0.4 kpc, 4 kpc, 20° | `[TODO - find source for spiral-arm width, reference radius and phase]` |
+| gas ring radius | 5 kpc | `[TODO - find source for the 5 kpc molecular ring radius]` |
+| disk edge | 20 kpc | `[TODO - find source for the 20 kpc stellar disk truncation]` |
+| solar radius, height | 27,000 ly = 8.28 kpc; 65 ly = 19.9 pc | [2] |
+| local main-sequence density | 0.1 stars pc⁻³ | [9] |
+| radial metallicity gradient | −0.06 dex kpc⁻¹ | [10] |
+| metallicity scatter | 0.2 dex | [11] |
+| disk age | 10 Gyr | [2] |
+
+1.2 **Density profiles** (`setting_at(R, azimuth, z)`; R in kpc, z in pc).
+
+1.2.1 Disk: `D = exp(−R/h_R)·exp(−|z|/h_z)`. Bulge: `B = weight·exp(−R/h_b)·exp(−|z|/600 pc)`. Stellar
+profile = `D + B·exp(−R_sun/h_R)`, which ties the bulge weight to the solar-neighbourhood disk [2]. The
+600 pc bulge height is `[TODO - find source for the 600 pc bulge vertical scale]`.
+
+1.2.2 Arm proximity: logarithmic spirals. Arm angle at R is `ln(max(R, 0.5)/R_ref)/tan(pitch) + phase`;
+the angular offset to the nearest of the evenly spaced arms is wrapped modulo `2π/count`; perpendicular
+distance is `R·offset·sin(pitch)`; `arm_proximity = exp(−(distance/width)²)` [2].
+
+1.2.3 Gas: `ring = exp(−((R − R_ring)/2)²) + 0.6·exp(−R/7)`;
+`gas = ring·exp(−|z|/h_gas)·(0.3 + 0.7·arm_proximity)`. The ring-plus-exponential shape and the arm
+contrast are `[TODO - find source for the gas profile: ring width 2 kpc, 0.6 exponential weight, 7 kpc
+scale, and 0.3/0.7 arm contrast]`.
+
+1.2.4 Both profiles are divided by their values at the solar position `(R_sun, 0°, z_sun)`, so the Sun's
+neighbourhood has `stellar_density = gas_density = 1`.
+
+1.3 **Galactic setting** (`GalacticSetting`), the values a system inherits:
+
+1.3.1 `stellar_density`, `gas_density`, `arm_proximity` as above; position (`radius_kpc`,
+`azimuth_deg mod 360`, `height_pc`).
+
+1.3.2 `starfield_density = min(8, √stellar_density)`: night-sky star count for renderers. Design choice.
+
+1.3.3 `nebula_strength = min(2, 0.35·gas_density·(0.5 + arm_proximity))`. Design choice.
+
+1.3.4 `emission_fraction = min(1, 0.25·gas_density^1.4·(0.3 + 0.7·arm_proximity))`: the share of nebula
+glowing in Hα. The exponent 1.4 is the Kennicutt–Schmidt star-formation law [12]; the 0.25 normalization
+is `[TODO - find source for the emission-nebula normalization 0.25]`.
+
+1.3.5 Catalog systems convert heliocentric coordinates (light years) with `setting_from_catalog`:
+`R = √(x² + y²)/3261.56` kpc, azimuth `atan2(y, x)`, `z = z_ly/3.26156` pc.
+
+## 2. Stars (`stars.py`)
+
+2.1 **Sectors.** The galaxy is tiled in 10 pc cubes. `sector_of(x, y, z)` floors each coordinate / 10;
+the sector code is `GX ix+iy+iz`. A sector whose centre lies beyond the disk edge is empty.
+
+2.2 **Star count.** Sector stream `SeededRandom(spec.seed, "sector/ix/iy/iz")`. Mean count =
+`0.1 pc⁻³ × stellar_density(R, z) × 1000 pc³` [9]. The count is Poisson: exact product-of-uniforms for
+means ≤ 30, otherwise `max(0, round(N(mean, √mean)))`.
+
+2.3 **Per star**, in draw order:
+
+2.3.1 Position: uniform within the sector cube on each axis.
+
+2.3.2 Metallicity: `[Fe/H] = −0.06·(R − R_sun) + N(0, 0.2)` dex [10, 11].
+
+2.3.3 Mass: Kroupa broken power law [6]: slope α = 1.3 on 0.08–0.5 M☉ and α = 2.3 on 0.5–120 M☉,
+continuous at 0.5 M☉, sampled by inverting the piecewise cumulative distribution. The 120 M☉ upper limit
+is `[TODO - find source for the 120 M☉ IMF upper cutoff]`.
+
+2.3.4 Age: `U(0.01, 10)` Gyr, a constant star-formation history over the disk age [2]. The constant rate
+is `[TODO - find source for a flat disk star-formation history]`.
+
+2.3.5 Seed: `randint(0, 2³¹ − 1)`; the code is `GX…-k` (k = index in sector).
+
+2.4 **Stellar physics from mass** (`StarRecord.star()`), with m in M☉:
+
+2.4.1 Luminosity: `0.23·m^2.3` (m < 0.43), `m⁴` (0.43–2), `1.4·m^3.5` (2–55), `32000·m` (≥ 55) [7].
+
+2.4.2 Radius: `1.06·m^0.945` below 1.66 M☉, `1.33·m^0.555` above [8].
+
+2.4.3 Effective temperature from Stefan–Boltzmann: `T = 5772·(L/R²)^¼` K [87].
+
+2.4.4 Spectral class by temperature floor: O ≥ 30000 K, B ≥ 10000, A ≥ 7500, F ≥ 6000, G ≥ 5200,
+K ≥ 3700, else M [7].
+
+2.4.5 Colour: Helland's blackbody-to-RGB fit [83], normalized so the brightest channel is 1.
+
+2.4.6 Main-sequence lifetime `10·m/L` Gyr [7]. A star older than its lifetime is a remnant;
+`generate_system_for` refuses it (`ValueError`), so remnants have no planets in the atlas. Remnant
+systems are `[TODO - find source for white-dwarf planetary-system survival and model them]`.
+
+## 3. The system (`generate.generate_system_around`)
+
+3.1 **Entry.** `generate_system_for(record)` gets the galactic setting at the star's position (§1.3) and
+calls `generate_system_around(seed, code, star, age, galaxy, metallicity)`.
+
+3.2 **Planet count.** `randint(1, 6)` for M dwarfs, `randint(3, 9)` otherwise. `[TODO - find source for
+planet multiplicity distributions by spectral class]`.
+
+3.3 **Inner edge.** First semi-major axis `U(0.05, 0.4)·√L` AU: inner disks scale with the luminosity
+that sets dust sublimation [5]; the 0.05–0.4 AU range is `[TODO - find source for the inner-planet
+distance range]`.
+
+3.4 **Spacing.** After each planet, distance × `U(1.4, 2.2)`: a geometric ladder like Kepler multis'
+period ratios [28]; the exact range is `[TODO - find source for the 1.4–2.2 spacing ratio range]`.
+
+3.5 **Insolation-equivalent distance.** `d_eq = a/√L` AU: the distance at which a planet around the Sun
+would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer
+between stars [32].
+
+3.6 Planets are named `b, c, d, …` in order of distance.
+
+## 4. Planet draws (`generate.generate_planet`)
+
+Each planet has its own stream `SeededRandom(seed, name/index)`. Catalog planets pass `known` values that
+win over every draw below (§9); drawn values are listed in `Body.estimated`.
+
+4.1 **Drawn type** (`pg.generate_planet_type`). Types: SI silicate (Mercury-like), TE terrestrial,
+SE super-Earth, CT chthonian (stripped core), IG ice giant, GG gas giant, AB asteroid belt.
+
+4.1.1 Base weights by `d_eq` zone:
+
+| d_eq (AU) | Weights |
+|---|---|
+| < 0.1 | SI .50, TE .25, CT .10, GG .10, SE .05 |
+| 0.1–0.5 | TE .35, SE .40, SI .15, GG .05, IG .05 |
+| 0.5–1.5 | TE .35, SE .45, SI .10, IG .05, GG .05 |
+| 1.5–3 | TE .20, SE .25, IG .25, AB .20, GG .10 |
+| 3–10 | IG .35, GG .40, SE .15, AB .10 |
+| 10–30 | GG .40, IG .45, AB .15 |
+| ≥ 30 | AB .50, IG .30, GG .15, SI .05 |
+
+Small planets dominate close in [15, 16, 17, 19]; giants peak beyond the snow line [14]; chthonian
+remnants occur at very short periods [23]. The exact weights are `[TODO - find source for the per-zone
+type weights]`.
+
+4.1.2 Around K and M stars, GG weight is halved and its removed weight goes 30% to TE and 20% to SE
+(giant planets are rarer around low-mass stars [21, 22]).
+
+4.1.3 GG weight × `10^(2·[Fe/H])`: the planet–metallicity correlation [13].
+
+4.2 **Mass**: `logU` over the type range (Earth masses): SI 0.03–2, TE 0.3–5, SE 5–25, CT 5–50,
+IG 5–120, GG 50–5000, AB 10⁻⁴–10⁻². Ranges follow the mass–radius populations [24, 26];
+log-uniform is `[TODO - find source for log-uniform mass within each type]`.
+
+4.3 **Composition** (`pg.generate_composition`), each field uniform over its type range:
+
+| Type | iron | ice | sulfur | water cover | carbon | haze | methane |
+|---|---|---|---|---|---|---|---|
+| SI | .3–.6 | 0–.05 | 0–.1 | 0 | 0–.05 | 0 | no |
+| TE | .2–.4 | 0–.1 | 0–.2 | 0–.9 | 0–.1 | 0–.1 | no |
+| SE | .15–.35 | 0–.15 | 0–.15 | 0–.9 | 0–.15 | 0–.2 | no |
+| CT | .4–.7 | 0–.05 | 0–.1 | 0 | 0–.1 | 0 | no |
+| IG | .05–.15 | .3–.7 | 0–.05 | 0 | .1–.3 | 0–.1 | yes |
+| GG | 0–.1 | 0–.2 | 0–.05 | 0 | .05–.2 | 0–.05 | yes |
+| AB | .1–.4 | 0–.3 | 0–.2 | 0 | 0–.1 | 0 | no |
+
+Iron fractions bracket Mercury to Moon-like cores [25]; the table as a whole is `[TODO - find source for
+the per-type composition ranges]`.
+
+4.4 **Radius and density.**
+
+4.4.1 Gas giants and ice giants: radius `U` over the type range (R⊕): IG 2.5–6, GG 8–15 [24, 26].
+Density follows as `M/V`.
+
+4.4.2 Compressed solids (SI, TE, SE, CT): core mass fraction `CMF = clamp(iron, 0, 0.9)`,
+`R = (1.07 − 0.21·CMF)·M^(1/3.7)·N(1, 0.03)` R⊕ [25, 26]. The 3% scatter is `[TODO - find source for
+the 3% radius scatter at fixed mass and CMF]`.
+
+4.4.3 Small bodies (AB and others): density from composition (`pg.calculate_density_from_composition`):
+iron 7800, rock 3250, ice 950, carbon 2100 kg m⁻³ mixed by fraction; ocean coverage above 0.5 lowers it
+by `(water − 0.5)·1%`, methane by 5%; then `× (1 + U(±0.12))` (CT ±0.08, giants ±0.15), clamped to
+200–20000 kg m⁻³. Radius = `(3M/4πρ)^⅓`. Material densities are [24]; the mixing adjustments and spreads
+are `[TODO - find source for the density adjustments and spreads]`.
+
+4.5 **First albedo and temperature.** A provisional airless albedo (§4.7.1) gives the first equilibrium
+temperature `T_eq = T★·√(R★/2a)·(1 − A)^¼` [87]. Atmosphere rules use this value.
+
+4.6 **Atmosphere.** Escape speed `v_esc = √(2GM/R)`.
+
+4.6.1 Giants: `pg.determine_atmosphere_type` returns H₂/He.
+
+4.6.2 Solids run `atmospheres.solid_atmosphere_type`, in order:
+
+4.6.2.1 *Cosmic shoreline* [37]: cumulative XUV `I = S·L^−0.6` (S = insolation, Earth = 1); shoreline
+`I_shore = (v_esc/6.2 km s⁻¹)⁴`; retention probability `1/(1 + (I/I_shore)²)`. A failed `U(0,1)` roll
+gives no atmosphere. The sharpness exponent 2 is design choice (50% on the line, ~10% at 3×).
+
+4.6.2.2 *Runaway greenhouse* [34]: if `T_eq ≤ 1000 K` and S exceeds the runaway-greenhouse flux
+`S_eff(T★) = S☉ + aT + bT² + cT³ + dT⁴` (T = T★ − 5780 K, clamped to 2600–7200 K), the planet is
+CO2_THICK: water lost, outgassed CO₂ accumulates.
+
+4.6.2.3 *Oxygen*, for TE and SE inside the habitable zone (between the maximum- and
+runaway-greenhouse fluxes [34]): around M dwarfs (T★ < 3900 K) a 30% chance of abiotic O₂ from
+pre-main-sequence water loss [38]; otherwise an ocean world (water cover > 0.01) has a 50% chance of
+oxygenic life (design choice), and becomes N2_O2 once the system is older than a `logU(1.5, 4)` Gyr
+oxygenation delay (Earth took ~2.2 Gyr [39]). The 30% abiotic rate is `[TODO - find source for the
+fraction of M-dwarf HZ planets retaining abiotic O₂]`.
+
+4.6.2.4 Otherwise `pg.determine_atmosphere_type`: AB/CT none; `v_esc` < 3 km s⁻¹ none; `T` > 1500 K:
+thin CO₂ if `v_esc` > 8 else none; `T` > 1000 K: steam if H₂O (18 amu) is retained, else none;
+`d_eq` < 0.5: CO₂ (thick for SE, thin otherwise) if CO₂ is retained; `d_eq` < 2: SE with
+`v_esc` > 15 has a 30% chance of a retained H₂/He envelope; otherwise CO₂-retaining bodies are thick CO₂
+above 400 K, N₂ (40% roll) between 250 and 400 K, thin CO₂ below; N₂-only retention gives N₂;
+`d_eq` < 10: SE with `v_esc` > 12 → H₂/He, others N₂/CH₄ below 100 K or N₂; beyond 10 AU:
+N₂/CH₄ if `v_esc` > 5, else none. Retention (`pg.can_retain_atmosphere`) is Jeans: a gas of molecular
+mass μ is kept if `v_esc > 5·√(3kT/μ)`; Walker gives 6× [31], and the code relaxes it to 5× as a design
+choice to allow marginal atmospheres. Zone boundaries and branch probabilities are `[TODO - find source
+for the d_eq zones, escape-speed cuts and branch probabilities]`.
+
+4.6.3 `build_atmosphere`: mean molecular mass (CO₂ thin 43, thick 43.5, N₂/O₂ 29, N₂ 28, H₂/He 2.3,
+N₂/CH₄ 27, SO₂ 64, H₂O 18, O₂ 32 amu); surface pressure `U` (bar): thin CO₂ .001–.02, thick 50–100,
+N₂/O₂ .5–1.5, N₂ .3–2, H₂/He .1–10, N₂/CH₄ 1–2, SO₂ 10⁻⁵–10⁻³, steam 1–100, O₂ 5–200 [81, 38]. The
+ranges bracket Solar System bodies [81]; `[TODO - find source for the surface-pressure ranges]`. Scale
+height `H = kT/(μ m_u g)` [87]; visible atmosphere height 6H below 0.01 bar, 8H below 10 bar, else 10H
+(design choice).
+
+4.6.4 An O₂ atmosphere is the remnant of a lost ocean, so water coverage is set to 0 [38].
+
+4.7 **Albedo.**
+
+4.7.1 `pg.generate_albedo`: GG `0.35 + U(−.05, .15)`, IG `0.45 + U(−.1, .15)`; solids: weighted mean of
+ice 0.75 (weight `min(1, 2·ice)`), water 0.08, rock 0.2, iron 0.15, carbon 0.1, plus `U(.05, .25)` for an
+atmosphere (capped 0.95); every result `× (1 + U(±0.1))`, clamped 0.01–0.99. Component albedos follow
+Solar System surfaces [81]; `[TODO - find source for the component albedos and weights]`.
+
+4.7.2 `settle_albedo` (solids only): cloud decks fix it (thick CO₂ 0.75, steam 0.70, N₂/CH₄ haze
+0.24, each ×U(0.92, 1.08)) [81]; tidally heated (≥ 0.3 Io) `U(0.5, 0.7)`; icy (ice ≥ 0.2) and colder
+than 60 K `U(0.6, 0.85)`; airless non-icy surfaces darken ×U(0.4, 0.6) (space weathering). Thresholds
+and ranges are `[TODO - find source for settle_albedo thresholds, space-weathering factor and
+frost-albedo range]`.
+
+4.8 **Orbit.** Period from Kepler's third law `P = 2π√(a³/GM★)` [53]. Eccentricity Rayleigh with
+σ = 0.05, capped at 0.6 [27]; inclination `|N(0, 2°)|` [28]; mean longitude at epoch, longitude of
+periapsis and ascending node each `U(0°, 360°)`. The 0.6 cap is `[TODO - find source for the 0.6
+eccentricity cap]`.
+
+4.9 **Tidal state.**
+
+4.9.1 Locked to the star (`pg.is_tidally_locked`): `a` < 0.05 AU always; < 0.15 AU if older than
+1 Gyr; < 0.5 AU if older than 5 Gyr and below 2 M⊕. Locking time ∝ a⁶/M★² [53]; the thresholds ignore
+star mass: `[TODO - find source for star-locking distance thresholds and scale them with M★]`.
+
+4.9.2 Despun (not locked, solid): `a < 0.8·(M★/M☉)^⅓` AU. Calibrated so Mercury and Venus are despun and
+Earth is not [53]; `[TODO - find source for the 0.8 AU despinning limit]`.
+
+4.10 **Spin** (`orbits.generate_spin`). Pole longitude `U(0°, 360°)`.
+
+4.10.1 Locked: period = orbital period, tilt `|N(0, 1.5°)|`.
+
+4.10.2 Despun: period = orbital period × `logU(0.3, 3)`; tilt `|N(0, 1°)|`, flipped to `180° − tilt`
+30% of the time (Venus) [81]. Damping toward the Cassini state is `[TODO - find source for Cassini-state
+obliquity damping of despun planets]`.
+
+4.10.3 Free rotators: GG `U(9, 18)` h, IG `U(13, 20)` h, solids log-normal around 24 h (σ = 0.9),
+clamped 4–6000 h; tilt `min(60°, |N(0, 15°)|)` primordial obliquity [81]. `[TODO - find source for
+free-rotator period and primordial obliquity distributions]`.
+
+4.11 **Hill radius** `r_H = a(1 − e)·(M/3M★)^⅓` (`pg.calculate_hill_sphere_radius_km`) [53, 54].
+
+## 5. Encounter history (`history.roll_events`)
+
+Procedural planets roll their history before assembly, because impacts change spin (§5.6) and seed
+surface basins (§6.4.7). Catalog planets use the published history instead (§9.4).
+
+5.1 **Vagrant target** (`generate.vagrant_target`). Every body becomes a `Target` for the shared vagrant
+reservoir: mass, radius, density, orbital speed `√(GM★/a)`, `d_eq`, age, local stellar density, parent
+escape speed at the moon's orbit (moons), reservoir scale `(M★/M☉)^0.3/√L` (disk mass ∝ M★, disk radius
+∝ M★^0.7, evaluated at d ∝ √L [5]), and `inside_disk = a ≤ 50·(M★/M☉)^0.7` AU. The 50 AU disk edge is
+design choice calibrated on the Kuiper cliff [5]. Focusing factor `1 + v_esc²/v∞²` [53].
+
+5.2 **Giant impacts** (embryo collisions, a population separate from vagrants): Poisson with mean
+SI 1.0, TE 1.5, SE 1.5, CT 0.5, IG 1.0, GG 0.3, AB 0; impactor/planet mass ratio `logU`: rocky
+0.005–0.3, IG 0.005–0.2, GG 0.001–0.03; time `logU(5, 150)` Myr [58, 66]. Rates and ratio ranges are
+`[TODO - find source for giant-impact counts per planet type and impactor mass ratios]`.
+
+5.3 **Captures** in the Hill sphere: encounters sampled from the reservoir (§6.4.3) with
+`6×10¹⁹ kg ≤ m ≤` 3×10²² kg (giants) or 2×10²¹ kg (rocky), each kept with efficiency
+`1.86×10⁻⁹·(2.4 km s⁻¹/v∞)²`, calibrated to one Triton-class capture at Neptune [63].
+
+5.4 **Partial captures** (rocky only) inside the Roche limit `2.44·(ρ_planet/ρ_sat)^⅓·R` [53]:
+masses 10¹⁶–10¹⁹ kg, efficiency `7.6×10⁻⁵·(10.8 km s⁻¹/v∞)²`, calibrated to Mars (~0.3 events) [67].
+
+5.5 **Internal events.**
+
+5.5.1 Moon loss (GG): probability `1 − clamp(M/M_Jup, 0.25, 0.9)` at `U(1, 10)` Myr: without an inner
+disk cavity, migrating moons fall in and the last survives [60, 61]. The mass dependence is `[TODO - find
+source for moon-loss probability versus giant mass]`.
+
+5.5.2 Destabilization (GG, IG): Poisson mean `0.1·age/4600 Myr`, time `U(age − 1000, age)` Myr: a
+mid-sized moon torn apart [86]. The rate is `[TODO - find source for the satellite destabilization
+rate]`.
+
+5.5.3 Near encounters with massive wanderers: Poisson mean from the flyby rate of stars (0.1 pc⁻³ [9])
+plus 20 rogue planets per star [80] at 40 km s⁻¹ through `0.3·r_H`, over the system age. The 40 km s⁻¹
+speed and 0.3 r_H stripping depth are `[TODO - find source for flyby speed and moon-stripping depth]`.
+
+5.6 **Impacts tip the spin** (`history.apply_impacts_to_spin`, free rotators only; tides reset locked and
+despun bodies). Spin angular momentum `L = k·M·R²·ω` (k = 0.33 solid, 0.25 giant [81]). Each giant impact
+adds `m_imp·v_esc·R·√U` along an isotropic random direction; the new pole gives tilt and pole longitude.
+A Mars-sized impactor can flip an Earth [58, 66].
+
+## 6. Assembly (`generate.assemble`)
+
+6.1 **Shared fields.** Final equilibrium temperature with the settled albedo [87]; surface gravity
+`GM/R²`; escape speed; view seed (§0.2). A body is a giant if its type is GG/IG or its atmosphere is
+H₂/He.
+
+6.2 **Giants: thermal state** (`giants.derive_giant`).
+
+6.2.1 Sudarsky class by `T_eq` [40]: I < 150 K (ammonia clouds), II < 350 K (water clouds), III < 800 K
+(cloudless), IV < 1400 K (alkali, cloudless), V ≥ 1400 K (silicate clouds).
+
+6.2.2 Methane absorption: `has_methane × smoothstep(80 K → 40 K, T_eq) × (1.0 IG, 0.6 GG)`.
+`[TODO - find source for the methane-colour temperature transition and ice-giant factor]`.
+
+6.2.3 Internal temperature `100 K·(M/M_Jup)^0.3·(age/4.6 Gyr)^−0.3·U(0.6, 1.35)`, calibrated on Jupiter
+and Neptune [50, 81]. `[TODO - find source for the giant cooling-law exponents and spread]`.
+
+6.2.4 Effective temperature `T_eff = (T_eq⁴ + T_int⁴)^¼` [50].
+
+6.3 **Giants: structure and weather.**
+
+6.3.1 Structure (`derive_giant_structure`): μ = 2.3; 1-bar temperature `1.33·T_eff` (Jupiter 165 K,
+T_eff 125 K [81]); scale height `kT/(μ m_H g)`; upper atmosphere `H·ln 10⁶` (1 bar to 1 µbar).
+Gas giants: metallic-hydrogen transition at 150 GPa [52], depth from an n = 1 polytrope with central
+pressure `P_c = πGM²/(8R⁴)`, solving `sin ξ/ξ = √(P/P_c)` by bisection, fraction `ξ/π` [50]. Core
+`clamp(10 + 8·(1 − M/M_Jup), 10, 18)` M⊕ at 8000 kg m⁻³ [50]. Ice giants: ionic water ocean below 0.80 R
+at 100 GPa, core 0.12 M at 5500 kg m⁻³ [51]. The 1.33 ratio and the core priors are `[TODO - find source
+for the 1-bar/T_eff ratio and giant core-mass priors]`.
+
+6.3.2 Bands (weather stream `(view_seed, "giant-weather")`): heat ratio `min(1, (T_int/T_eff)⁴)`;
+star-locked giants get a day–night factor `smoothstep(400 → 1400 K)` of the external temperature [48].
+Wind `logU(60, 350) m s⁻¹ × (1 + 7·daynight)`; Rhines length `√(U/β)` at 45° latitude with
+`β = 2Ω cos 45°/R`; band count `clamp(2R/L_R, 2, 40)` [47]. Contrast `U(0.12, 0.75)·(0.45 + 0.55√heat)`
+(×0.3 for classes III–IV); waviness `U(0.1, 0.65)·(1 + 0.4·daynight)`. `[TODO - find source for the wind
+prior, day–night wind factor and band contrast/waviness ranges]`.
+
+6.3.3 Colour: class swatches (I cream, II white, III blue, IV dark, V tan) whitened toward 0.94 by
+`U(0, 0.45)`, blended toward methane cyan by the methane absorption [49], then toward orange aerosol by
+`U(0, 0.4)·haze·(1 − methane)`. Equatorial belt (always for day–night giants, else 35%); vortices 0–4
+(70%·(1 − 0.6·daynight)), latitude ±12–62°, radius up to `45°/√bands`. `[TODO - find source for giant
+colour swatches, belt and vortex priors]`.
+
+6.3.4 Giant climate: `derive_climate` with surface temperature fixed at the 1-bar temperature and zero
+greenhouse; no water, ice, frost or melt fractions.
+
+6.4 **Solids: climate** (`climate.derive_climate`).
+
+6.4.1 Greenhouse optical depth: dry `τ = P·k` with k per bar: CO₂ 1.5, N₂/O₂ and N₂ 0.2, N₂/CH₄ 0.45,
+H₂O 1.5, SO₂ 1.0, H₂/He 1.0, O₂ 0.2. Water-vapour feedback for wet planets (`wet = min(1, water/0.5)`,
+skipped below 0.02 or below the 6.12 mbar triple point): iterate 30× `T = T_eq(1 + 0.75τ)^¼`,
+`τ = τ_dry + min(10, 0.64·wet·exp(½·4895·(1/288 − 1/T)))` (half-strength Clausius–Clapeyron) [87].
+Mean surface temperature `T_s = T_eq(1 + 0.75τ)^¼`, grey Eddington [87]. Earth calibration gives ~288 K
+[81]. `[TODO - find source for the absorber table, 0.64 normalization and half-strength feedback]`.
+
+6.4.2 Heat redistribution `P/(1 + P)` (P in bar). `[TODO - find source for the pressure-redistribution
+law]`.
+
+6.4.3 Temperature profile, 5° steps. Rotators: 24 seasons; declination `sin δ = sin ε·sin(2πk/24)`
+(ε = obliquity folded to ≤ 90°); daily-mean insolation `(h₀ sin φ sin δ + cos φ cos δ sin h₀)/π` [87];
+`T(φ) = max(25 K, T_s·4^¼·((1 − r)q + r/4)^¼)`. Annual profile = seasonal mean; coldest = seasonal
+minimum. Star-locked bodies: profile over stellar angle 0–180°,
+`((1 − r)max(cos θ, 0) + r/4)^¼`, normalized to the mean `T⁴`. Area fractions integrate exactly over the
+sphere (`sin`/`cos` bands, linear interpolation inside steps); fractions below 0.001 count as absent.
+`[TODO - find source for the 25 K night floor]`.
+
+6.4.4 Water: boiling point `1/(1/373.15 − ln(P/1.01325)/4895)` K [87]; ocean fraction =
+`water × area(273.15 K < T < T_boil)`. Ice: stable below 273.15 K above the triple point, 198 K for thin
+atmospheres, 110 K airless (cold traps [41, 42, 43]); the water inventory fills the coldest stable area,
+solved for the ice-line temperature by bisection. `[TODO - find source for the 198 K and 110 K
+ice-stability thresholds]`. Phase: liquid+ice, liquid, ice or vapor.
+
+6.4.5 CO₂ frost (CO₂ atmospheres): frost point `1/(1/194.7 − ln(P/1.01325)/3031)` K [87]; seasonal cap =
+coldest-season area below it.
+
+6.4.6 Rock melt: area above a 1150 K basalt solidus. `[TODO - find source for the 1150 K solidus]`.
+
+6.4.7 Sky: cloud regime by atmosphere: thin CO₂ dust 0.12±0.08, thick CO₂ sulfuric acid 1, N₂/O₂ water
+0.55±0.15, N₂ water 0.35±0.15 (none without ocean), N₂/CH₄ organic haze 1, steam 1, SO₂ 0.1±0.05;
+water clouds over dry worlds 5–15%. Solar System anchors [81]; `[TODO - find source for the cloud
+regime table and coverages]`.
+
+6.5 **Solids: tides and resurfacing.**
+
+6.5.1 Tidal heating relative to Io (moons): `(M_p/M_Jup)^2.5·(R/R_Io)^5·(a_Io/a)^7.5` [53];
+`[TODO - find source for the exponent set at fixed forced eccentricity]`.
+
+6.5.2 Resurfacing `= clamp(max(tidal (×50 if icy), 2·melt, 0.6·min(1, ocean/0.1), internal), 0, 1)`
+with internal `= 1 − clamp(1.3 − 0.35·log₁₀(M/M_Moon), 0, 1)`: larger bodies stay active longer [29, 30].
+`[TODO - find source for the resurfacing coefficients and icy tidal response]`.
+
+6.6 **Solids: bombardment** (`bombardment.bombard`, stream `(view_seed, "bombardment")`).
+
+6.6.1 Chronology: `N(≥1 km) = 5.44×10⁻¹⁴(e^(6.93T) − 1) + 8.38×10⁻⁴·T` per km² [73]: an early
+component with a 144 Myr e-folding and a constant tail, normalized to the Moon over 4.5 Gyr.
+
+6.6.2 Calibration: the Moon has ~43 basins ≥ 300 km [74]. Crater sizes follow `N(>D) ∝ D⁻²`, so impactor
+sizes follow `N(>L) ∝ L^−1.763` through `D ∝ L^0.78·…` and the complex-crater exponent 1.13 [75].
+
+6.6.3 Sources (per `Target`): disk flux `max(d_eq, 0.05)^−0.5` [78]; local reservoir inner (< 3 AU
+`d_eq`, rocky/metallic/carbonaceous 0.6/0.15/0.25, 1000 km cap) or outer (icy/organic/rocky
+0.65/0.25/0.1, 3000 km cap), each with 15% from the other side. Streams: native (early share), local
+reservoir (69% of tail), comets (30% of tail, × stellar density), interstellar (1% of tail, × stellar
+density, 10 km cap [79]). v∞ = 0.45 v_orb (disk), 1.2 v_orb (comets), 26 km s⁻¹ (interstellar [79]).
+Densities R 2700, M 5300, O 1700, I 1000 kg m⁻³ [81]. `[TODO - find source for the comet and
+interstellar tail shares, v∞ fractions, reservoir mixtures and size caps]`.
+
+6.6.4 Expected passes inside radius r between sizes: `(r/R_Moon)²·focusing·43·[(L_min/L₃₀₀)^−1.763 −
+(L_cap/L₃₀₀)^−1.763]·share`, with L₃₀₀ the impactor making a 300 km lunar crater. Counts are Poisson;
+diameters from the truncated power law; mass `πρL³/6`; early times exponential, tail uniform.
+
+6.6.5 Crater scaling [75, 76]: transient = min(gravity regime
+`1.161(ρ_i/ρ_t)^⅓ L^0.78 v^0.44 g^−0.22 sin^⅓45°`, strength regime
+`L(ρ_i/ρ_t)^⅓(ρ_t v²/Y)^0.275`), Y = 10⁷ Pa rock, 10⁶ Pa ice; final 1.25× transient below the
+simple–complex transition `3.2 km·(9.8/g)`, else `1.17·D_t^1.13/D_c^0.13`.
+
+6.6.6 Global resets: an impact whose crater reaches a hemisphere (πR) or whose specific energy exceeds
+Benz–Asphaug `Q*_D` [77] (rock and ice constants) resets the surface clock. `bombard` walks each stream
+largest-first as a Poisson process, resolving every possibly-resetting impact before the retained
+basins, so resets are exact with bounded work (≤ 300 sampled impacts, basins ≥ 8% of the diameter).
+
+6.6.7 Survival: a basin of age t survives with probability `exp(−t·resurfacing/300 Myr)` (Earth's ocean
+floors recycle in ~200 Myr [29]); the eight largest survivors are kept. Placement uniform on the sphere;
+rings `min(4, 1 + ⌊log₂(D/300 km)⌋)`. Fill: lava if melt; water or ice if ocean (frozen below 273.15 K);
+ice on icy bodies; mare basalt while volcanism lasts (`1500 Myr·R/R_Moon`, none under 400 km or for ice,
+forever above 0.3 Io tidal heating) with probability `0.5(1 − t/t_volc)`. Icy basins relax flat while the
+shell is warm (`1000 Myr·(R/R_Ganymede)²`, forever above 0.01 Io). Embryo impacts from §5.2 enter the
+same scaling. Crater density integrates the chronology over 60 bins after the last reset, damped by
+resurfacing and by atmosphere (`exp(−3P)`). `[TODO - find source for the 300 Myr resurfacing timescale,
+volcanic lifetime, mare-fill probability and ice-relaxation lifetime]`.
+
+6.7 **Solids: surface** (`generate.surface_materials` and `assemble`).
+
+6.7.1 Oxidizing if the atmosphere is CO₂, N₂/O₂, H₂O, SO₂ or O₂, or water cover > 0.01.
+
+6.7.2 Materials (normalized): water ice `min(1, 2.2·ice)` below 150 K; sulfur `3·sulfur + min(1,
+tidal)` (Io); carbon `2·(carbon + haze)` (tholins when cold); iron `0.8·iron` (hematite if oxidizing,
+else metal); silicate the remainder, at least 0.15. `[TODO - find source for surface-expression
+multipliers]`.
+
+6.7.3 Basin fraction = water cover if > 0.01, else `U(0.1, 0.4)·(1 − ice)`; relief
+`clamp((9.81/g)^0.35, 0.5, 3)`; biosphere iff N₂/O₂ and ocean > 0.01 (design choice); max basin πR.
+`[TODO - find source for the dry basin fraction and relief scaling]`.
+
+6.8 **Illumination** (`orbits.py`): irradiance `L·3.828×10²⁶ W/(4πa²)` and Earth ratio [81]; stellar
+angular diameter `2·atan(R★/a)`; terminator width = half the stellar disc + twilight
+`√(2H·min(ln(1 + 10P), 6)/R)` rad [87]; planetshine (moons) `A_p·(R_p/a)²·⅔` (Lambert sphere [87]);
+subsolar latitude at epoch `asin(sin ε·cos(λ★ − λ_pole))`, λ★ = heliocentric longitude + 180°.
+`[TODO - find source for the twilight scattering-height cap]`.
+
+6.9 **Planet type as an output.** `classified_planet_type` replaces the drawn type: SI, TE and SE are
+reclassified by mass, TE below 2 M⊕ and SE at or above, the terrestrial–Neptunian transition [85];
+other types keep their drawn code.
+
+## 7. Satellite plan and rings (`history.plan_satellites`)
+
+7.1 **Native moons** (GG, IG): total mass `M·logU(5×10⁻⁵, 3×10⁻⁴)` [57].
+
+7.1.1 Without moon loss: 3–5 (GG) or 2–5 (IG) moons with weights `U(0.4 GG/0.2 IG, 1)`, first at
+`U(5, 7)` planet radii, spacing × `U(1.4, 1.8)` [56, 61].
+
+7.1.2 After moon loss: one survivor at 15–25 radii with 85–98% of the mass, plus 2–6 ring-spawned moons
+at 3–12 radii with `logU(3×10⁻⁴, 0.03)` of the budget [60].
+
+7.1.3 Moons under 6×10¹⁹ kg (~200 km) are dropped. `[TODO - find source for native moon counts,
+spacing and mass weights]`.
+
+7.2 **Events rewrite the system** in time order:
+
+7.2.1 Rocky giant impact with ratio ≥ 0.02: 60% chance of one impact-debris moon at 10–60 radii with
+`U(0.02, 0.15)` of the impactor mass, replacing older debris moons [58].
+
+7.2.2 Ice-giant giant impact: the native moons are replaced by 3–5 moons from an impact disk of
+`M·logU(3×10⁻⁵, 1.5×10⁻⁴)` at 5–8 radii, spacing × `U(1.4, 1.9)` [62, 66]; 50% chance of a dust ring.
+
+7.2.3 Capture: on a giant, a captured body ≥ half the native mass is disruptive 70% of the time (it
+circularizes inward retrograde at 10–20 radii, inclination 140–170°, wrecking the native moons; 1–4
+re-accreted moonlets at 2.2–5 radii and a dust ring follow; tidal melting ends `logU(100, 1000)` Myr
+later [63, 69, 70]); otherwise the capture sits at `U(0.1, 0.4)·r_H`, 40% retrograde [64].
+
+7.2.4 Partial capture: 1–2 debris moons at 2–7 radii, replacing older debris [67].
+
+7.2.5 Near encounter: 30% chance to strip one moon beyond `0.2·r_H` [54].
+
+7.2.6 Destabilization: one mid-sized moon (never the largest or a captured one) becomes an ice ring of
+`U(0.01, 0.2)` of its mass [86].
+
+7.2.7 Finally moons beyond `0.4·r_H` are lost [54]; the inner ten are kept. `[TODO - find source for
+capture/disruption probabilities, the 0.2 r_H stripping zone and debris-moon distances]`.
+
+7.3 **Rings** (`make_rings`): outer edge at the Roche limit `2.44·(ρ_p/ρ_ring)^⅓` [53], inner edge
+`min(0.6·outer, 1.1 + 0.2(outer − 1.1))`; optical depth = mass/area/400 kg m⁻² (Saturn: 1.5×10¹⁹ kg over
+4×10¹⁶ m² at τ ≈ 1 [68]); albedo darkens from pristine (ice 0.6, rock 0.15, dust 0.1) toward 0.05 with a
+1 Gyr pollution timescale [68]; ice rings warmer than 150 K keep only 10% rock. The most visible ring
+(τ·albedo) is kept. `[TODO - find source for the ring inner edge, pollution timescale and 150 K
+sublimation limit]`.
+
+7.4 **Resonance gaps** (`with_resonance_gaps`): each moon clears gaps at inner Lindblad resonances
+`a·(q/p)^⅔` for 2:1, 3:2, 3:1, 4:3 [53], width `min(0.12, 0.08·(m/M/6.6×10⁻⁸)^⅓)` planet radii scaled
+from Mimas and the Cassini Division [68]; four widest-and-deepest kept.
+
+## 8. Moons (`generate.generate_moon`)
+
+8.1 Each planned moon gets a child stream `planet/moonN` and the planned orbit; names are the planet's
+plus a Roman numeral.
+
+8.2 Variety: planned (captures keep their reservoir's variety) or `pg.generate_moon_variety_by_parent`;
+composition by variety (metallic M: iron `U(0.6, 0.95)`). Mass: planned or `pg.generate_moon_size`;
+density from composition (§4.4.3); radius from density. `[TODO - find source for moon variety and size
+tables]`.
+
+8.3 Atmosphere: organic moons 50%, terrestrial 30% chance of N₂/CH₄ or N₂ if Jeans retention holds
+(Titan [81]); `[TODO - find source for moon atmosphere chances]`.
+
+8.4 Orbit around the planet: Kepler period [53], eccentricity Rayleigh σ = 0.01 capped 0.3, inclination
+`|N(0, 1°)|` unless planned. Locked to the parent inside 60 planet radii (Moon ~60 R⊕, Iapetus ~59 R♄
+[81]); free irregulars spin log-normal around 10 h.
+
+8.5 The moon runs the full assembly (§6), with tidal heating from its parent and, for disruptive
+captures, a surface clock that starts when tidal melting ended (Triton [69, 70, 71]).
+
+8.6 Dwarf planets (`generate_dwarf_planet`, catalog only): moon-like body built with planet-like orbit
+draws (Rayleigh σ 0.1, inclination `|N(0, 8°)|`), type DW.
+
+## 9. Catalog systems (`catalog.py`)
+
+9.1 `load_catalog` reads `data/milkyway-v005.xml`, the project's catalog of real systems, with Sol's
+values from the NASA fact sheet [81]. Stars take XML temperature, mass, radius and
+luminosity (defaults: Sun); coordinates give the galactic setting (§1.3.5).
+
+9.2 Every XML value overrides its draw in §4–§8; absent values are drawn with the same functions and
+recorded in `Body.estimated`. Unknown distances use the §3.3–3.4 ladder.
+
+9.3 Mercury–Pluto and Ceres use J2000 orbital elements [55]. Mars's water coverage is 0.017: its polar
+layered deposits [44, 45, 46].
+
+9.4 Published histories replace rolled ones: Earth's Theia impact (60 Myr, 0.1 M⊕) [58]; Uranus's
+tipping impact (20 Myr, 2 M⊕) [66].
+
+9.5 Real moons keep catalog values with literature origins: Moon impact debris [58]; Galileans native
+[56, 61]; Jovian irregulars captured [64]; Titan native [60]; Uranian moons impact debris [62];
+Triton captured [63] with a 4550 Myr tidal-melt reset [69, 70, 71]; Charon impact debris [59, 72].
+Rings are catalog values for Saturn (with Cassini Division and Encke Gap), Jupiter, Uranus and Neptune
+[68, 81].
+
+## 10. The Sol exam (`exam.py`)
+
+10.1 For each Solar System planet and eight major moons, 200 draws are generated at the real orbit:
+**open-book** (the real type supplied) and **closed-book** (type drawn from the star and distance).
+Moon draws roll a fresh parent history and satellite plan and build the planned moon nearest the real
+orbit.
+
+10.2 Each draw is scored against NASA fact-sheet values [81] on mass, radius, density, albedo,
+atmosphere kind, pressure, surface temperature and largest live basin; planets also on rotation, tilt,
+major-moon count, largest-moon share, moon/planet mass ratio, massive rings and retrograde majors.
+
+10.3 Numeric grades are the real value's percentile in the ensemble: ok within 5–95%, edge within
+1–99%, else miss. Categorical grades: ok if ≥ 25% of draws match, edge ≥ 5%. "Likeness" counts
+closed-book draws that match type, mass (×2), radius (×1.25), atmosphere kind and temperature (±15%).
+The report is `reports/sol-exam.md`.
