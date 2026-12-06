@@ -142,5 +142,7 @@ tests/            pytest suite
 
 ## License
 
-[TODO - choose a license.] The vendored GIF encoder (`prototypes/vendor/`) is gifenc 1.0.3, MIT
-licence, included with its licence text.
+galactic is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): share and
+adapt it with credit, for non-commercial purposes, under the same license. Images and GIFs generated
+with this tool are also CC BY-NC-SA 4.0. Full text in [LICENSE](LICENSE). The vendored GIF encoder
+(`prototypes/vendor/`) is gifenc 1.0.3, MIT licence, included with its licence text.
