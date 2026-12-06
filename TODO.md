@@ -52,6 +52,30 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
   faint rays on the youngest basin, never a starburst on every crater.
 - Mars's Borealis (hemispheric, debated) is left to chance: the bombardment can make one.
 - Antipodal chaos terrain opposite the largest basins (Caloris → Mercury's hilly terrain).
+- **Feature request: surface deposits ("treasure table").** Surface materials are a handful of
+  bulk fractions, so many worlds read as near-identical mixes. Let notable impacts leave or expose
+  named deposits: a metallic impactor (`M` variety) leaves iron-nickel fields; a deep basin exposes
+  mantle olivine; an icy impactor leaves ice or volatile-rich ejecta; carbonaceous (`O`) impactors
+  leave organics. Record each as a localized deposit (material, extent, the basin or event that
+  made it) on `Surface`, draw from the bombardment's own impact list rather than a separate roll,
+  and show the largest one or two in the System Browser. Needs a fuller geology/chemistry model to
+  be more than flavour; start with what the impactor varieties already imply.
+
+## Giant atmosphere variety
+
+Implemented in `surface.py` / `GiantAtmosphere` and the shared `render-core.js` shader:
+- Model-driven cloud colours, unequal bands, isolated latitude belts, equatorial turbulence,
+  and up to four elliptical vortices with sheared trails. Both viewers use the same fields.
+- Rotation/radius and a sampled wind scale constrain band spacing; heat and irradiation inform
+  circulation. Individual weather patterns and RGB colours are explicitly phenomenological,
+  not a fluid simulation or a prediction of an exoplanet's spectrum.
+- Methane-rich atmospheres suppress rusty chromophore colours; cold does not automatically
+  mean featureless. Existing giant controls are relative art adjustments, not physical inputs.
+- Weather uses an independent deterministic stream, leaving existing planets, moons and
+  encounter histories unchanged. References and uncertainty limits are in `bibliography.md`.
+- Visual examples: **PG-B f** (strong band/belt structure), **Jupiter** (vortices),
+  **Neptune** (methane-muted colours). Verified in sandbox and system view; the existing
+  160-body atmospheric-sky regression still passes.
 
 ## Interior: core state → tectonics → continents (assessment)
 
@@ -105,13 +129,47 @@ system per star, and procgen never makes binaries. To work out:
 - Bombardment and history: a companion stirs the reservoir and truncates the disk.
 - System view: the barycenter at the origin, stars orbiting it; the camera centers there.
 
+## System Browser (`prototypes/system-browser.html`)
+
+Three views, three jobs: **System Browser** for choosing where to go, **System View** for the
+orrery, **Sandbox** (`planet-sandbox-v2.html`) for rendering decisions and raw model readouts.
+- Left panel is drag/keyboard resizable (arrow keys on the divider; width saved). Selection:
+  name/code search; sort by variety, liquid-water worlds, bodies, planets, distance from Sol,
+  age, star metallicity, name or class; star-class, world-feature and source filters; distance,
+  planet-count and age limits. Lists cap at 250 rows with the true match count. Filters persist.
+  Distance comes from `/api/systems` (atlas coordinates); catalog systems other than Sol have none.
+- **Planet Finder** tab: gravity within ±N% of a target g, atmosphere kind, water (none / liquid /
+  ice / both); nearest first, 250 rows, true total. Server side it queries the `bodies` index
+  table (`atlas.body_rows`, `Atlas.reindex_bodies()`; belts excluded); `file://` filters catalog
+  bodies client-side.
+- Brief (`system-brief.js`), headed by body type (Terrestrial Planet, Icy Moon, Gas Giant...):
+  life and landing first, then environment (solar day from sidereal rotation and orbital period;
+  seasons from tilt, year and eccentricity), physical characteristics with Earth ratios, surface
+  survey (materials by abundance, basin summary), giant interior, age and history. Copy rule:
+  state facts; no disclaimers about what a value is not. The model's biosphere flag is
+  oxygen-bearing air plus liquid water.
+- Cratering bins the nonlinear retention index for display: very sparse (<0.01), sparse (<0.1),
+  moderate (<0.4), heavy (<0.75), near saturation.
+- Giant interior (`surface.derive_giant_structure`), shown inside out: core (rocky for ice giants,
+  rock and iron for gas giants; mass priors), then the metallic-hydrogen layer (n=1 polytrope,
+  150 GPa; puffy low-mass giants never reach it) or the ionic water–ammonia ocean (top fixed at
+  0.8 R), then the upper atmosphere (isothermal 1 bar → 1 µbar) and the 1-bar scale height.
+- Links: Galaxy chart star card → **Browse worlds**; System View → **Open in System Browser**
+  (system and body preserved); Sandbox ↔ Browser both ways. `file://` shows catalog systems only.
+
 ## System view prototype (`prototypes/system-view.html`)
 
 Layout B (tilted orrery) is the keeper; shares `render-core.js` (renderer and knob panel) with the sandbox.
+- Shared renderer keeps atmospheric `sky` (cloud type/coverage) separate from the system's
+  `galaxy` backdrop. Regression: evaluate `tests/renderer-sky.browser.js` in a loaded sandbox;
+  it checks planet/moon sky preservation, finite backdrop uniforms, and Earth's cloud uniforms.
 - Orbits are Keplerian ellipses with real tilts (Sol: J2000 elements; procgen: free periapsis and node).
   Moons' elements are in the reference plane, not their planet's equator.
-- Pace is log-compressed (displayed period ∝ period^0.3): Kepler's second law survives, the third
-  doesn't.
+- Pace defaults to **0.10×** and is log-compressed (displayed period ∝ period^0.3):
+  Kepler's second law survives, the third doesn't.
+- Body detail readouts preserve line breaks, dotted columns, and the selected green/amber
+  phosphor; scanlines stay inside the text panel. Regression: evaluate
+  `tests/system-detail.browser.js` with a detail card open, once per palette.
 - Sol's pole orientations (`pole_longitude_deg`) are still procgen fill; IAU pole RA/Dec would fix
   which way Saturn's rings and Uranus's poles face.
 - Body sizes swell and shrink with perspective as the camera moves; Jurph is weighing alternatives
@@ -123,8 +181,12 @@ Layout B (tilted orrery) is the keeper; shares `render-core.js` (renderer and kn
 
 A lazy, full-size galaxy: 10 pc sectors seeded from their coordinates, a cheap star layer (Kroupa
 masses, disk ages, a metallicity gradient), full systems built only on demand and cached in a SQLite
-atlas (`data/atlas-*.sqlite`, rebuilt automatically when the generator's source changes). Search is
-exact nearest-first (a distance heap over sectors).
+atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap over sectors).
+- **After a physics change**, stop the server and run `uv run python -m galactic.rebuild --workers 7`:
+  it regenerates every discovered system under the new physics (~9 min for ~21k systems on 8 cores;
+  ~70% of generation time is the seasonal climate grid in `climate._rotator_profiles`) and keeps
+  the old file as `.bak`, which needs ~1 GB free on C:. The atlas version is pinned when the server
+  starts, so editing physics under a running server no longer wipes its cache.
 - **Evolved stars:** stars past their main-sequence lifetime are flagged `remnant` and skipped (~7%
   near the Sun). Giants, white dwarfs and their surviving planets need modelling.
 - **Stellar evolution on the main sequence:** luminosity is the zero-age value; the young Sun was ~30%
@@ -138,6 +200,61 @@ exact nearest-first (a distance heap over sectors).
 - **Procedural galaxies:** draw `GalaxySpec` fields (arm count and pitch, scale lengths, bulge) from
   observed galaxy demographics.
 - **Oxygenic life** is a design knob (0.5); expose it per galaxy, perhaps in `GalaxySpec`.
+
+### Readable names — separate naming work
+
+- Keep `GX …` as the stable internal identifier for seeds, atlas keys and URLs, not the primary
+  display name. Add a deterministic proper name without changing the generated physics.
+- Explore separate Nordic-root and Frankish-root sound families, then regionally consistent
+  naming conventions; don't just concatenate arbitrary syllables or claim invented words are
+  authentic historical names. Choose source lexicons with explicit provenance/licensing.
+- Stars get pronounceable names; planets can retain useful ordinal designations beneath their
+  named star, with proper planetary names where warranted. Preserve real catalog names.
+- Decide collision handling and name-version stability before shipping: a naming-table update
+  must not silently rename visited systems or break links. Search should accept names and IDs.
+- Treat this as its own branch/design pass, not a physics or navigation patch.
+
+### Clickable galaxy draft
+
+Run `uv run python -m galactic.serve` from `galactic/`, then open
+`http://127.0.0.1:8765/galaxy-view.html`. The server binds localhost only; serve the pages from
+that origin (not `file://`). The existing standalone sandbox and orrery still work separately.
+
+- Wheel zooms around the named camera pivot; drag rotates/tilts, Shift-drag pans and sets a
+  custom pivot. Select a star to centre it; **Galactic centre**, **Near Sol**, and **Recenter on
+  selected star** provide explicit reference points. Slice height changes the neighbourhood's z.
+- The large-scale portrait uses `GalaxySpec`'s disk, bulge, arm and gas-ring parameters;
+  its dust/glow texture is illustration, not a catalog or a calibrated luminosity map.
+  The navigation grid is optional; density and metallicity remain model inputs, not display modes.
+- Below 100 pc across, actual seeded main-sequence stars fade in. Requests cover a sphere
+  up to 20 pc near Sol, smaller in dense regions; the boundary is shown, not filled with fake stars.
+  Remnants are omitted. Ordinary stars are dim context dots; cached status no longer draws a box.
+- **Worlds** highlights matching discoveries already saved in the atlas. **Explore nearby / Explore
+  more** runs a bounded pass (up to 16 new systems or about eight seconds, finishing the current
+  system), publishing each match as a clickable dot. **Stop** cancels further generation without
+  discarding completed models. No exhaustive scan or automatic continuation.
+- **Notable features** is the fresh-view default: liquid surface water, captured/retrograde
+  bodies, opaque rings, molten surfaces, and abiotic oxygen. Category colours have a visible
+  legend; hover or select a highlight for its reasons. Water is not a claim of life, and these
+  are feature matches, not measured rarity. The CLI retains its statistical rarity ranking.
+- Chart position, filter, selection and continuation cursor are saved in the browser. Matching
+  systems are reloaded from SQLite on return; they are not an ephemeral search-results list.
+- **System Browser**, **View system** and **Sandbox** links preserve the current system and body,
+  including standalone catalog examples; a moon's system link focuses its parent planet.
+- The sandbox library sorts by **Variety / Habitable worlds / Total bodies / Name / Star class**.
+  Variety counts distinct planet/moon types; body counts exclude stars and belt placeholders.
+  Feature checkboxes require every selected feature, and an excluded current system stays
+  explicitly pinned rather than replacing the displayed body. Habitable means liquid surface
+  water, not life. Metadata comes from saved body summaries; sorting/filtering generates nothing.
+- Sol remains an explicit catalog landmark; procedural neighbours are not the real Solar neighbourhood.
+- SQLite connections belong to individual requests; two worker processes can be selected with
+  `--workers 2`. Full generated models persist in SQLite; physics changes invalidate them,
+  server/UI edits do not. Settling on a local chart focus preloads up to six nearby systems;
+  newer focus requests replace pending preloads rather than accumulating work.
+- Generation profiling found moon generation and climate derivation dominant. A four-system
+  instrumented sample took ~433 ms/system cold versus ~2.1 ms/model for cached reads. This
+  workshop avoids regeneration and hides nearby cold loads; it does not simplify the physics.
+- Workshop next: picking in crowded fields and intermediate-scale bright-star aggregation.
 
 ## Catalog data gaps (data/milkyway-v005.xml)
 
@@ -155,8 +272,15 @@ exact nearest-first (a distance heap over sectors).
 - **Oxygen atmospheres:** done (`atmospheres.oxygen_atmosphere`): a design knob for oxygenic life
   (`OXYGENIC_LIFE_CHANCE = 0.5`), an age gate (log-uniform 1.5–4 Gyr), abiotic O2 on M-dwarf
   habitable-zone planets (Luger & Barnes 2015). About 16% of random systems now carry some oxygen.
-- **Planet type as an output:** the catalog's `SI` for Mars is solar's own label (NASA calls Mars
-  terrestrial). Derive type from mass, density and volatiles, and grade the exam on physics only.
+- **Planet type is an output:** rocky planets are classified after generation (Terrestrial below
+  2 Earth masses, Super-Earth above; Chen & Kipping 2017; chthonian cores keep CT). Procgen's draw
+  classes (including solar's SI) remain internal priors; the exam uses the catalog's class as the
+  open-book prior (`catalog_planet_classes`) and grades the classified output.
+- **Ice caps (cold traps):** water ice fills the coldest profile cells first (poles at low tilt,
+  equator above ~54°, night side when star-locked), capped by the water inventory, stable below
+  273 K, ~198 K below the triple point, ~110 K airless (`climate.ice_line_k`). Earth 13.6%;
+  Mars 1.7% from its polar layered deposits. Seasonal CO2 frost renders on the winter hemisphere
+  at the epoch's season.
 - **Neptune's retrograde captive** comes out in 18% of from-scratch Neptunes (edge). One example
   doesn't pin the rate; revisit if more systems with captured large moons turn up.
 - **Ganymede and Callisto albedo:** procgen makes all icy moons bright (0.6–0.75); real ones darken
@@ -178,6 +302,6 @@ exact nearest-first (a distance heap over sectors).
 
 Jurph's art pass (now the sandbox defaults) still leaves physics in knobs. Candidates to move into the
 model, each replacing a knob with a derived field: planetshine (already a model ratio; the gain knob
-should go), terminator width, cloud amount, atmosphere rim strength, hematite pigment strength, limb
+should go), terminator width, atmosphere rim strength, hematite pigment strength, limb
 darkening (from stellar temperature), ring opacity, basin fill fading (now basin age), and exposure
 (should follow insolation, with the knob as display compression only).

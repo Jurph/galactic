@@ -129,6 +129,10 @@ def _known_body(node: ET.Element, rng: SeededRandom, *, is_moon: bool, temperatu
         "axial_tilt_deg": _float(node, "axial_tilt_deg"),
         "tidal_lock": None if locked is None else ("parent" if is_moon else "star") if locked else "none",
     }
+    if not is_moon and node.findtext("name") == "Mars" and known["composition"] is not None:
+        # Polar layered deposits cover about 2.4e6 km² of Mars's 1.448e8 km²
+        # surface, so retain a small but nonzero water inventory (~0.017).
+        known["composition"] = replace(known["composition"], water_coverage=0.017)
     if is_moon and _float(node, "orbital_period_hours") is not None:
         known["orbital_period_days"] = _float(node, "orbital_period_hours") / 24
     if not is_moon:
@@ -199,6 +203,12 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
             systems.append(StarSystem(name=system_name, seed=seed, age_years=age, star=star, planets=tuple(planets),
                                       galaxy=galaxy))
     return tuple(systems)
+
+
+def catalog_planet_classes(path: Path = DEFAULT_CATALOG) -> dict[str, str]:
+    """The catalog's own planet classes: generation priors, not the physics class bodies report."""
+    root = ET.parse(path).getroot()
+    return {node.findtext("name") or "?": node.findtext("type") or "" for node in root.iter("planet")}
 
 
 def _orbit_elements(name: str) -> dict[str, float]:

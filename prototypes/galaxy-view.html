@@ -1,0 +1,274 @@
+<!doctype html>
+<!-- PROTOTYPE: one continuous galaxy chart, backed by galactic.serve. Portrait is illustrative;
+     local dots are actual seeded StarRecords. No synthetic dots impersonate selectable stars. -->
+<html lang="en"><meta charset="utf-8"><title>galactic — galaxy chart prototype</title>
+<style>
+:root{color-scheme:dark;--fg:#c9e8dc;--muted:#779d91;--line:#29433d;--accent:#83f6be}
+*{box-sizing:border-box}body{margin:0;background:#030609;color:var(--fg);font:13px/1.5 Consolas,monospace;overflow:hidden}aside{position:absolute;inset:0 auto 0 0;width:300px;padding:22px;overflow:auto;background:#0b1318;border-right:1px solid var(--line)}h1{font-size:20px;letter-spacing:3px;margin:0}h2{font-size:13px;color:var(--accent);margin-top:24px}p{color:var(--muted)}button,select,input,a{font:inherit}button,select,input{background:#101f25;color:var(--fg);border:1px solid var(--line);padding:6px}button,a{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.5}a{color:var(--accent)}label{display:block;margin:9px 0}select{max-width:100%}input[type=number]{width:70px}#stage{position:absolute;inset:0 0 0 300px;touch-action:none}canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}#hud{position:absolute;bottom:18px;left:20px;white-space:pre-line;color:var(--fg);pointer-events:none;text-shadow:0 1px 3px black}#hint{position:absolute;top:16px;left:20px;color:var(--muted);pointer-events:none}#card{white-space:pre-line;border-top:1px solid var(--line);margin-top:20px;padding-top:10px}#status{color:var(--accent);white-space:pre-line}small{color:var(--muted)}@media(max-width:700px){aside{width:230px;padding:12px}#stage{left:230px}}
+ #legend{margin-top:10px;color:var(--muted);line-height:1.7}#legend span{display:block}#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+ #tip{position:absolute;max-width:270px;padding:5px 8px;background:#101f25;border:1px solid var(--line);color:var(--fg);pointer-events:none;white-space:normal;overflow-wrap:anywhere;z-index:3}
+</style>
+<aside><h1>GALACTIC</h1><small>GALAXY CHART · DRAFT</small><p>A place first. A star when you get closer.</p>
+<button id="home">Galactic centre</button> <button id="sol">Near Sol</button>
+<div id="pivot" aria-live="polite">Pivot: Galactic centre</div>
+<div id="pivotActions"><button id="recenter" disabled>Recenter on selected star</button> <button id="clearPivot">Clear centre</button></div>
+<label><input id="grid" type="checkbox"> Navigation grid / spiral arms</label>
+<label><input id="drops" type="checkbox" checked> Depth lines: bright / selected stars</label>
+<label>Slice height <input id="height" type="number" value="0" min="-3000" max="3000" step="20"> pc</label>
+<h2>DISCOVER WORLDS</h2><label>Explore around <select id="origin"><option value="sol">Sol</option><option value="center">Chart centre</option></select></label>
+<label>Worlds <select id="preset"><option value="interesting" selected>Notable features</option><option>earth-like</option><option>habitable</option><option>magma</option><option>ringed-giant</option><option>triton</option><option>oxygen-desert</option></select></label>
+<label>Within <input id="radius" type="number" value="10" min="1" max="100"> pc</label>
+<button id="search">Explore nearby</button><p id="searchNote" role="note"></p><p id="status" role="status">Connecting to local generator…</p><div id="legend"><strong>Highlights</strong><span><i style="background:#8de8c1"></i>liquid water (not life)</span><span><i style="background:#d9a6ff"></i>rings</span><span><i style="background:#ffbd67"></i>molten</span><span><i style="background:#ff7f9f"></i>capture / unusual moon</span><span><i style="background:#a8c7ff"></i>abiotic oxygen</span></div><div id="card">Select a star to inspect it.</div>
+<p>Wheel: zoom around the named pivot<br>Drag: orbit / tilt<br>Shift-drag: pan and set Custom pivot<br>Click empty space: set Custom pivot<br>Double-click: dive closer</p><p>Dots: physical star colour; size exaggerated. Highlighted dots explain their reason on hover/click. Sol is a catalog landmark, not a procedural replacement.</p></aside>
+<main id="stage"><canvas id="portrait"></canvas><canvas id="points"></canvas><div id="hint">ILLUSTRATIVE DENSITY PORTRAIT · NOT INDIVIDUAL STARS</div><div id="hud"></div><div id="tip" hidden></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), stage=$('stage'), canvas=$('portrait'), overlay=$('points'), ctx=overlay.getContext('2d'), tip=$('tip');
+const gl=canvas.getContext('webgl2'), stateKey='galactic.galaxy-view';
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const colors={water:'#8de8c1',rings:'#d9a6ff',molten:'#ffbd67',capture:'#ff7f9f',oxygen:'#a8c7ff',default:'#ffe7a1'};
+function markerColor(star){const category=star.category;if(category==='habitable'||category==='earth-like')return colors.water;if(category==='ringed-giant')return colors.rings;if(category==='magma')return colors.molten;if(category==='triton')return colors.capture;if(category==='oxygen-desert')return colors.oxygen;const bodies=star.bodies||[];if(bodies.some(b=>b.ocean_fraction>.01))return colors.water;if(bodies.some(b=>b.ring_optical_depth>=.1))return colors.rings;if(bodies.some(b=>b.melt_fraction>.05))return colors.molten;if(bodies.some(b=>b.origin==='captured'||b.retrograde))return colors.capture;if(bodies.some(b=>b.atmosphere==='O2'))return colors.oxygen;return colors.default;}
+function reasonText(star){return (star.reasons||star.notable||[]).join(' · ')||'Saved atlas record';}
+function hideTip(){tip.hidden=true;}
+function hitFor(star){return hits.find(h=>h.code===star?.code)||star;}
+function hover(star,x,y){star=hitFor(star);if(!star||!star.reasons?.length&&!star.notable?.length){hideTip();return;}tip.textContent=`${star.code} · ${reasonText(star)}`;tip.hidden=false;tip.style.left=`${clamp(x+14,8,Math.max(8,w-280))}px`;tip.style.top=`${clamp(y-24,8,Math.max(8,h-70))}px`;}
+let spec,sun,center=[0,0,0],span=46000,yaw=0,tilt=0,w=1,h=1;
+let stars=[],hits=[],selected=null,drawn=[],catalogSphere=null,dirty=true,pivotName='Galactic centre';
+let requestId=0,timer,discoveryRequest=0,scanSerial=0,active=null,jobTimer;
+let scopeKeyValue='',cursor=null,exhausted=false;
+const pulses=new Map();
+async function api(path,options){
+ const response=await fetch('/api/'+path,options),data=await response.json();
+ if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);
+ return data;
+}
+function query(point){return new URLSearchParams({x:point[0],y:point[1],z:point[2]});}
+function scope(){
+ const point=$('origin').value==='sol'?sun:center;
+ return {preset:$('preset').value,x:point[0],y:point[1],z:point[2],r:clamp(Number($('radius').value)||10,1,100)};
+}
+function scopeKey(s=scope()){return JSON.stringify(s);}
+function saveState(){
+ if(!sun)return;
+ try{localStorage.setItem(stateKey,JSON.stringify({center,span,yaw,tilt,pivotName,selected,
+  origin:$('origin').value,radius:$('radius').value,preset:$('preset').value,scopeKeyValue,cursor,exhausted}));}catch{}
+}
+function restoreState(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(stateKey)||'null');if(!saved)return;
+  if(Array.isArray(saved.center)&&saved.center.length===3&&saved.center.every(Number.isFinite))center=saved.center;
+  if(Number.isFinite(saved.span))span=clamp(saved.span,.5,60000);
+  if(Number.isFinite(saved.yaw))yaw=saved.yaw;
+  if(Number.isFinite(saved.tilt))tilt=clamp(saved.tilt,0,1.2);
+  pivotName=saved.pivotName||pivotName;
+  for(const id of ['origin','preset'])if([...$(id).options].some(o=>o.value===saved[id]))$(id).value=saved[id];
+  if(Number.isFinite(Number(saved.radius)))$('radius').value=clamp(Number(saved.radius),1,100);
+  if(saved.selected&&[saved.selected.x,saved.selected.y,saved.selected.z].every(Number.isFinite))selected=saved.selected;
+  if(saved.scopeKeyValue===scopeKey()){scopeKeyValue=saved.scopeKeyValue;cursor=saved.cursor||null;exhausted=!!saved.exhausted;}
+ }catch{}
+}
+function updateControls(){
+ $('search').disabled=!sun||(!active&&exhausted);
+ $('search').textContent=active?'Stop':exhausted?'Area explored':cursor?'Explore more':'Explore nearby';
+ $('searchNote').textContent='Bright dots are saved matches; click one to visit. Each pass adds up to 16 new systems or runs about 8 seconds, then pauses.'
+  +($('preset').value==='interesting'?' Notable features: liquid water (not life), captures, retrograde orbits, rings, lava and abiotic oxygen.':'');
+}
+function setPivot(name){pivotName=name;$('pivot').textContent='Pivot: '+name;dirty=true;}
+function mergeHits(matches,animate){
+ const byCode=new Map(hits.map(hit=>[hit.code,hit]));
+ for(const hit of matches||[]){if(animate&&!byCode.has(hit.code))pulses.set(hit.code,performance.now());byCode.set(hit.code,hit);}
+ hits=[...byCode.values()];dirty=true;
+}
+function syncScope(){
+ const key=scopeKey();
+ if(key!==scopeKeyValue){hideTip();scopeKeyValue=key;cursor=null;exhausted=false;hits=[];pulses.clear();dirty=true;}
+ updateControls();saveState();return key;
+}
+async function loadDiscoveries(){
+ const key=syncScope(),serial=++discoveryRequest,s=scope();
+ try{
+  const data=await api('discoveries?'+new URLSearchParams(s));
+  if(serial!==discoveryRequest||key!==scopeKey())return;
+  mergeHits(data.matches,false);
+  if(!active)$('status').textContent=hits.length?'Saved matches are lit on the chart.':'No saved matches here yet. Explore nearby to discover some.';
+ }catch(error){if(serial===discoveryRequest)$('status').textContent=`Cannot load discoveries: ${error.message}`;}
+}
+function deleteJob(id,keepalive=false){return api('jobs/'+encodeURIComponent(id),{method:'DELETE',keepalive});}
+function cancelExploration(keepalive=false){
+ const old=active;active=null;scanSerial++;clearTimeout(jobTimer);jobTimer=null;updateControls();
+ if(old?.id)deleteJob(old.id,keepalive).catch(error=>{if(!keepalive)$('status').textContent=`Stop failed: ${error.message}`;});
+}
+function project(p){
+ const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2],c=Math.cos(yaw),s=Math.sin(yaw);
+ return [w/2+(c*x+s*y)*w/span,h/2-((-s*x+c*y)*Math.cos(tilt)+z*Math.sin(tilt))*w/span];
+}
+function unproject(x,y){
+ const u=(x-w/2)*span/w,v=-(y-h/2)*span/w/Math.cos(tilt),c=Math.cos(yaw),s=Math.sin(yaw);
+ return [center[0]+c*u-s*v,center[1]+s*u+c*v,center[2]];
+}
+function refresh(){
+ hideTip();dirty=true;clearTimeout(timer);requestId++;timer=setTimeout(loadStars,180);
+ if(sun&&scopeKey()!==scopeKeyValue)loadDiscoveries();saveState();
+}
+function navigate(point,size,name){
+ cancelExploration();center=[...point];span=clamp(size,.5,60000);$('height').value=Math.round(center[2]);
+ setPivot(name);refresh();if(sun)loadDiscoveries();
+}
+async function loadStars(){
+ const id=requestId;
+ if(span>100){stars=[];catalogSphere=null;dirty=true;return;}
+ try{
+  const data=await api('stars?'+query(center)+'&r='+Math.min(40,Math.max(1,span*.8)));
+  if(id!==requestId)return;
+  stars=data.stars;catalogSphere=data;dirty=true;
+ }catch(error){if(id===requestId)$('status').textContent=`Cannot load nearby stars: ${error.message}`;}
+}
+function showCard(){
+ const card=$('card');card.replaceChildren();$('recenter').disabled=!selected;
+ if(!selected){card.textContent='Select a star to inspect it.';return;}
+ const star=selected,title=document.createElement('h2'),text=document.createElement('div');
+ title.textContent=star.code;card.append(title);
+ text.textContent=star.code==='Sol'?'Catalog Sun · G star\nOpen the measured Solar System.':
+  `${star.class||'Discovered system'}${star.teff?' · '+star.teff+' K':''}\n`
+  +(Number.isFinite(star.age)?`${star.age.toFixed(2)} Gyr · ${star.mass.toFixed(2)} M☉\n`:'')
+  +(star.reasons?.length?star.reasons.join(' · '):star.notable?.length?star.notable.join(' · '):star.explored?'Saved in atlas':'Unexplored')
+  +(star.bodies?.length?'\n'+star.bodies.map(b=>`${b.name} · ${b.atmosphere} · ${Math.round(b.temperature_k)} K`).join('\n'):'');
+ card.append(text);
+ const link=document.createElement('a');link.textContent='Enter system →';link.href='system-view.html?code='+encodeURIComponent(star.code);
+ const browse=document.createElement('a');browse.textContent='Browse worlds →';browse.href='system-browser.html?code='+encodeURIComponent(star.code);
+ for(const a of [link,browse])a.onclick=()=>{saveState();cancelExploration(true);};
+ card.append(document.createElement('br'),link,document.createTextNode('  '),browse);
+}
+function inspect(star){selected=star;showCard();navigate([star.x,star.y,star.z],20,`Star ${star.code}`);}
+$('home').onclick=()=>navigate([0,0,0],46000,'Galactic centre');
+$('sol').onclick=()=>{selected={code:'Sol',x:sun[0],y:sun[1],z:sun[2]};showCard();navigate(sun,30,'Sol');};
+$('recenter').onclick=()=>{if(selected)navigate([selected.x,selected.y,selected.z],span,`Star ${selected.code}`);};
+$('clearPivot').onclick=()=>{selected=null;showCard();navigate([0,0,0],46000,'Galactic centre');};
+$('height').onchange=()=>navigate([center[0],center[1],clamp(Number($('height').value)||0,-3000,3000)],span,'Custom location');
+for(const id of ['grid','drops'])$(id).onchange=()=>{dirty=true;};
+for(const id of ['origin','radius','preset'])$(id).onchange=()=>{cancelExploration();loadDiscoveries();saveState();};
+async function pollDiscovery(id,serial,key){
+ try{
+  const job=await api('jobs/'+encodeURIComponent(id));
+  if(serial!==scanSerial||active?.id!==id||key!==scopeKey())return;
+  mergeHits(job.matches,true);if(job.cursor)cursor=job.cursor;exhausted=!!job.exhausted;saveState();
+  if(job.status==='queued'||job.status==='running'){
+   $('status').textContent='Exploring nearby… click any lit dot. You can stop at any time.';
+   jobTimer=setTimeout(()=>pollDiscovery(id,serial,key),300);return;
+  }
+  active=null;updateControls();
+  $('status').textContent=job.status==='failed'?`Exploration failed: ${job.error}`:
+   exhausted?'This area is explored. Saved matches remain on the map.':'Paused — discoveries are saved. Explore more when ready.';
+ }catch(error){
+  if(serial!==scanSerial)return;
+  cancelExploration();$('status').textContent=`Exploration interrupted: ${error.message}`;
+ }
+}
+$('search').onclick=async()=>{
+ if(active){cancelExploration();$('status').textContent='Stopped — completed discoveries are saved.';loadDiscoveries();return;}
+ const key=syncScope(),s=scope(),p=project([s.x,s.y,s.z]);
+ // Bring the searched neighbourhood into view instead of producing invisible results off screen.
+ if(span>100||p[0]<0||p[0]>w||p[1]<0||p[1]>h){
+  center=[s.x,s.y,s.z];span=Math.max(10,s.r*2.3*Math.max(1,w/h));$('height').value=Math.round(center[2]);
+  setPivot($('origin').value==='sol'?'Sol':'Chart centre');refresh();
+ }
+ const serial=++scanSerial;active={id:null,serial};updateControls();$('status').textContent='Starting a short exploration pass…';
+ try{
+  const data=await api('discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...s,after:cursor||undefined})});
+  if(serial!==scanSerial){await deleteJob(data.id);return;}
+  active.id=data.id;pollDiscovery(data.id,serial,key);
+ }catch(error){if(serial===scanSerial){active=null;updateControls();$('status').textContent=`Cannot explore: ${error.message}`;}}
+};
+addEventListener('pagehide',()=>{saveState();cancelExploration(true);});
+addEventListener('pageshow',event=>{if(event.persisted&&sun){loadDiscoveries();refresh();}});
+let drag=null;
+overlay.onpointerdown=e=>{
+ hideTip();overlay.setPointerCapture(e.pointerId);
+ drag={x:e.offsetX,y:e.offsetY,lastX:e.offsetX,lastY:e.offsetY,moved:false};
+};
+overlay.onpointermove=e=>{
+ if(!drag){
+  const candidates=drawn.filter(d=>Math.hypot(d.x-e.offsetX,d.y-e.offsetY)<Math.max(8,d.r+4));
+  candidates.sort((a,b)=>Number(b.highlighted)-Number(a.highlighted)||Math.hypot(a.x-e.offsetX,a.y-e.offsetY)-Math.hypot(b.x-e.offsetX,b.y-e.offsetY));
+  hover(candidates[0]?.star,e.offsetX,e.offsetY);return;
+ }
+ const dx=e.offsetX-drag.lastX,dy=e.offsetY-drag.lastY;
+ if(Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)>4)drag.moved=true;
+ if(e.shiftKey){const a=unproject(drag.lastX,drag.lastY),b=unproject(e.offsetX,e.offsetY);center=center.map((v,i)=>v+a[i]-b[i]);setPivot('Custom location');}
+ else{yaw-=dx*.006;tilt=clamp(tilt+dy*.004,0,1.2);}
+ drag.lastX=e.offsetX;drag.lastY=e.offsetY;dirty=true;
+};
+overlay.onpointerup=e=>{
+ if(!drag)return;
+ cancelExploration();
+ if(!drag.moved){
+  const candidates=drawn.filter(d=>Math.hypot(d.x-e.offsetX,d.y-e.offsetY)<Math.max(8,d.r+4));
+  candidates.sort((a,b)=>Number(b.highlighted)-Number(a.highlighted)||Math.hypot(a.x-e.offsetX,a.y-e.offsetY)-Math.hypot(b.x-e.offsetX,b.y-e.offsetY));
+  if(candidates.length){const star=candidates[0].star;inspect(hitFor(star));}
+  else{center=unproject(e.offsetX,e.offsetY);setPivot('Custom location');}
+ }
+ drag=null;refresh();loadDiscoveries();
+};
+overlay.onpointercancel=()=>{drag=null;};
+overlay.onpointerleave=()=>{if(!drag)hideTip();};
+overlay.ondblclick=e=>navigate(unproject(e.offsetX,e.offsetY),span*.18,'Custom location');
+overlay.onwheel=e=>{e.preventDefault();cancelExploration();span=clamp(span*Math.exp(e.deltaY*.0015),.5,60000);refresh();};
+function resize(){w=stage.clientWidth;h=stage.clientHeight;overlay.width=w;overlay.height=h;canvas.width=Math.ceil(w/2);canvas.height=Math.ceil(h/2);dirty=true;}
+addEventListener('resize',resize);
+const vertex=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const fragment=`#version 300 es
+precision highp float;
+uniform vec2 resolution,centre;uniform float span,yaw,tilt;uniform vec4 disk,arms;uniform vec4 gas;out vec4 colour;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+void main(){vec2 q=(gl_FragCoord.xy-resolution*.5)/resolution.x*span;q.y/=cos(tilt);vec2 p=centre+mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*q;float r=length(p),a=atan(p.y,p.x);float spacing=6.283185/arms.x;float phase=log(max(r,.5)/arms.w)/tan(arms.y)+arms.z;float offset=mod(a-phase,spacing);float dist=r*min(offset,spacing-offset)*sin(arms.y);float arm=exp(-pow(dist/gas.x,2.));float disc=exp(-r/disk.x),bulge=disk.z*exp(-r/disk.y)*exp(-gas.z/disk.x);float ring=exp(-pow((r-gas.y)/2.,2.))+.6*exp(-r/7.);float dust=noise(p*3.)*.6+noise(p*11.)*.3+noise(p*31.)*.1;
+vec3 c=vec3(.45,.51,.62)*disc+vec3(1.,.72,.41)*bulge*.35+vec3(.20,.42,.9)*arm*ring*.4;
+c*=1.-.72*arm*smoothstep(.45,.8,dust);c+=vec3(.7,.16,.38)*pow(noise(p*19.),12.)*arm*ring;
+c*=1.-smoothstep(disk.w*.88,disk.w,r);c=1.-exp(-c*2.2);c*=smoothstep(.04,.3,span);colour=vec4(floor(c*24.)/24.+vec3(.008,.013,.023),1.);}`;
+let program;
+function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+function initGL(){if(!gl)throw Error('WebGL2 is required for the galaxy portrait');program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}
+function paint(){
+ gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);const loc=n=>gl.getUniformLocation(program,n);
+ gl.uniform2f(loc('resolution'),canvas.width,canvas.height);gl.uniform2f(loc('centre'),center[0]/1000,center[1]/1000);gl.uniform1f(loc('span'),span/1000);gl.uniform1f(loc('yaw'),yaw);gl.uniform1f(loc('tilt'),tilt);
+ gl.uniform4f(loc('disk'),spec.disk_scale_length_kpc,spec.bulge_scale_kpc,spec.bulge_weight,spec.disk_edge_kpc);
+ gl.uniform4f(loc('arms'),spec.arm_count,spec.arm_pitch_deg*Math.PI/180,spec.arm_phase_deg*Math.PI/180,spec.arm_reference_kpc);
+ gl.uniform4f(loc('gas'),spec.arm_width_kpc,spec.gas_ring_kpc,spec.sun_radius_kpc,spec.metallicity_gradient_dex_per_kpc);gl.drawArrays(gl.TRIANGLES,0,3);
+ ctx.clearRect(0,0,w,h);drawn=[];ctx.font='12px Consolas, monospace';
+ if($('grid').checked){ctx.strokeStyle='#36525b';ctx.lineWidth=.6;const step=10**Math.floor(Math.log10(span/5));const lowX=Math.floor(center[0]/step)*step,lowY=Math.floor(center[1]/step)*step;ctx.beginPath();for(let i=-12;i<=12;i++){let a=project([lowX+i*step,center[1]-span*3,center[2]]),b=project([lowX+i*step,center[1]+span*3,center[2]]);ctx.moveTo(...a);ctx.lineTo(...b);a=project([center[0]-span*3,lowY+i*step,center[2]]);b=project([center[0]+span*3,lowY+i*step,center[2]]);ctx.moveTo(...a);ctx.lineTo(...b);}ctx.stroke();
+ if(span>1000){ctx.strokeStyle='#527b8b';for(let arm=0;arm<spec.arm_count;arm++){ctx.beginPath();for(let k=0;k<=160;k++){const r=1000+k*110,a=Math.log(r/1000/spec.arm_reference_kpc)/Math.tan(spec.arm_pitch_deg*Math.PI/180)+spec.arm_phase_deg*Math.PI/180+arm*2*Math.PI/spec.arm_count,p=project([r*Math.cos(a),r*Math.sin(a),0]);if(k===0)ctx.moveTo(...p);else ctx.lineTo(...p);}ctx.stroke();}ctx.fillStyle='#87aab6';const p=project([0,0,0]);ctx.fillText('Galactic centre',p[0]+8,p[1]-8);}}
+ if(catalogSphere&&span<=100){const p=project(catalogSphere.center);ctx.strokeStyle='#3b655c';ctx.setLineDash([3,5]);ctx.beginPath();ctx.ellipse(p[0],p[1],catalogSphere.radius*w/span,catalogSphere.radius*w/span,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
+ const alpha=clamp((100-span)/50,0,1);ctx.globalAlpha=alpha*.48;
+ for(const star of stars){const pos=[star.x,star.y,star.z],p=project(pos);if(p[0]<-8||p[0]>w+8||p[1]<-8||p[1]>h+8)continue;const r=clamp(1.2+Math.log10(1+star.lum)*1.1,1.2,4);
+ if($('drops').checked&&tilt>.1&&span<35&&(star.lum>=10||star.code===selected?.code)){const base=project([star.x,star.y,center[2]]);ctx.strokeStyle='#42625e';ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...base);ctx.stroke();}
+ ctx.fillStyle='rgb('+star.rgb.map(v=>Math.round(v*255)).join(',')+')';ctx.fillRect(Math.round(p[0]-r/2),Math.round(p[1]-r/2),r,r);
+ if(alpha>.2)drawn.push({x:p[0],y:p[1],r,star,highlighted:false});}
+ ctx.globalAlpha=1;
+ function marker(star,label,color){
+  const p=project([star.x,star.y,star.z]);if(p[0]<0||p[0]>w||p[1]<0||p[1]>h)return;
+  ctx.fillStyle=color;ctx.strokeStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],3,0,Math.PI*2);ctx.fill();
+  if(pulses.has(star.code)){const age=(performance.now()-pulses.get(star.code))/1200;
+   if(age>=1)pulses.delete(star.code);
+   else{ctx.globalAlpha=1-age;ctx.beginPath();ctx.arc(p[0],p[1],5+age*14,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}}
+  if(label)ctx.fillText(label,p[0]+10,p[1]-8);
+  drawn.push({x:p[0],y:p[1],r:6,star,highlighted:star.category!==undefined});
+ }
+ marker({code:'Sol',x:sun[0],y:sun[1],z:sun[2]},'SOL','#a6f4ce');
+ for(const hit of hits)marker(hit,'',markerColor(hit));
+ if(selected&&selected.code!=='Sol')marker(selected,selected.code,'#ffffff');
+ $('hint').textContent=span>100?'ILLUSTRATIVE DENSITY PORTRAIT · CLICK A PLACE, THEN ZOOM':'SEEDED STARS · ONLY THE LOADED SPHERE IS PLOTTED';
+ $('hud').textContent=`${span>=1000?(span/1000).toFixed(1)+' kpc':span.toFixed(1)+' pc'} across · ${span>1000?'Galaxy':span>100?'Region':'Neighbourhood'}\nPivot: ${pivotName} · ${center.map(v=>v.toFixed(1)).join(', ')} pc · tilt ${Math.round(tilt*180/Math.PI)}°`;
+}
+function frame(){
+ for(const [code,started] of pulses)if(performance.now()-started>=1200){pulses.delete(code);dirty=true;}
+ if(spec&&(dirty||pulses.size)){paint();dirty=false;}requestAnimationFrame(frame);
+}
+(async()=>{
+ try{
+  initGL();const data=await api('galaxy');spec=data.spec;sun=data.sun_pc;
+  restoreState();resize();setPivot(pivotName);$('height').value=Math.round(center[2]);showCard();updateControls();
+  await loadDiscoveries();refresh();frame();
+ }catch(error){$('status').textContent=error.message+'\nStart: uv run python -m galactic.serve';}
+})();
+</script></html>

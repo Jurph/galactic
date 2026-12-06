@@ -28,6 +28,7 @@
   .row input[type=range] { width:100%; }
   .row output { text-align:right; color:var(--fg); }
   .row select, .row input[type=color] { width:100%; background:#0b0d13; color:var(--fg); border:1px solid var(--line); }
+  #libraryInfo { color:var(--dim); margin:3px 0 6px; }
   .btns { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
   button { background:#1a2030; color:var(--fg); border:1px solid var(--line); padding:3px 8px; cursor:pointer; font:inherit; }
   button:hover { border-color:var(--acc); }
@@ -49,6 +50,11 @@
   .card .cap { padding:3px 4px; font-size:10.5px; color:var(--dim); height:42px; overflow:hidden; }
   .card .cap b { color:var(--fg); font-weight:normal; }
   .tag { display:inline-block; padding:0 3px; border:1px solid var(--line); margin-right:3px; }
+  a { color:var(--acc); }
+  #featureFilters { display:grid; gap:3px; margin:6px 0; }
+  .row:has(#systemSel) { display:block; }
+  .row:has(#systemSel) label { display:block; margin-bottom:3px; }
+  #systemSel { width:100%; }
   #status { color:var(--dim); margin:6px 0; }
   #err { color:#ff6b6b; white-space:pre-wrap; }
 </style>
@@ -57,7 +63,20 @@
 <aside>
   <h1>GALACTIC · PLANET SANDBOX v2</h1>
   <div class="banner">PROTOTYPE v2: physics comes from the galactic data model. Knobs = art direction + camera.</div>
-  <div class="row"><label>System</label><select id="systemSel"></select><output></output></div>
+  <div class="row"><label for="systemSel">System library</label><select id="systemSel" aria-label="Choose a planet system"></select><output></output></div>
+  <div id="libraryInfo" role="status"></div>
+  <div class="row"><label for="sortSel">Sort by</label><select id="sortSel" aria-label="Sort systems">
+    <option value="variety">Variety</option><option value="habitable">Habitable worlds</option>
+    <option value="total">Total bodies</option><option value="name">Name</option><option value="class">Star class</option>
+  </select><output></output></div>
+  <div id="featureFilters" aria-label="Filter systems">
+    <label><input type="checkbox" data-feature="habitable_worlds"> Habitable worlds</label>
+    <label><input type="checkbox" data-feature="asteroid_belt"> Asteroid belt</label>
+    <label><input type="checkbox" data-feature="opaque_rings"> Opaque rings</label>
+    <label><input type="checkbox" data-feature="captured_moons"> Captured moons</label>
+    <label><input type="checkbox" data-feature="molten_worlds"> Molten worlds</label>
+    <div id="librarySemantics">Variety = distinct planet/moon type codes; wet worlds = solid bodies matching the liquid-water preset (not life).</div>
+  </div>
   <div class="btns">
     <button id="copyKnobs">Copy knobs JSON</button>
     <button id="resetKnobs">Reset knobs</button>
@@ -65,13 +84,14 @@
   <div id="knobs"></div>
 </aside>
 <main>
-  <div id="err"></div>
+  <div id="err" role="alert"></div>
   <section id="hero">
     <canvas id="heroCanvas" width="320" height="240"></canvas>
     <div id="heroInfo"></div>
   </section>
-  <div id="status"></div>
-  <section id="gallery"></section>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div><a id="viewSystem" href="system-view.html">View system ↗</a> · <a id="browseSystem" href="system-browser.html">System Browser ↗</a></div>
+  <section id="gallery" aria-label="System bodies"></section>
 </main>
 
 <script src="bodies.js"></script>
@@ -93,43 +113,136 @@ let debugView = 0;
 let simHours = 0, lastFrame = performance.now();
 let tileQueue = [];
 let cards = [];
+let generatedLibrary = [];
+const query = new URLSearchParams(location.search);
+let requestedCode = query.get('code');
+let requestedSystem = query.get('system');
+let requestedBody = query.get('body');
+let selectionSerial = 0;
+let sortMode = 'variety';
+const filters = new Set();
+function isHttpMode() { return location.protocol === 'http:' || location.protocol === 'https:'; }
+function systemCode(s) { return s && (s.code || (s.name && s.name.startsWith('GX ') ? s.name : null)); }
+function bodiesFor(s) { return (s.planets || []).flatMap(p => [p, ...(p.moons || [])]); }
+function libraryMetrics(s) {
+  if (s.total_bodies != null) return s;
+  const bs = bodiesFor(s), counted = bs.filter(b => b.type_code !== 'AB'), solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
+  return { ...s, total_bodies: counted.length, planet_count: counted.filter(b => b.kind === 'planet').length, variety: new Set(counted.map(b => b.type_code)).size,
+    habitable_worlds: solid.filter(b => b.climate && b.climate.ocean_fraction > .01).length, asteroid_belt: bs.some(b => b.type_code === 'AB'),
+    opaque_rings: counted.some(b => b.rings && b.rings.optical_depth >= .1), captured_moons: counted.some(b => b.kind === 'moon' && b.origin === 'captured'),
+    molten_worlds: counted.some(b => b.climate && b.climate.melt_fraction > .05) };
+}
+function libraryLabel(s) {
+  const m = libraryMetrics(s), spectral = s.spectral_class || s.class || (s.star && s.star.spectral_class);
+  const flags = [m.habitable_worlds ? `${m.habitable_worlds} wet worlds` : '', m.asteroid_belt && 'belt', m.opaque_rings && 'opaque rings',
+    m.captured_moons && 'captured moons', m.molten_worlds && 'molten worlds'].filter(Boolean);
+  return `${s.name || s.code} · ${m.variety} kinds · ${flags.length ? flags.join(', ') : 'no flagged worlds'} · ${m.total_bodies} bodies${spectral ? ` · ${spectral}-type` : ''}`;
+}
+function systemSortKey(s) {
+  const m = libraryMetrics(s), spectral = s.spectral_class || s.class || (s.star && s.star.spectral_class) || '';
+  if (sortMode === 'name') return [s.name || s.code];
+  if (sortMode === 'class') return [spectral, s.name || s.code];
+  if (sortMode === 'habitable') return [-m.habitable_worlds, s.name || s.code];
+  if (sortMode === 'total') return [-m.total_bodies, s.name || s.code];
+  return [-m.variety, s.name || s.code];
+}
+function sortSystems(list) { return list.slice().sort((a, b) => { const aa = systemSortKey(a), bb = systemSortKey(b); for (let i = 0; i < aa.length; i++) { const c = typeof aa[i] === 'number' ? aa[i] - bb[i] : String(aa[i]).localeCompare(String(bb[i])); if (c) return c; } return 0; }); }
+function matchesFilters(s) { const m = libraryMetrics(s); return [...filters].every(key => m[key]); }
+function librarySystems() {
+  const generated = generatedLibrary, staticSystems = systems.filter(s => !generated.some(g => (g.name || g.code) === s.name));
+  return [...generated, ...staticSystems].map(libraryMetrics);
+}
 
 function loadHash() {
   try {
     const s = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}');
     if (s.knobs) knobs = { ...DEFAULT_KNOBS, ...s.knobs };
-    if (s.system && systems.some(x => x.name === s.system)) currentSystem = s.system;
+    if (s.system) {
+      currentSystem = s.system;
+      if (!requestedCode && !requestedSystem && !systems.some(x => x.name === s.system)) requestedCode = s.system;
+    }
     if (s.body) selectedName = s.body;
   } catch (e) { /* ignore a bad hash */ }
 }
 let selectedName = 'Earth';
 function saveHash() {
   const diff = {}; for (const k in knobs) if (knobs[k] !== DEFAULT_KNOBS[k]) diff[k] = knobs[k];
-  history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify({ knobs: diff, system: currentSystem, body: bodies[selected] && bodies[selected].name })));
+  const hash = '#' + encodeURIComponent(JSON.stringify({ knobs: diff, system: currentSystem, body: bodies[selected] && bodies[selected].name }));
+  history.replaceState(null, '', location.pathname + hash);
+}
+function buildKnobs() { buildKnobPanel(document.getElementById('knobs'), changed); }
+function buildSystemSelect() {
+  const all = librarySystems(), visible = all.filter(matchesFilters);
+  const current = all.find(s => (s.name || s.code) === currentSystem || systemCode(s) === currentSystem);
+  const pinned = current && !visible.some(s => (s.name || s.code) === (current.name || current.code)) ? [current] : [];
+  const listed = sortSystems([...pinned, ...visible.filter(s => !pinned.includes(s))]);
+  const sel = document.getElementById('systemSel'); sel.replaceChildren();
+  const generated = listed.filter(s => generatedLibrary.some(g => (g.name || g.code) === (s.name || s.code)));
+  const staticSystems = listed.filter(s => !generated.includes(s));
+  for (const [label, groupItems] of [['Generated systems', generated], ['Catalog examples', staticSystems]]) {
+    if (!groupItems.length) continue;
+    const group = document.createElement('optgroup'); group.label = label;
+    groupItems.forEach(s => { const opt = new Option(libraryLabel(s), s.name || s.code); if (pinned.includes(s)) opt.text += ' · current (filtered out)'; group.appendChild(opt); });
+    sel.appendChild(group);
+  }
+  sel.value = currentSystem; sel.onchange = () => selectSystem(sel.value);
+  const info = document.getElementById('libraryInfo');
+  info.textContent = visible.length ? `${visible.length} systems` + (pinned.length ? ` · current system pinned (${visible.length} matches)` : '') : 'No systems match; current system pinned';
+  const sortSel = document.getElementById('sortSel'); sortSel.value = sortMode;
+  sortSel.onchange = () => { sortMode = sortSel.value; buildSystemSelect(); };
+  document.querySelectorAll('#featureFilters input').forEach(box => { box.checked = filters.has(box.dataset.feature); box.onchange = () => { box.checked ? filters.add(box.dataset.feature) : filters.delete(box.dataset.feature); buildSystemSelect(); }; });
+}
+function updateViewLink() {
+  const item = librarySystems().find(s => (s.name || s.code) === currentSystem);
+  const generated = item && systemCode(item);
+  const params = generated ? `code=${encodeURIComponent(generated)}` : `system=${encodeURIComponent(currentSystem)}`;
+  const body = bodies[selected] && bodies[selected].name;
+  const target = `${params}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
+  document.getElementById('viewSystem').href = `system-view.html?${target}`;
+  document.getElementById('browseSystem').href = `system-browser.html?${target}`;
 }
 
-function buildKnobs() { buildKnobPanel(document.getElementById('knobs'), changed); }
-
-function buildSystemSelect() {
-  const sel = document.getElementById('systemSel');
-  sel.innerHTML = systems.map(s => `<option>${s.name}</option>`).join('');
-  sel.value = currentSystem;
-  sel.onchange = () => { currentSystem = sel.value; selectedName = null; showSystem(); };
+async function selectSystem(name) {
+  const serial = ++selectionSerial;
+  const library = generatedLibrary.find(s => (s.name || s.code) === name);
+  const preloaded = systems.find(s => s.name === name || systemCode(s) === (library && library.code));
+  if (preloaded) {
+    currentSystem = preloaded.name;
+  } else if (library) {
+    const code = library.code || name;
+    document.getElementById('status').textContent = `Loading ${code}…`;
+    try {
+      const response = await fetch('/api/system/' + encodeURIComponent(code));
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || response.statusText);
+      if (serial !== selectionSerial) return;
+      addSystem(data);
+      currentSystem = data.name;
+    } catch (error) {
+      if (serial === selectionSerial) document.getElementById('err').textContent = `Cannot load ${code}: ${error.message}`;
+      return;
+    }
+  } else {
+    currentSystem = name;
+  }
+  if (serial !== selectionSerial) return;
+  selectedName = null; buildSystemSelect(); showSystem();
+  document.getElementById('err').textContent = '';
 }
 
 function showSystem() {
   bodies = allBodies.filter(b => b.system === currentSystem);
   selected = Math.max(0, bodies.findIndex(b => b.name === selectedName));
   if (selected === 0 && bodies.length > 1 && !selectedName) selected = 1;
-  buildGallery(); renderHeroInfo(); changed();
+  buildGallery(); renderHeroInfo(); updateViewLink(); changed();
 }
 
 function buildGallery() {
   const g = document.getElementById('gallery'); g.innerHTML = ''; cards = [];
   bodies.forEach((b, i) => {
     const card = document.createElement('div'); card.className = 'card' + (b.kind === 'moon' ? ' moon' : '') + (i === selected ? ' sel' : '');
-    const cv = document.createElement('canvas');
-    card.appendChild(cv);
+    card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Select ${b.name}`);
+    const cv = document.createElement('canvas'); card.appendChild(cv);
     const cap = document.createElement('div'); cap.className = 'cap';
     const detail = b.kind === 'star' ? `${Math.round(b.temperature_k)} K`
       : `${Math.round(b.climate.surface_temperature_k)} K ${b.atmosphere.kind !== 'NONE' ? b.atmosphere.kind : ''} ${b.type_code === 'AB' ? '(belt)' : ''}`;
@@ -137,13 +250,14 @@ function buildGallery() {
     cap.innerHTML = `<b>${b.name}</b><br><span class="tag">${b.kind} ${b.type_code || b.spectral_class}</span><span class="tag">${tag2}</span><br>${detail}`;
     card.appendChild(cap);
     card.onclick = () => selectBody(i);
+    card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectBody(i); } };
     g.appendChild(card);
     cards.push({ card, cv, ctx: cv.getContext('2d') });
   });
 }
 
 function selectBody(i) {
-  selected = i; cards.forEach((c, j) => c.card.classList.toggle('sel', j === i)); saveHash(); heroDirty = true; renderHeroInfo();
+  selected = i; cards.forEach((c, j) => c.card.classList.toggle('sel', j === i)); updateViewLink(); saveHash(); heroDirty = true; renderHeroInfo();
 }
 
 // ←/→ step through the gallery (not while a knob or menu has focus).
@@ -183,7 +297,7 @@ function renderHeroInfo() {
   const b = bodies[selected]; if (!b) return;
   let rows;
   if (b.kind === 'star') {
-    const g = b.sky;
+    const g = b.galaxy;
     rows = [['class', b.spectral_class], ['temperature', `${Math.round(b.temperature_k)} K`], ['luminosity', `${fmt(b.luminosity_solar)} L☉`],
             ['mass / radius', `${fmt(b.mass_kg)} kg / ${fmt(b.radius_km)} km`], ['chromaticity', toHex(b.chromaticity_rgb)],
             g ? ['galactic position', `${fmt(g.radius_kpc)} kpc from the centre, ${Math.round(g.height_pc)} pc off the plane, spiral arm ${fmt(g.arm_proximity)}`] : null,
@@ -193,7 +307,7 @@ function renderHeroInfo() {
     const c = b.climate, s = b.surface, i = b.illumination;
     rows = [
       ['source', b.source + (b.parent ? ` · moon of ${b.parent}` : '')],
-      ['view_seed', '0x' + (b.view_seed >>> 0).toString(16).padStart(8, '0') + ' (hash of physics)'],
+      ['view_seed', '0x' + (b.view_seed >>> 0).toString(16).padStart(8, '0')],
       ['mass / radius / g', `${fmt(b.mass_kg)} kg / ${fmt(b.radius_km)} km / ${fmt(b.surface_gravity_m_s2)} m/s²`],
       ['orbit', `${fmt(b.heliocentric_distance_au)} AU from ${b.starObj.name}${b.parent ? `, ${fmt(b.orbit.semi_major_axis_km)} km from ${b.parent}` : ''}`],
       ['spin', `${fmt(b.spin.rotation_period_hours)} h, tilt ${fmt(b.spin.axial_tilt_deg)}°, lock: ${b.spin.tidal_lock}`],
@@ -206,7 +320,7 @@ function renderHeroInfo() {
       s ? ['geology', `craters ${fmt(s.crater_density)}, resurfacing ${fmt(s.resurfacing)}, tidal heating ${fmt(s.tidal_heating_io)}× Io, relief ×${fmt(s.relief_scale)}${s.biosphere ? ', biosphere' : ''}`] : null,
       s ? ['impacts', (s.basins.length ? s.basins.slice(0, 3).map(x => `${Math.round(x.diameter_km)} km ${x.relaxed ? 'palimpsest' : x.fill === 'none' ? 'basin' : `${x.fill}-filled`} (${fmt(x.age_myr / 1000)} Gyr)`).join(', ') : 'no basins')
         + `; cap ${Math.round(s.max_basin_km)} km${s.last_global_reset_myr != null ? `, surface reset ${fmt(s.last_global_reset_myr / 1000)} Gyr ago` : ''}`] : null,
-      b.giant ? ['giant', `Sudarsky ${b.giant.sudarsky_class}, methane ${fmt(b.giant.methane_absorption)}, chromophore ${fmt(b.giant.chromophore_haze)}, glow ${fmt(b.giant.thermal_glow)}`] : null,
+      b.giant ? ['giant', `Sudarsky ${b.giant.sudarsky_class}, palette ${toHex(b.giant.cloud_tint_rgb)}, ${fmt(b.giant.band_count)} bands (contrast ${fmt(b.giant.band_contrast)}, waviness ${fmt(b.giant.band_waviness)}), belt ${fmt(b.giant.belt_latitude_deg)}° ±${fmt(b.giant.belt_width_deg)}° (${Math.round(b.giant.belt_strength * 100)}%), vortices ${b.giant.vortices.length}, methane ${fmt(b.giant.methane_absorption)}, chromophore ${fmt(b.giant.chromophore_haze)}, glow ${fmt(b.giant.thermal_glow)}`] : null,
       b.type_code === 'AB' ? ['note', 'asteroid belt: rendered as a representative body until belts are modeled (TODO)'] : null,
       b.kind === 'moon' ? ['origin', `${b.origin || 'unknown'}${b.orbit.inclination_deg > 90 ? ' (retrograde orbit)' : ''}`] : null,
       b.rings ? ['rings', `${b.rings.composition} (${b.rings.origin}), ${fmt(b.rings.inner_radius_planet_radii)}–${fmt(b.rings.outer_radius_planet_radii)} R, τ ${fmt(b.rings.optical_depth)}, albedo ${fmt(b.rings.albedo)}${b.rings.age_myr != null ? `, ${Math.round(b.rings.age_myr)} Myr old` : ''}`] : null,
@@ -358,12 +472,52 @@ document.getElementById('resetKnobs').onclick = () => { knobs = { ...DEFAULT_KNO
 if (!systems.length) errBox.textContent = 'bodies.js is missing or empty: from galactic/, run  uv run python -m galactic.export prototypes/bodies.js';
 loadHash();
 buildKnobs();
-buildSystemSelect();
 document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
-whenProgramReady(() => {
-  document.getElementById('status').textContent = '';
-  showSystem();
-  requestAnimationFrame(frame);
+
+async function loadHttpLibrary() {
+  if (!isHttpMode()) return;
+  try {
+    const response = await fetch('/api/systems');
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error || response.statusText);
+    generatedLibrary = Array.isArray(data.systems) ? data.systems : [];
+  } catch (error) {
+    document.getElementById('err').textContent = `Cannot load generated system library: ${error.message}`;
+  }
+}
+
+async function loadRequestedSystem() {
+  const requested = requestedCode || requestedSystem;
+  if (!requested) return;
+  const preloaded = systems.find(s => s.name === requested || systemCode(s) === requested || (requested === 'Sol' && s.name === 'Sol System'));
+  if (preloaded) { currentSystem = preloaded.name; return; }
+  if (requestedSystem) throw Error(`Unknown catalog system: ${requestedSystem}`);
+  if (!isHttpMode()) throw Error('Generated systems require the local galaxy server');
+  const code = requestedCode;
+  document.getElementById('status').textContent = `Loading ${code}…`;
+  const response = await fetch('/api/system/' + encodeURIComponent(code));
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || response.statusText);
+  addSystem(data); currentSystem = data.name;
+}
+
+whenProgramReady(async () => {
+  try {
+    await loadHttpLibrary();
+    await loadRequestedSystem();
+    if (requestedCode && requestedCode === 'Sol') currentSystem = 'Sol System';
+    if (requestedBody) selectedName = requestedBody;
+    buildSystemSelect();
+    document.getElementById('systemSel').value = currentSystem;
+    document.getElementById('status').textContent = '';
+    showSystem();
+    requestAnimationFrame(frame);
+  } catch (error) {
+    document.getElementById('err').textContent = `Cannot load system: ${error.message}`;
+    buildSystemSelect();
+    showSystem();
+    requestAnimationFrame(frame);
+  }
 });
 </script>
 </body>

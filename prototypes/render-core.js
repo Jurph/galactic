@@ -55,7 +55,7 @@ const KNOBS = [
     ['lavaGlow', 'Lava glow', 0, 3, 0.05, 1.2],
   ]],
   ['Clouds & atmosphere', [
-    ['cloudK', 'Cloud amount ×', 0, 2, 0.05, 2, 'Multiplies partial cloud coverage from the model (overcast stays overcast).'],
+    ['cloudK', 'Cloud amount ×', 0, 2, 0.05, 1, 'Multiplies partial cloud coverage from the model (overcast stays overcast).'],
     ['cloudFreq', 'Cloud scale', 0.5, 10, 0.1, 2.4],
     ['cloudWarp', 'Cloud swirl', 0, 2, 0.05, 0.7],
     ['cloudSoft', 'Cloud softness', 0, 0.5, 0.01, 0.12],
@@ -179,7 +179,13 @@ const MATERIAL_COLOR = { silicate: 'mRock', hematite: 'mRust', metal: 'mIron', w
 const CLOUD_LOOK = { water: ['cWater', 1, 1], sulfuric_acid: ['cSulfuric', 0.25, 4], organic_haze: ['cHaze', 0.15, 3], dust: ['cDust', 1, 1], steam: ['cSteam', 0.4, 2], sulfur_dioxide: ['cSO2', 1, 1] };
 const RIM_COLOR = { N2_O2: 'mRayleigh', N2: 'mRayleigh', O2: 'mRayleigh', CO2_THIN: 'cDust', CO2_THICK: 'cSulfuric', N2_CH4: 'cHaze', H2O: 'cSteam', SO2: 'cSO2' };
 const GIANT_COLOR = { I: 'gClassI', II: 'gClassII', III: 'gClassIII', IV: 'gClassIV', V: 'gClassV' };
+const GIANT_DEFAULTS = { gClassI: '#d2b48a', gClassII: '#e6eaee', gClassIII: '#4a6ab0', gClassIV: '#4a3a40', gClassV: '#a09890', gMethane: '#6ac8e0', gChromo: '#b0602a' };
 const PROFILE_SLOTS = 40; // packed into vec4[10]
+
+function giantArtTint(model, knobColor, defaultColor) {
+  const ref = hex(defaultColor), k = knobColor || defaultColor;
+  return model.map((v, i) => clamp(v * clamp(hex(k)[i] / Math.max(ref[i], 0.04), 0.5, 1.8), 0, 1));
+}
 
 function packProfile(values) {
   const out = new Float32Array(PROFILE_SLOTS); out.set(values.slice(0, PROFILE_SLOTS)); return out;
@@ -211,13 +217,26 @@ function interpret(b, K, hours, cloudHours = hours) {
   if (b.giant) {
     const g = b.giant, teq = b.equilibrium_temperature_k;
     U.uKind = 1;
-    let base = mix(C[GIANT_COLOR[g.sudarsky_class]], C.gMethane, clamp(g.methane_absorption * K.methaneK, 0, 1));
-    const chroma = clamp(g.chromophore_haze * K.hazeK, 0, 1);
-    const contrast = K.bandContrast * clamp((teq - 30) / 80, 0.25, 1);
-    const ramp = [mul(base, 1.08), mul(mix(base, C.gChromo, 0.5 * chroma), 0.88), mix(base, [1, 1, 1], 0.18), mul(mix(base, C.gChromo, chroma), 0.72)];
+    const classKey = GIANT_COLOR[g.sudarsky_class] || 'gClassIII';
+    const cloudTint = giantArtTint(g.cloud_tint_rgb, C[classKey] ? K[classKey] : null, GIANT_DEFAULTS[classKey]);
+    const methaneTint = giantArtTint(g.cloud_tint_rgb, K.gMethane, GIANT_DEFAULTS.gMethane);
+    const chromoTint = giantArtTint([0.66, 0.27, 0.1], K.gChromo, GIANT_DEFAULTS.gChromo);
+    let base = mix(cloudTint, methaneTint, clamp(g.methane_absorption * K.methaneK, 0, 1));
+    const chroma = clamp(g.chromophore_haze * K.hazeK * (1 - 0.5 * g.methane_absorption), 0, 1);
+    const contrast = clamp(g.band_contrast * K.bandContrast / 0.8, 0, 1.5);
+    const ramp = [mul(base, 1.08), mix(base, chromoTint, 0.5 * chroma), mix(base, [1, 1, 1], 0.18), mix(base, chromoTint, chroma)];
     [U.cB0, U.cB1, U.cB2, U.cB3] = ramp.map(c => mix(base, c, contrast));
-    U.uBands = K.bands * clamp(Math.sqrt(24 / b.spin.rotation_period_hours), 0.5, 2) * clamp(Math.pow(b.radius_km / 69911, 0.3), 0.6, 1.3);
-    U.uBandWarp = K.bandWarp; U.uBandStretch = K.bandStretch; U.uTurb = K.turb;
+    U.cChromo = mix(mul(base, 0.65), chromoTint, 1 - 0.95 * g.methane_absorption);
+    U.uBands = g.band_count * K.bands / 10;
+    U.uBandWarp = g.band_waviness * K.bandWarp / 0.35; U.uBandStretch = K.bandStretch / 3; U.uTurb = K.turb;
+    U.uBeltLat = rad(g.belt_latitude_deg); U.uBeltWidth = rad(g.belt_width_deg); U.uBeltStrength = g.belt_strength;
+    const vortices = g.vortices;
+    U.uVortexN = vortices.length;
+    U.uVortexGeo = new Float32Array(16); U.uVortexFx = new Float32Array(16);
+    vortices.forEach((v, i) => {
+      U.uVortexGeo.set([rad(v.latitude_deg), rad(v.longitude_deg), rad(v.radius_deg), v.aspect_ratio], i * 4);
+      U.uVortexFx.set([v.strength, v.chromophore, 0, 0], i * 4);
+    });
     U.uGasEmit = K.gasEmitK * g.thermal_glow; U.cGasEmit = blackbody(teq * 1.6);
     U.cAtmo = mix(base, C.mRayleigh, 0.4); U.uAtmo = 0.5 * K.atmoK; U.uAtmoThick = 0.035;
     applyRings(U, b, K, C);
@@ -231,10 +250,14 @@ function interpret(b, K, hours, cloudHours = hours) {
   U.uProfileN = cl.profile_k.length; U.uProfileSpan = cl.profile_axis === 'latitude' ? 90 : 180;
   U.uProfileAxis = cl.profile_axis === 'latitude' ? 0 : 1;
   U.uFreeze = CONSTANTS.water_freeze_k; U.uLavaK = CONSTANTS.rock_solidus_k; U.uLavaGlow = K.lavaGlow;
+  U.uIceLine = cl.ice_cover_fraction > 0 && cl.ice_line_k != null ? cl.ice_line_k : 0;
   U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.water_boiling_point_k ? 1 : 0;
   U.uHasWater = b.composition.water_coverage > 0.01 ? 1 : 0;
-  U.uSnowLand = U.uHasWater && atm.kind !== 'NONE' ? 1 : 0;
+  U.uSnowLand = U.uIceLine > 0 ? 1 : 0;
   U.uCo2Frost = cl.co2_frost_point_k || 0;
+  // Seasonal CO2 frost lies in the winter hemisphere: +0.5 at northern summer solstice, -0.5 at southern.
+  const obliquity = Math.min(b.spin.axial_tilt_deg, 180 - b.spin.axial_tilt_deg);
+  U.uSeason = cl.profile_axis === 'latitude' ? 0.5 * clamp(b.illumination.subsolar_latitude_deg / Math.max(obliquity, 1), -1, 1) : 0;
   U.uLapse = atm.kind !== 'NONE' && atm.surface_pressure_bar > 0.05 ? K.lapse : 0;
   U.uSea = 0.5 + K.elevSigma * probit(s.basin_fraction);
 
@@ -317,9 +340,11 @@ uniform mat3 uRot; uniform mat3 uCloudRot; uniform float uScale;
 uniform vec3 uL; uniform vec3 uLightCol; uniform float uAmb, uWrap, uExposure;
 uniform float uFreq, uLac, uGain, uWarp, uRidge; uniform int uOct;
 uniform vec3 uStarCol; uniform float uLimb, uGran, uGranFreq, uGlow;
-uniform vec3 cB0, cB1, cB2, cB3, cGasEmit; uniform float uBands, uBandWarp, uBandStretch, uTurb, uGasEmit;
-uniform vec4 uProfile[10]; uniform vec4 uProfileCold[10]; uniform int uProfileN, uProfileAxis; uniform float uProfileSpan;
-uniform float uSea, uLapse, uFreeze, uBoil, uLiquid, uHasWater, uCo2Frost, uSnowLand, uLavaK, uLavaGlow;
+uniform vec3 cB0, cB1, cB2, cB3, cGasEmit, cChromo; uniform float uBands, uBandWarp, uBandStretch, uTurb, uGasEmit;
+uniform float uBeltLat, uBeltWidth, uBeltStrength; uniform int uVortexN;
+uniform vec4 uVortexGeo[4], uVortexFx[4];
+uniform vec4 uProfile[10], uProfileCold[10]; uniform int uProfileN, uProfileAxis; uniform float uProfileSpan;
+uniform float uSea, uLapse, uFreeze, uIceLine, uBoil, uLiquid, uHasWater, uCo2Frost, uSeason, uSnowLand, uLavaK, uLavaGlow;
 uniform vec3 cHigh, cLow, cBasin, cDeep, cShallow, cIce, cSnow, cCo2, cVeg, cDesert, cLava, cMare;
 uniform vec4 uBasin[8], uBasinInfo[8]; uniform int uBasinN; uniform float uBasinDepth;
 uniform float uVeg, uRelief, uCrater, uCraterFreq, uLineae, uShell, uInk, uSpec, uShine;
@@ -465,15 +490,17 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
   float angle = profileAngle(d, nW) + 14.0 * fbm(d * 2.5, uSeed ^ 0x7F4A7C15u, 4, 0.0);
   float T = profileAt(uProfile, angle) - uLapse * max(e - uSea, 0.0) * 200.0; s.T = T;
   float Tcold = profileAt(uProfileCold, angle);
+  // Seasonal frost only on the winter side; both hemispheres share it near equinox.
+  float winter = uProfileAxis == 0 ? smoothstep(0.25, 0.75, clamp(0.5 - sign(d.y) * uSeason, 0.0, 1.0)) : 1.0;
   float lava = smoothstep(uLavaK - 150.0, uLavaK + 100.0, T);
   float coast = abs(e - uSea) * 40.0;
   s.edge = coast;
   if (e < uSea){
     float depth = smoothstep(uSea - 0.15, uSea, e);
-    if (uHasWater > 0.5 && T < uFreeze) s.col = mix(cIce, cSnow, 0.5);
+    if (uIceLine > 0.0 && T < uIceLine) s.col = mix(cIce, cSnow, 0.5);
     else if (uHasWater > 0.5 && uLiquid > 0.5 && T < uBoil){ s.col = mix(cDeep, cShallow, depth); s.ocean = 1.0; }
     else s.col = cBasin * (0.85 + 0.3 * depth);
-    if (uCo2Frost > 0.0 && Tcold < uCo2Frost) s.col = mix(s.col, cCo2, 0.85);
+    if (uCo2Frost > 0.0 && Tcold < uCo2Frost) s.col = mix(s.col, cCo2, 0.85 * winter);
     s.col = mix(s.col, cLava, lava); s.emit = lava; s.ocean *= 1.0 - lava;
     return s;
   }
@@ -490,8 +517,8 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
     float l = clamp(1.0 - abs(fbm(d * uFreq * 3.0, uSeed ^ 0x3C6EF372u, 4, 0.0)) * 14.0, 0.0, 1.0);
     land = mix(land, land * 0.5, uLineae * l);
   }
-  float snow = uSnowLand > 0.5 ? smoothstep(uFreeze + 4.0, uFreeze - 4.0, T) : 0.0;
-  float frost = uCo2Frost > 0.0 ? smoothstep(uCo2Frost + 3.0, uCo2Frost - 3.0, Tcold) : 0.0;
+  float snow = uSnowLand > 0.5 ? smoothstep(uIceLine + 4.0, uIceLine - 4.0, T) : 0.0;
+  float frost = uCo2Frost > 0.0 ? winter * smoothstep(uCo2Frost + 3.0, uCo2Frost - 3.0, Tcold) : 0.0;
   if (max(snow, frost) > 0.5) s.cls = 3;
   land = mix(land, cSnow, snow);
   land = mix(land, cCo2, frost);
@@ -499,7 +526,7 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
   land = mix(land, cLava, lava * crack);
   s.emit = lava * crack;
   s.col = land;
-  if (uSnowLand > 0.5) s.edge = min(s.edge, abs(T - uFreeze) / 6.0);
+  if (uSnowLand > 0.5) s.edge = min(s.edge, abs(T - uIceLine) / 6.0);
   return s;
 }
 // Basin floors hold what the model filled them with: seas (frozen where it's cold), ice, mare basalt, or
@@ -515,7 +542,7 @@ Surf rockySurface(vec3 d, vec3 nW, float e){
   if (fill == 0) return s;
   if (fill == 1){
     if (cover < 0.5) return s;
-    if (s.T < uFreeze) s.col = mix(cIce, cSnow, 0.5);
+    if (s.T < uIceLine) s.col = mix(cIce, cSnow, 0.5);
     else { s.col = mix(cDeep, cShallow, 0.35); s.ocean = 1.0; }
     s.cls = 0; s.edge = clamp((cover - 0.5) * 8.0, 0.0, 1.0);
   } else if (fill == 2) s.col = mix(s.col, mix(cIce, cSnow, 0.4), cover);
@@ -552,17 +579,55 @@ vec3 renderRocky(vec2 xy, float r2, out bool hit, out Surf surf){
 }
 
 // ---- gas giants ----
+vec3 rotateVortex(vec3 d, vec3 axis, float angle){
+  float c = cos(angle), s = sin(angle);
+  return d * c + cross(axis, d) * s + axis * dot(axis, d) * (1.0 - c);
+}
 vec3 gasColor(vec3 d){
+  for (int i = 0; i < 4 + uZero; i++){
+    if (i >= uVortexN) break;
+    vec4 geo = uVortexGeo[i], fx = uVortexFx[i];
+    float lat = geo.x, lon = geo.y;
+    vec3 center = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
+    vec3 ref = abs(center.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent = normalize(cross(ref, center)), bitangent = cross(center, tangent);
+    float xx = dot(d, tangent), yy = dot(d, bitangent);
+    float rr = max(geo.z, 0.004), aspect = max(geo.w, 0.2);
+    float qv = length(vec2(xx / (rr * aspect), yy / rr));
+    float front = smoothstep(0.0, 0.12, dot(d, center));
+    float edge = (1.0 - smoothstep(0.72, 1.12, qv)) * front;
+    d = rotateVortex(d, center, fx.x * edge * 0.42);
+  }
   vec3 p = vec3(d.x, d.y * uBandStretch, d.z) * uFreq;
   vec3 q = vec3(0.0);
   for (int axis = 0; axis < 3 + uZero; axis++)
     q[axis] = fbm(p + vec3(5.2, 1.3, 9.1)[axis], uSeed ^ uvec3(0xA54FF53Au, 0x510E527Fu, 0x9B05688Cu)[axis], 3, 0.0);
   float w = fbm(p + uTurb * 2.0 * q, uSeed ^ 0x3C6EF372u, uOct, 0.0);
-  float t = d.y * uBands + uBandWarp * w * 4.0;
+  float belt = 1.0 - smoothstep(max(uBeltWidth * 0.35, 0.002), max(uBeltWidth, 0.004),
+                                abs(asin(clamp(d.y, -1.0, 1.0)) - uBeltLat));
+  float spacing = 1.0 + 0.22 * uBandWarp * fbm(d * 2.1, uSeed ^ 0x68E31DA4u, 3, 0.0);
+  float t = (d.y * 0.5 + 0.5) * uBands * spacing + uBandWarp * w * (4.0 + 2.0 * belt * uBeltStrength);
   float f = fract(t * 0.25) * 4.0;
   int i0 = int(floor(f)) % 4; int i1 = (i0 + 1) % 4;
   vec3 cs[4] = vec3[4](cB0, cB1, cB2, cB3);
   vec3 c = mix(cs[i0], cs[i1], smoothstep(0.2, 0.8, fract(f)));
+  c = mix(c, mix(c, cChromo, 0.75), belt * uBeltStrength);
+  for (int i = 0; i < 4 + uZero; i++){
+    if (i >= uVortexN) break;
+    vec4 geo = uVortexGeo[i], fx = uVortexFx[i];
+    float lat = geo.x, lon = geo.y;
+    vec3 center = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
+    vec3 ref = abs(center.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent = normalize(cross(ref, center)), bitangent = cross(center, tangent);
+    float xx = dot(d, tangent), yy = dot(d, bitangent);
+    float rr = max(geo.z, 0.004), aspect = max(geo.w, 0.2);
+    float qv = length(vec2(xx / (rr * aspect), yy / rr));
+    float front = smoothstep(0.0, 0.12, dot(d, center));
+    float edge = (1.0 - smoothstep(0.72, 1.12, qv)) * front;
+    float trail = 1.0 - smoothstep(0.0, 1.0, max(0.0, -xx / (rr * aspect)));
+    float influence = edge * (0.72 + 0.28 * trail);
+    c = mix(c, mix(c, cChromo, 0.8), clamp(fx.y, 0.0, 1.0) * influence);
+  }
   return c * (0.9 + 0.4 * w);
 }
 
@@ -742,7 +807,8 @@ void main(){
         for (int axis = 0; axis < 3 + uZero; axis++)
           q[axis] = fbm(p + vec3(3.3, 7.7, 1.9)[axis], uSeed ^ uvec3(0x1B873593u, 0xCC9E2D51u, 0xE6546B64u)[axis], 3, 0.0);
         float n = 0.5 + 1.2 * fbm(p + uCloudWarp * 2.0 * q, uSeed ^ 0x7F4A7C15u, 6, 0.0);
-        float a = uCloudCov >= 0.99 ? 1.0 : smoothstep(1.0 - uCloudCov, 1.0 - uCloudCov + uCloudSoft + 1e-3, n);
+        float a = uCloudCov >= 0.99 ? 1.0 : smoothstep(1.0 - uCloudCov, 1.0 - uCloudCov + uCloudSoft + 1e-3, n)
+          * mix(0.4, 1.0, smoothstep(1.0 - uCloudCov, 1.0 - uCloudCov + 0.4, n));  // thin edges, thick cores
         a *= uCloudAlpha;
         vec3 cc = cCloud * mix(1.0, 0.7 + 0.6 * n, uCloudContrast);
         float diff = clamp((dot(nc, uL) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
@@ -788,12 +854,13 @@ function whenProgramReady(onReady) {
   onReady();
 }
 
-const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN', 'uAlpha']);
+const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN', 'uVortexN', 'uAlpha']);
 const locCache = {};
 const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
 function setUniform(name, v) {
   if (name === 'uProfile' || name === 'uProfileCold') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
   if (name === 'uRingGaps') { const l = loc('uRingGaps[0]'); if (l !== null) gl.uniform3fv(l, v); return; }
+  if (name === 'uVortexGeo' || name === 'uVortexFx') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
   if (name === 'uBasin' || name === 'uBasinInfo') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
   const l = loc(name); if (l === null) return;
   if (name === 'uSeed') gl.uniform1ui(l, v >>> 0);
@@ -807,9 +874,10 @@ function setUniform(name, v) {
 const ZERO_BODY = {
   uL: [0, 0, 1], uLightCol: [1, 1, 1], uExposure: 1, uAmb: 0, uWrap: 0,
   uStarCol: [0, 0, 0], uLimb: 0, uGran: 0, uGranFreq: 1, uGlow: 0,
-  cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
+  cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], cChromo: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
+  uBeltLat: 0, uBeltWidth: 0.1, uBeltStrength: 0, uVortexGeo: new Float32Array(16), uVortexFx: new Float32Array(16), uVortexN: 0,
   uProfile: new Float32Array(40), uProfileCold: new Float32Array(40), uProfileN: 2, uProfileAxis: 0, uProfileSpan: 90,
-  uSea: 0, uLapse: 0, uFreeze: 273.15, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSnowLand: 0, uLavaK: 1e9, uLavaGlow: 0,
+  uSea: 0, uLapse: 0, uFreeze: 273.15, uIceLine: 0, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSeason: 0, uSnowLand: 0, uLavaK: 1e9, uLavaGlow: 0,
   cHigh: [0, 0, 0], cLow: [0, 0, 0], cBasin: [0, 0, 0], cDeep: [0, 0, 0], cShallow: [0, 0, 0], cIce: [0, 0, 0], cSnow: [0, 0, 0], cCo2: [0, 0, 0], cVeg: [0, 0, 0], cDesert: [0, 0, 0], cLava: [0, 0, 0], cMare: [0, 0, 0],
   uBasin: new Float32Array(32), uBasinInfo: new Float32Array(32), uBasinN: 0, uBasinDepth: 0,
   uVeg: 0, uRelief: 0, uCrater: 0, uCraterFreq: 1, uLineae: 0, uSpec: 0, uShine: 8,
@@ -829,7 +897,7 @@ function buildPalette(colors, K, lightCol) {
 // Night sky from the system's galactic setting; Sol's sky reproduces the old default look.
 const SOL_SKY = { starfield_density: 1, nebula_strength: 0.175, emission_fraction: 0.075 };
 function skyUniforms(body, K, hero) {
-  const g = body.sky || SOL_SKY;
+  const g = body.galaxy || SOL_SKY;
   const emission = hex(K.nebA), reflection = hex(K.nebB);
   return {
     uNeb: K.neb * g.nebula_strength * 2.3,
@@ -906,14 +974,18 @@ function blitRendered(ctx, w, h, dx, dy, dw = w, dh = h) {
 // ============================================================================
 // Data: flatten systems into star, planets and their moons, each knowing its star and orbit.
 // ============================================================================
-const systems = (window.GALAXY && window.GALAXY.systems) || [];
+const systems = [];
 const allBodies = [];
-for (const sys of systems) {
-  const sky = sys.galaxy;  // every body sees its system's night sky
-  allBodies.push({ ...sys.star, kind: 'star', system: sys.name, sky, view_seed: (sys.seed * 2654435761) >>> 0 });
+// Add one exported system (bodies.js entries, or one fetched from `python -m galactic.serve`).
+function addSystem(sys) {
+  if (systems.some(s => s.name === sys.name)) return;
+  systems.push(sys);
+  const galaxy = sys.galaxy;  // night-sky setting, separate from each body's atmospheric sky
+  allBodies.push({ ...sys.star, kind: 'star', system: sys.name, galaxy, view_seed: (sys.seed * 2654435761) >>> 0 });
   for (const p of sys.planets) {
-    allBodies.push({ ...p, system: sys.name, sky, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
-    for (const m of p.moons) allBodies.push({ ...m, system: sys.name, sky, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    allBodies.push({ ...p, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    for (const m of p.moons) allBodies.push({ ...m, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
   }
 }
+((window.GALAXY && window.GALAXY.systems) || []).forEach(addSystem);
 

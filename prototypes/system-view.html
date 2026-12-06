@@ -33,6 +33,7 @@
   .row output { text-align:right; }
   .row select, .row input[type=color] { width:100%; background:#0b0d13; color:var(--fg); border:1px solid var(--line); font:inherit; }
   button { background:#1a2030; color:var(--fg); border:1px solid var(--line); padding:3px 8px; cursor:pointer; font:inherit; }
+  a { color:var(--ph); }
   button:hover { border-color:#6fd3ff; }
   #help { position:fixed; bottom:8px; left:calc(var(--side, 0px) + 8px); color:var(--dim); background:rgba(8,10,16,0.7); padding:3px 8px; }
   #err { position:fixed; top:48px; left:calc(var(--side, 0px) + 8px); color:#ff6b6b; white-space:pre-wrap; }
@@ -41,9 +42,10 @@
   /* The card: a full-colour animated render beside a phosphor terminal readout. */
   #card { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.55); }
   #card.open { display:flex; }
-  #cardBox { display:grid; grid-template-columns:auto 460px; gap:0; border:1px solid var(--ph-dim); background:#020403; box-shadow:0 0 24px var(--ph-glow); }
-  #cardCanvas { width:640px; height:480px; image-rendering:pixelated; display:block; border-right:1px solid var(--ph-dim); }
-  #term { position:relative; padding:18px 20px; color:var(--ph); font:15px/1.45 "Lucida Console","Consolas",monospace; text-shadow:0 0 4px var(--ph-glow), 0 0 10px var(--ph-glow); white-space:pre-wrap; overflow:hidden; height:480px; }
+  #cardBox { display:grid; grid-template-columns:auto 460px; grid-template-rows:auto auto; gap:0; border:1px solid var(--ph-dim); background:#020403; box-shadow:0 0 24px var(--ph-glow); }
+  #browserCardLink { grid-column:2; padding:8px 20px 10px; color:var(--ph); }
+  #cardCanvas { grid-column:1; grid-row:1 / span 2; width:640px; height:480px; image-rendering:pixelated; display:block; border-right:1px solid var(--ph-dim); }
+  #term { grid-column:2; grid-row:1; position:relative; padding:20px; white-space:pre-wrap; overflow-wrap:break-word; color:var(--ph); font:14px/1.6 "Lucida Console","Consolas",monospace; text-shadow:0 0 5px var(--ph-glow); }
   #term::after { content:""; position:absolute; inset:0; pointer-events:none;
     background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.35) 3px); }
   #term .cursor { display:inline-block; width:0.6em; height:1.05em; background:var(--ph); vertical-align:text-bottom; animation:blink 1s steps(1) infinite; }
@@ -57,17 +59,18 @@
 <aside>
   <h1>GALACTIC · SYSTEM VIEW</h1>
   <div class="row"><label>System</label><select id="systemSel"></select><output></output></div>
-  <div class="row"><label title="Orbital periods are log-compressed; this scales the whole clock.">Orbit pace</label><input id="pace" type="range" min="-1.5" max="1.5" step="0.05" value="0"><output id="paceOut"></output></div>
+  <div class="row"><label title="Orbital periods are log-compressed; this scales the whole clock.">Orbit pace</label><input id="pace" type="range" min="-1.5" max="1.5" step="0.05" value="-1"><output id="paceOut"></output></div>
   <div class="row"><label>Labels</label><select id="labels"><option value="1">On</option><option value="0">Off</option></select><output></output></div>
   <div class="row"><label title="Screen pixels per map pixel: 1 = sharp, 3–4 = chunky.">Map pixel size</label><select id="pixel"><option>1</option><option selected>2</option><option>3</option><option>4</option></select><output></output></div>
   <div class="row"><label>Phosphor</label><select id="phosphor"><option value="green">Green</option><option value="amber">Amber</option></select><output></output></div>
   <p><button id="resetKnobs">Reset render knobs</button></p>
+  <p><a id="browserLink" href="system-browser.html">Open in System Browser →</a></p>
   <div id="knobs"></div>
 </aside>
 <div id="err"></div>
 <div id="status"></div>
 <div id="help">drag: orbit camera · wheel: zoom · click: fly to / open card · Enter: card · Esc: back</div>
-<div id="card"><div id="cardBox"><canvas id="cardCanvas"></canvas><div id="term"></div></div></div>
+<div id="card"><div id="cardBox"><canvas id="cardCanvas"></canvas><div id="term"></div><a id="browserCardLink" href="system-browser.html">Survey this world in System Browser →</a></div></div>
 
 <script src="bodies.js"></script>
 <script src="render-core.js"></script>
@@ -117,6 +120,22 @@ function shortName(b) {
   const prefix = system.name.replace(/ System$/, '') + ' ';
   return b.name.startsWith(prefix) ? b.name.slice(prefix.length) : b.name;
 }
+function viewParams(b) {
+  const params = new URLSearchParams();
+  if (system) {
+    if (system.code || system.name.startsWith('GX ')) params.set('code', system.code || system.name);
+    else params.set('system', system.name);
+  }
+  if (b) params.set('body', b.name);
+  return params;
+}
+function browserHref(b) { return 'system-browser.html?' + viewParams(b); }
+function updateBrowserLinks(b = null) {
+  const href = browserHref(b);
+  document.getElementById('browserLink').href = href;
+  document.getElementById('browserCardLink').href = href;
+  history.replaceState(null, '', location.pathname + '?' + viewParams(b));
+}
 function loadSystem(name) {
   system = systems.find(s => s.name === name) || systems[0];
   const flat = allBodies.filter(b => b.system === system.name);
@@ -128,6 +147,7 @@ function loadSystem(name) {
   cam.target = [0, 0, 0];
   sizeScale = systemExtent() / SOL_EXTENT;
   cam.dist = cam.distGoal = systemExtent() * 2.3;
+  updateBrowserLinks();
   renderSky();
 }
 
@@ -328,9 +348,13 @@ function cardLines(b) {
 
 function openCard(b) {
   cardBody = b; cardText = cardLines(b).join('\n'); cardTyped = 0;
+  updateBrowserLinks(b);
   document.getElementById('card').classList.add('open');
 }
-function closeCard() { cardBody = null; document.getElementById('card').classList.remove('open'); }
+function closeCard() {
+  cardBody = null; document.getElementById('card').classList.remove('open');
+  if (system) updateBrowserLinks(focus);
+}
 
 function drawCard(dt) {
   const h = 360, w = 480;
@@ -349,6 +373,7 @@ function drawCard(dt) {
 // ============================================================================
 function flyTo(b) {
   focus = b;
+  updateBrowserLinks(b);
   cam.distGoal = b ? Math.max(bodyW(b) * 14, b.moonList && b.moonList.length ? moonOrbitW(b.moonList[b.moonList.length - 1], b) * 2.6 : 0) : systemExtent() * 2.3;
 }
 function hit(ev) {
@@ -423,11 +448,45 @@ function frame(now) {
 
 if (!systems.length) document.getElementById('err').textContent = 'bodies.js is missing or empty: from galactic/, run  uv run python -m galactic.export prototypes/bodies.js';
 document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
-whenProgramReady(() => {
-  document.getElementById('status').textContent = '';
-  resize();
-  loadSystem('Sol System');
-  requestAnimationFrame(frame);
+whenProgramReady(async () => {
+  const params = new URLSearchParams(location.search), code = params.get('code'), requestedBody = params.get('body');
+  try {
+    let name = params.get('system') || 'Sol System';
+    if (code && !systems.some(s => s.name === code || (code === 'Sol' && s.name === 'Sol System'))) {
+      document.getElementById('status').textContent = `Building ${code}…`;
+      const response = await fetch('/api/system/' + encodeURIComponent(code));
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || response.statusText);
+      addSystem(data);
+      name = data.name;
+      sel.replaceChildren(...systems.map(s => new Option(s.name, s.name)));
+    } else {
+      if (code) name = code === 'Sol' ? 'Sol System' : code;
+      if (!systems.some(s => s.name === name)) throw Error(`Unknown catalog system: ${name}`);
+      document.getElementById('status').textContent = '';
+    }
+    if (location.protocol !== 'file:') {
+      const back = document.createElement('a');
+      back.href = 'galaxy-view.html';
+      back.textContent = '← Galaxy chart';
+      document.getElementById('status').replaceChildren(back);
+    }
+    resize();
+    loadSystem(name);
+    sel.value = name;
+    if (requestedBody) {
+      const body = allBodies.find(b => b.system === name && b.name === requestedBody);
+      if (body) {
+        const planet = planets.find(p => p.name === (body.kind === 'moon' ? body.parent : body.name));
+        if (planet) flyTo(planet);
+        updateBrowserLinks(body);
+      }
+    }
+    lastFrame = performance.now();
+    requestAnimationFrame(frame);
+  } catch (error) {
+    document.getElementById('err').textContent = `Cannot load system: ${error.message}. Open this page through galactic.serve.`;
+  }
 });
 </script>
 </body>

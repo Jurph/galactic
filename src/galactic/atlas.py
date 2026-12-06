@@ -101,11 +101,40 @@ def features(b: BodySummary) -> list[str]:
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS systems (
     code TEXT PRIMARY KEY, x REAL, y REAL, z REAL, star_class TEXT, temperature_k REAL,
-    mass_solar REAL, age_gyr REAL, metallicity_dex REAL, bodies TEXT NOT NULL);
+    mass_solar REAL, age_gyr REAL, metallicity_dex REAL, bodies TEXT NOT NULL, model TEXT);
 CREATE TABLE IF NOT EXISTS feature_counts (feature TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS bodies (
+    system_code TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, parent TEXT,
+    type_code TEXT NOT NULL, atmosphere TEXT NOT NULL, gravity_g REAL NOT NULL,
+    temperature_k REAL NOT NULL, ocean_fraction REAL NOT NULL, ice_fraction REAL NOT NULL,
+    biosphere INTEGER NOT NULL, PRIMARY KEY (system_code, name));
+CREATE INDEX IF NOT EXISTS bodies_gravity ON bodies(gravity_g);
+CREATE INDEX IF NOT EXISTS bodies_atmosphere ON bodies(atmosphere);
+CREATE INDEX IF NOT EXISTS bodies_water ON bodies(ocean_fraction, ice_fraction);
 """
 
+
+def body_rows(system: dict, system_code: str | None = None) -> list[tuple]:
+    """Derive finder rows from an asdict StarSystem payload."""
+    code = system_code or system.get("code") or system["name"]
+    rows = []
+    for planet in system.get("planets", []):
+        for body in (planet, *planet.get("moons", [])):
+            if body["type_code"] == "AB":  # belt placeholder, not a world
+                continue
+            atmosphere = body.get("atmosphere") or {}
+            climate = body.get("climate") or {}
+            surface = body.get("surface") or {}
+            rows.append((
+                code, body["name"], body["kind"], body.get("parent"),
+                body["type_code"], atmosphere.get("kind", "NONE"),
+                body["surface_gravity_m_s2"] / 9.80665,
+                climate.get("surface_temperature_k", body.get("equilibrium_temperature_k", 0.0)),
+                climate.get("ocean_fraction", 0.0), climate.get("ice_cover_fraction", 0.0),
+                int(bool(surface.get("biosphere", False))),
+            ))
+    return rows
 
 def default_path(spec: GalaxySpec = MILKY_WAY) -> Path:
     slug = re.sub(r"[^a-z0-9]+", "-", spec.name.lower()).strip("-")
@@ -113,11 +142,18 @@ def default_path(spec: GalaxySpec = MILKY_WAY) -> Path:
 
 
 def model_version() -> str:
-    """A hash of the generator's source: any change to the physics invalidates cached summaries."""
+    """Hash only generator dependencies; server/cache schema changes retain physical models."""
     digest = hashlib.sha1()
-    for source in sorted(Path(__file__).parent.glob("*.py")):
-        digest.update(source.read_bytes())
+    dependencies = (
+        "generate.py", "procgen.py", "atmospheres.py", "bombardment.py", "climate.py",
+        "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py",
+    )
+    for name in dependencies:
+        digest.update((Path(__file__).parent / name).read_bytes())
     return digest.hexdigest()[:16]
+
+
+MODEL_VERSION = model_version()
 
 
 class Atlas:
@@ -127,25 +163,105 @@ class Atlas:
         self.spec = spec
         self.path = Path(path) if path else default_path(spec)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path)
+        self.db = sqlite3.connect(self.path, timeout=30)
+        self.db.execute("PRAGMA busy_timeout=30000")
         self.db.executescript(SCHEMA)
-        version = model_version()
+        # Atlas files created before full-model caching lack this nullable column.
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(systems)")}
+        if "model" not in columns:
+            self.db.execute("ALTER TABLE systems ADD COLUMN model TEXT")
         stored = self.db.execute("SELECT value FROM meta WHERE key = 'model_version'").fetchone()
-        if not stored or stored[0] != version:  # built by different physics: start over
-            self.db.executescript("DELETE FROM systems; DELETE FROM feature_counts; DELETE FROM meta;")
-            self.db.execute("INSERT INTO meta VALUES ('model_version', ?)", (version,))
+        if not stored or stored[0] != MODEL_VERSION:  # built by different physics: start over
+            self.db.executescript("DELETE FROM systems; DELETE FROM bodies; DELETE FROM feature_counts; DELETE FROM meta;")
+            self.db.execute("INSERT INTO meta VALUES ('model_version', ?)", (MODEL_VERSION,))
             self.db.commit()
+        else:
+            self.db.commit()
+    def reindex_bodies(self) -> int:
+        """Rebuild the body finder index from cached model JSON."""
+        self.db.execute("DELETE FROM bodies")
+        total = 0
+        for code, payload in self.db.execute("SELECT code, model FROM systems WHERE model IS NOT NULL"):
+            rows = body_rows(json.loads(payload), code)
+            self.db.executemany(
+                "INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+            total += len(rows)
+        self.db.commit()
+        return total
+
+    def model(self, code: str) -> dict | None:
+        row = self.db.execute("SELECT model FROM systems WHERE code = ?", (code,)).fetchone()
+        return json.loads(row[0]) if row and row[0] else None
+
+    def systems(self) -> list[dict]:
+        """Compact library metadata derived from persisted body summaries.
+
+        Keep this endpoint independent of the full model JSON: the browser only
+        needs sorting/filtering facts, and listing systems must never deserialize
+        or fetch a complete generated model.
+        """
+        rows = []
+        sun = sun_position_pc(self.spec)
+        for code, name, spectral_class, age_years, metallicity_dex, x, y, z, bodies_json in self.db.execute(
+            """SELECT code, json_extract(model, '$.name'), star_class,
+                      json_extract(model, '$.age_years'), metallicity_dex, x, y, z, bodies
+               FROM systems WHERE model IS NOT NULL ORDER BY code"""
+        ):
+            bodies = [BodySummary(**body) for body in json.loads(bodies_json or "[]")]
+            counted = [body for body in bodies if body.type_code != "AB"]
+            solid = [body for body in counted if body.solid]
+            habitable = sum(PRESETS["habitable"].match(body) for body in solid)
+            asteroid_belt = any(body.type_code == "AB" for body in bodies)
+            opaque_rings = any(body.ring_optical_depth >= 0.1 for body in counted)
+            captured_moons = any(body.kind == "moon" and body.origin == "captured" for body in counted)
+            molten_worlds = any(body.melt_fraction > 0.05 for body in counted)
+            rows.append({
+                "code": code, "name": name, "spectral_class": spectral_class,
+                "planet_count": sum(body.kind == "planet" for body in counted),
+                "total_bodies": len(counted), "variety": len({body.type_code for body in counted}),
+                "habitable_worlds": habitable, "asteroid_belt": asteroid_belt,
+                "opaque_rings": opaque_rings, "captured_moons": captured_moons,
+                "molten_worlds": molten_worlds, "age_years": age_years,
+                "metallicity_dex": metallicity_dex, "distance_pc": math.dist((x, y, z), sun),
+            })
+        return rows
+
+    def store_model(self, record: StarRecord, system: object, bodies: list[BodySummary] | None = None) -> None:
+        self.store(record, bodies if bodies is not None else summarize(system), system=system)
 
     def summary(self, code: str) -> list[BodySummary] | None:
         row = self.db.execute("SELECT bodies FROM systems WHERE code = ?", (code,)).fetchone()
         return [BodySummary(**b) for b in json.loads(row[0])] if row else None
 
-    def store(self, record: StarRecord, bodies: list[BodySummary]) -> None:
+    def cached_records(self, center: tuple[float, float, float], radius: float) -> list[dict]:
+        """Metadata for already-built systems in a bounded radius, without generation."""
+        rows = []
+        cx, cy, cz = center
+        for code, x, y, z, star_class, temperature, mass, age, feh in self.db.execute(
+            "SELECT code,x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex "
+            "FROM systems WHERE model IS NOT NULL AND x BETWEEN ? AND ? AND y BETWEEN ? AND ? "
+            "AND z BETWEEN ? AND ?",
+            (cx - radius, cx + radius, cy - radius, cy + radius, cz - radius, cz + radius),
+        ):
+            distance = math.dist((x, y, z), center)
+            if distance <= radius:
+                rows.append({"code": code, "x": x, "y": y, "z": z, "distance_pc": distance,
+                             "class": star_class, "teff": round(temperature), "mass": mass,
+                             "age": age, "feh": feh})
+        return rows
+
+    def store(self, record: StarRecord, bodies: list[BodySummary], system: object | None = None) -> None:
         star = record.star()
+        model_json = json.dumps(asdict(system)) if system is not None else None
         self.db.execute(
-            "INSERT OR REPLACE INTO systems VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO systems VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (record.code, record.x_pc, record.y_pc, record.z_pc, star.spectral_class, star.temperature_k,
-             record.mass_solar, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies])))
+             record.mass_solar, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
+             model_json))
+        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (record.code,))
+        if model_json is not None:
+            self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                                body_rows(json.loads(model_json), record.code))
 
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM systems").fetchone()[0]
@@ -163,9 +279,10 @@ class Atlas:
         self.db.commit()
 
 
-def _build(record: StarRecord) -> tuple[str, list[BodySummary]]:
+def _build(record: StarRecord) -> tuple[str, list[BodySummary], object]:
     """Worker: one system through the full cascade (top level so a process pool can run it)."""
-    return record.code, summarize(generate_system_for(record))
+    system = generate_system_for(record)
+    return record.code, summarize(system), system
 
 
 def ensure_built(atlas: Atlas, records: list[StarRecord], pool: ProcessPoolExecutor | None = None) -> dict[str, list[BodySummary]]:
@@ -175,8 +292,8 @@ def ensure_built(atlas: Atlas, records: list[StarRecord], pool: ProcessPoolExecu
     if missing:
         built = list(pool.map(_build, missing)) if pool and len(missing) > 1 else [_build(r) for r in missing]
         by_code = {r.code: r for r in missing}
-        for code, bodies in built:
-            atlas.store(by_code[code], bodies)
+        for code, bodies, system in built:
+            atlas.store(by_code[code], bodies, system)
             out[code] = bodies
         atlas.db.commit()
     return out

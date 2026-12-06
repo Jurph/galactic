@@ -57,6 +57,15 @@ WATER_FREEZING_K = 273.15
 DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
 
 
+def classified_planet_type(drawn_type: str, mass_kg: float) -> str:
+    """Return the physics class exposed by a generated planet."""
+    if drawn_type == "CT":
+        return "CT"
+    if drawn_type in {"SI", "TE", "SE"}:
+        return "TE" if mass_kg < 2.0 * M_EARTH else "SE"
+    return drawn_type
+
+
 def rocky_radius_km(rng: SeededRandom, mass_kg: float, iron_fraction: float) -> float:
     """Self-compressed rocky planets: R = (1.07 − 0.21·CMF)·M^(1/3.7) in Earth units (Zeng,
     Sasselov & Jacobsen 2016), consistent with Otegi et al. (2020)'s rocky R ∝ M^0.29, with ~3%
@@ -183,7 +192,11 @@ def assemble(
     seed = view_seed(type_code, mass_kg, radius_km, composition, atmosphere.kind,
                      atmosphere.surface_pressure_bar, orbit.semi_major_axis_km, star.temperature_k)
     if is_gas:
-        giant, sky = derive_giant(rng, type_code, teq, composition, mass_kg, age_years)
+        giant, sky = derive_giant(
+            rng, type_code, teq, composition, mass_kg, age_years,
+            radius_km=radius_km, rotation_period_hours=spin.rotation_period_hours,
+            tidally_locked=locked_to_star, weather_seed=seed,
+        )
         climate = derive_climate(teq, atmosphere, composition, locked_to_star=locked_to_star,
                                  axial_tilt_deg=spin.axial_tilt_deg, solid_surface=False,
                                  one_bar_temperature_k=giant.effective_temperature_k * ONE_BAR_OVER_EFFECTIVE)
@@ -318,6 +331,7 @@ def generate_planet(
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
         estimated=tuple(inputs.estimated), stellar_density=stellar_density, giant_impacts=events,
     )
+    planet = replace(planet, type_code=classified_planet_type(ptype, mass))
     if not with_moons:
         return replace(planet, history=events)
     plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,

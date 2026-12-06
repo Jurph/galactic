@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import procgen as pg
 from .bombardment import MIN_BASIN_FRACTION
-from .catalog import find_body, load_catalog
+from .catalog import catalog_planet_classes, find_body, load_catalog
 from .generate import generate_moon, generate_planet, vagrant_target
 from .history import plan_satellites, roll_events
 from .model import Body, Star, StarSystem
@@ -180,10 +180,10 @@ def moon_system(planet: Body) -> MoonSystem:
 
 
 def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_book: bool) -> Result:
+    prior = None if closed_book else catalog_planet_classes()[real.name]
     def draw(rng: SeededRandom) -> Body:
         return generate_planet(rng, star, real.heliocentric_distance_au, real.name, age_years=age_years,
-                               planet_type=None if closed_book else real.type_code)
-
+                               planet_type=prior)
     def extra(real: Body, bodies: list[Body]) -> list[Grade]:
         textbook = TEXTBOOK_MOON_SYSTEMS[real.name]
         systems = [moon_system(b) for b in bodies]
@@ -212,9 +212,11 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
                                    heliocentric_distance_au=parent.heliocentric_distance_au, age_years=age_years,
                                    stellar_density=1.0, icy=parent.composition.ice >= 0.3)
 
+    parent_class = catalog_planet_classes().get(parent.name, parent.type_code)
+
     def draw(rng: SeededRandom) -> Body:
-        events = roll_events(rng, planet_type=parent.type_code, target=parent_target, hill_radius_km=hill)
-        plan = plan_satellites(rng, planet_type=parent.type_code, mass_kg=parent.mass_kg, radius_km=parent.radius_km,
+        events = roll_events(rng, planet_type=parent_class, target=parent_target, hill_radius_km=hill)
+        plan = plan_satellites(rng, planet_type=parent_class, mass_kg=parent.mass_kg, radius_km=parent.radius_km,
                                density_kg_m3=parent.density_kg_m3, hill_radius_km=hill, age_years=age_years,
                                equilibrium_temperature_k=parent.equilibrium_temperature_k, events=events)
         spec = min(plan.moons, key=lambda m: abs(math.log(m.semi_major_axis_planet_radii / target)), default=None)

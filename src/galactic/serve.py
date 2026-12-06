@@ -1,0 +1,513 @@
+"""A local server for the browser views: the pages, plus the galaxy as JSON on demand.
+
+    uv run python -m galactic.serve            # then open http://127.0.0.1:8765/galaxy-view.html
+
+The physics stays in Python; pages ask for what they need:
+    GET /api/galaxy                        galaxy parameters and the Sun's position
+    GET /api/stars?x=&y=&z=&r=             main-sequence stars within r pc (≤ 40) with atlas badges
+    GET /api/system/<code>                 one system, built on demand (cached in the atlas)
+    GET /api/discoveries                   saved matches only; no generation
+    POST /api/discover                     bounded exploration; GET /api/jobs/<id> streams matches
+    DELETE /api/jobs/<id>                  stop further generation, keeping completed discoveries
+    POST /api/focus                       coalesce nearby-system prewarming around a chart position
+    GET /api/systems                      metadata library of persisted full models
+Everything else is a file from prototypes/. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import math
+import heapq
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from contextlib import contextmanager
+from copy import deepcopy
+from dataclasses import asdict
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+from .atlas import PRESETS, Atlas, nearby_sectors, summarize, default_path, _build
+from .catalog import load_catalog
+from .find import star_by_code
+from .galaxy import MILKY_WAY, stellar_density
+from .generate import generate_system_for
+from .stars import sun_position_pc
+
+PROTOTYPES = Path(__file__).resolve().parents[2] / "prototypes"
+MAX_STAR_RADIUS_PC = 40.0
+BADGE_PRESETS = ("earth-like", "habitable", "magma", "ringed-giant", "triton", "oxygen-desert")
+BADGE_LABELS = {
+    "earth-like": "temperate N₂/O₂ ocean world",
+    "habitable": "liquid surface water (not evidence of life)",
+    "magma": "molten surface",
+    "ringed-giant": "opaque rings",
+    "triton": "captured retrograde moon",
+    "oxygen-desert": "abiotic oxygen",
+}
+
+
+class GalaxyServer:
+    """Request-local SQLite connections with bounded, observable background work."""
+    def __init__(self, workers: int):
+        self.pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
+        self.jobs = ThreadPoolExecutor(max_workers=max(1, min(workers, 4)), thread_name_prefix="galactic-job")
+        self.focus_jobs = ThreadPoolExecutor(max_workers=1, thread_name_prefix="galactic-focus")
+        self._jobs: dict[str, dict] = {}
+        self._jobs_lock = threading.Lock()
+        self._db_lock = threading.Lock()
+        self._next_job = 0
+        self._focus_generation = 0
+        self._focus_pending = None
+        self._focus_running = False
+        with self._atlas():
+            pass
+
+    @contextmanager
+    def _atlas(self):
+        atlas = Atlas()
+        try:
+            yield atlas
+        finally:
+            atlas.db.close()
+
+    def galaxy(self) -> dict:
+        return {"spec": asdict(MILKY_WAY), "sun_pc": sun_position_pc(MILKY_WAY)}
+
+    def stars(self, center, radius):
+        density = stellar_density(math.hypot(*center[:2]) / 1000, center[2])
+        radius = min(radius, MAX_STAR_RADIUS_PC, 20 / max(1, density) ** (1 / 3))
+        rows = []
+        for _, stars in nearby_sectors(center, radius, MILKY_WAY):
+            for _, r in stars:
+                star = r.star()
+                rows.append({"code": r.code, "x": r.x_pc, "y": r.y_pc, "z": r.z_pc, "class": star.spectral_class,
+                             "teff": round(star.temperature_k), "lum": star.luminosity_solar, "mass": r.mass_solar,
+                             "age": r.age_gyr, "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
+        with self._atlas() as atlas:
+            for row in rows:
+                summary = atlas.summary(row["code"])
+                if summary is not None:
+                    row["explored"] = True
+                    row["badges"] = [p for p in BADGE_PRESETS if any(PRESETS[p].match(b) for b in summary)]
+                    row["reasons"] = [BADGE_LABELS[p] for p in row["badges"]]
+        return {"center": center, "radius": radius, "stars": rows}
+
+    def system(self, code):
+        if code == "Sol":
+            return asdict(next(s for s in load_catalog() if s.name == "Sol System"))
+        with self._db_lock, self._atlas() as atlas:
+            cached = atlas.model(code)
+            if cached is not None:
+                return cached
+            record = star_by_code(code)
+            system = generate_system_for(record)
+            atlas.store_model(record, system)
+            atlas.db.commit()
+            return asdict(system)
+
+    def bodies(self, gravity_g=None, tolerance=0.15, atmosphere=None, water=None):
+        if gravity_g is not None:
+            gravity_g = float(gravity_g)
+            tolerance = float(tolerance)
+            if not math.isfinite(gravity_g) or gravity_g <= 0 or not math.isfinite(tolerance) or tolerance < 0:
+                raise ValueError("gravity_g must be positive and tolerance must be nonnegative")
+        if atmosphere is not None and atmosphere not in {"NONE", "CO2_THIN", "CO2_THICK", "N2_O2", "N2", "H2_HE", "N2_CH4", "SO2", "H2O"}:
+            raise ValueError("unknown atmosphere")
+        if water not in (None, "none", "liquid", "ice", "liquid_ice"):
+            raise ValueError("water must be none, liquid, ice, or liquid_ice")
+        clauses, args = [], []
+        if gravity_g is not None:
+            clauses.append("b.gravity_g BETWEEN ? AND ?")
+            args.extend((gravity_g * (1 - tolerance), gravity_g * (1 + tolerance)))
+        if atmosphere is not None:
+            clauses.append("b.atmosphere = ?")
+            args.append(atmosphere)
+        if water == "none":
+            clauses.append("b.ocean_fraction <= 0.01 AND b.ice_fraction <= 0.01")
+        elif water == "liquid":
+            clauses.append("b.ocean_fraction > 0.01")
+        elif water == "ice":
+            clauses.append("b.ice_fraction > 0.01")
+        elif water == "liquid_ice":
+            clauses.append("b.ocean_fraction > 0.01 AND b.ice_fraction > 0.01")
+        where = " AND ".join(clauses) or "1"
+        with self._atlas() as atlas:
+            total = atlas.db.execute(f"SELECT COUNT(*) FROM bodies b WHERE {where}", args).fetchone()[0]
+            sun = sun_position_pc(MILKY_WAY)
+            rows = atlas.db.execute(
+                f"""SELECT b.system_code,b.name,b.kind,b.parent,b.type_code,b.atmosphere,b.gravity_g,
+                           b.temperature_k,b.ocean_fraction,b.ice_fraction,b.biosphere,
+                           json_extract(s.model, '$.name'),s.x,s.y,s.z
+                    FROM bodies b JOIN systems s ON s.code=b.system_code
+                    WHERE {where}
+                    ORDER BY (s.x-?)*(s.x-?)+(s.y-?)*(s.y-?)+(s.z-?)*(s.z-?), b.system_code, b.name
+                    LIMIT 250""", [*args, sun[0], sun[0], sun[1], sun[1], sun[2], sun[2]]).fetchall()
+        result = []
+        for row in rows:
+            result.append(dict(zip(("system_code", "name", "kind", "parent", "type_code", "atmosphere",
+                                    "gravity_g", "temperature_k", "ocean_fraction", "ice_fraction",
+                                    "biosphere", "system_name", "x", "y", "z"), row)))
+            result[-1]["biosphere"] = bool(result[-1]["biosphere"])
+            result[-1]["distance_pc"] = math.dist((row[12], row[13], row[14]), sun)
+            result[-1].pop("x"); result[-1].pop("y"); result[-1].pop("z")
+        return {"bodies": result, "total": total}
+
+    def systems(self):
+        with self._atlas() as atlas:
+            return {"systems": atlas.systems()}
+
+    @staticmethod
+    def _notable(bodies):
+        """Concrete browser labels for physical features, never claims of life."""
+        labels = []
+        def add(label):
+            if label not in labels:
+                labels.append(label)
+        for body in bodies:
+            if PRESETS["habitable"].match(body):
+                add(BADGE_LABELS["habitable"])
+            if body.origin == "captured" and body.retrograde:
+                add("captured retrograde moon")
+            if body.retrograde:
+                add("retrograde orbit")
+            if body.origin == "captured":
+                add("captured body")
+            if body.ring_optical_depth >= 0.1:
+                add("opaque rings")
+            if body.melt_fraction > 0.05:
+                add("molten surface")
+            if body.atmosphere == "O2":
+                add("abiotic oxygen")
+        return labels
+
+    @classmethod
+    def _is_interesting(cls, bodies):
+        return bool(cls._notable(bodies))
+
+    @classmethod
+    def _reasons(cls, bodies, preset):
+        if preset == "interesting":
+            return cls._notable(bodies)
+        return [BADGE_LABELS[preset]] if any(PRESETS[preset].match(b) for b in bodies) else []
+
+    @staticmethod
+    def _row(record, bodies, distance):
+        star = record.star()
+        return {
+            "code": record.code, "x": record.x_pc, "y": record.y_pc, "z": record.z_pc,
+            "distance_pc": distance, "class": star.spectral_class, "teff": round(star.temperature_k),
+            "age": record.age_gyr, "mass": record.mass_solar, "feh": record.metallicity_dex,
+            "explored": True, "bodies": [asdict(b) for b in bodies[:3]],
+        }
+
+    def discoveries(self, preset, center, radius):
+        if preset not in PRESETS:
+            raise KeyError(preset)
+        rows = []
+        with self._atlas() as atlas:
+            for item in atlas.cached_records(center, radius):
+                bodies = atlas.summary(item["code"]) or []
+                matched = ([b for b in bodies if self._is_interesting([b])] if preset == "interesting"
+                           else [b for b in bodies if PRESETS[preset].match(b)])
+                if matched:
+                    row = dict(item)
+                    row["notable"] = self._reasons(matched, preset)
+                    row["reasons"] = row["notable"]
+                    row["category"] = preset
+                    row["explored"] = True
+                    row["bodies"] = [asdict(b) for b in matched]
+                    rows.append(row)
+        rows.sort(key=lambda r: (r["distance_pc"], r["code"]))
+        return {"preset": preset, "matches": rows}
+
+    def _discover_result(self, preset, radius, center, after, job_id):
+        started = time.monotonic()
+        cursor = after
+        with self._atlas() as atlas:
+            generated = 0
+            sectors = iter(nearby_sectors(center, radius, MILKY_WAY))
+            next_sector = next(sectors, None)
+            heap = []
+            while heap or next_sector is not None:
+                if time.monotonic() - started >= 8.0:
+                    with self._jobs_lock:
+                        self._jobs[job_id]["cursor"] = cursor
+                    return
+                while next_sector is not None and (not heap or heap[0][0] >= next_sector[0]):
+                    if time.monotonic() - started >= 8.0:
+                        with self._jobs_lock:
+                            self._jobs[job_id]["cursor"] = cursor
+                        return
+                    for _, record in next_sector[1]:
+                        if PRESETS[preset].star_ok(record):
+                            heapq.heappush(heap, (record.distance_pc(center), record.code, record))
+                    next_sector = next(sectors, None)
+                if not heap:
+                    continue
+                distance, _, record = heapq.heappop(heap)
+                if after and (distance, record.code) <= (after["distance_pc"], after["code"]):
+                    continue
+                with self._jobs_lock:
+                    job = self._jobs.get(job_id)
+                    if job is None or job["status"] == "cancelled":
+                        return
+                if generated >= 16 or time.monotonic() - started >= 8.0:
+                    with self._jobs_lock:
+                        self._jobs[job_id]["cursor"] = cursor
+                    return
+                was_cached = atlas.summary(record.code) is not None
+                if not was_cached:
+                    if self.pool:
+                        code, bodies, system = self.pool.submit(_build, record).result()
+                        atlas.store(record, bodies, system)
+                    else:
+                        system = generate_system_for(record)
+                        bodies = summarize(system)
+                        atlas.store_model(record, system, bodies)
+                    atlas.db.commit()
+                    generated += 1
+                else:
+                    bodies = atlas.summary(record.code) or []
+                cursor = {"distance_pc": distance, "code": record.code}
+                with self._jobs_lock:
+                    self._jobs[job_id]["cursor"] = dict(cursor)
+                matched = ([b for b in bodies if self._is_interesting([b])] if preset == "interesting"
+                           else [b for b in bodies if PRESETS[preset].match(b)])
+                if matched:
+                    row = self._row(record, matched, distance)
+                    row["notable"] = self._reasons(matched, preset)
+                    row["reasons"] = row["notable"]
+                    row["category"] = preset
+                    with self._jobs_lock:
+                        self._jobs[job_id]["matches"].append(deepcopy(row))
+            with self._jobs_lock:
+                if job_id in self._jobs and self._jobs[job_id]["status"] != "cancelled":
+                    self._jobs[job_id]["cursor"] = cursor
+                    self._jobs[job_id]["exhausted"] = True
+
+    def submit_discover(self, preset, radius, center, after=None):
+        with self._jobs_lock:
+            if sum(j["status"] in ("queued", "running") for j in self._jobs.values()) >= 8:
+                raise RuntimeError("discovery queue is full")
+            self._next_job += 1
+            job_id = str(self._next_job)
+            self._jobs[job_id] = {"status": "queued", "matches": [], "cursor": after,
+                                  "exhausted": False}
+            while len(self._jobs) > 64:
+                completed = next((key for key, value in self._jobs.items()
+                                  if value["status"] not in ("queued", "running")), None)
+                if completed is None:
+                    break
+                del self._jobs[completed]
+        def run():
+            with self._jobs_lock:
+                if self._jobs[job_id]["status"] == "cancelled":
+                    return
+                self._jobs[job_id]["status"] = "running"
+            try:
+                self._discover_result(preset, radius, center, after, job_id)
+            except Exception as error:
+                with self._jobs_lock:
+                    if self._jobs[job_id]["status"] != "cancelled":
+                        self._jobs[job_id].update(status="failed", error=str(error))
+            else:
+                with self._jobs_lock:
+                    if self._jobs[job_id]["status"] != "cancelled":
+                        self._jobs[job_id]["status"] = "completed"
+        self.jobs.submit(run)
+        return job_id
+
+    def cancel_job(self, job_id):
+        with self._jobs_lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return None
+            if job["status"] in ("queued", "running"):
+                job["status"] = "cancelled"
+            return deepcopy(job)
+
+
+    def job(self, job_id):
+        with self._jobs_lock:
+            return deepcopy(self._jobs[job_id]) if job_id in self._jobs else None
+
+    def focus(self, center):
+        density = stellar_density(math.hypot(*center[:2]) / 1000, center[2])
+        radius = min(MAX_STAR_RADIUS_PC, 20 / max(1, density) ** (1 / 3))
+        candidates = []
+        for _, stars in nearby_sectors(center, radius, MILKY_WAY):
+            candidates.extend((math.dist(center, (r.x_pc, r.y_pc, r.z_pc)), r) for _, r in stars)
+        records = [r for _, r in sorted(candidates, key=lambda x: x[0])[:6]]
+        with self._jobs_lock:
+            self._focus_generation += 1
+            generation = self._focus_generation
+            self._focus_pending = (generation, records)
+            if self._focus_running:
+                return len(records)
+            self._focus_running = True
+        def warm_loop():
+            try:
+                while True:
+                    with self._jobs_lock:
+                        pending = self._focus_pending
+                        self._focus_pending = None
+                        if pending is None:
+                            self._focus_running = False
+                            return
+                    generation, records = pending
+                    for record in records:
+                        with self._jobs_lock:
+                            if generation != self._focus_generation:
+                                break
+                        with self._db_lock, self._atlas() as atlas:
+                            if atlas.model(record.code) is None:
+                                atlas.store_model(record, generate_system_for(record))
+                                atlas.db.commit()
+            except Exception:
+                with self._jobs_lock:
+                    self._focus_running = False
+                raise
+        self.focus_jobs.submit(warm_loop)
+        return len(records)
+
+
+def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(PROTOTYPES), **kwargs)
+
+        def end_headers(self) -> None:
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def _point(self, values):
+            sun = sun_position_pc(MILKY_WAY)
+            def number(key, default, low, high):
+                value = float(values.get(key, default))
+                if not math.isfinite(value) or not low <= value <= high:
+                    raise ValueError(f"{key} must be between {low} and {high}")
+                return value
+            return tuple(number(k, sun[i], -30000, 30000) for i, k in enumerate("xyz"))
+
+        def do_GET(self) -> None:
+            url = urlparse(self.path)
+            if not url.path.startswith("/api/"):
+                return super().do_GET()
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            try:
+                if url.path == "/api/galaxy":
+                    body = server.galaxy()
+                elif url.path == "/api/stars":
+                    body = server.stars(self._point(q), float(q.get("r", 20)))
+                elif url.path == "/api/discoveries":
+                    body = server.discoveries(q.get("preset", "interesting"), self._point(q), float(q.get("r", 30)))
+                elif url.path.startswith("/api/system/"):
+                    body = server.system(unquote(url.path[len("/api/system/"):]))
+                elif url.path == "/api/systems":
+                    body = server.systems()
+                elif url.path == "/api/bodies":
+                    gravity = q.get("gravity_g")
+                    if gravity is None and "tolerance" in q:
+                        raise ValueError("tolerance requires gravity_g")
+                    body = server.bodies(gravity, q.get("tolerance", 0.15), q.get("atmosphere"), q.get("water"))
+                elif url.path.startswith("/api/jobs/"):
+                    body = server.job(unquote(url.path[len("/api/jobs/"):]))
+                    if body is None:
+                        return self._json({"error": "job not found"}, 404)
+                elif url.path == "/api/find":
+                    return self._json({"error": "search requires POST /api/discover"}, 405)
+                else:
+                    return self._json({"error": "unknown endpoint"}, 404)
+            except (KeyError, ValueError, SystemExit) as error:
+                return self._json({"error": str(error)}, 400)
+            except Exception as error:
+                return self._json({"error": str(error)}, 500)
+            self._json(body)
+
+        def do_DELETE(self) -> None:
+            url = urlparse(self.path)
+            if not url.path.startswith("/api/jobs/"):
+                return self._json({"error": "unknown endpoint"}, 404)
+            body = server.cancel_job(unquote(url.path[len("/api/jobs/"):]))
+            if body is None:
+                return self._json({"error": "job not found"}, 404)
+            self._json(body)
+
+        def do_POST(self) -> None:
+            url = urlparse(self.path)
+            if url.path not in ("/api/discover", "/api/focus"):
+                return self._json({"error": "unknown endpoint"}, 404)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                if not isinstance(payload, dict):
+                    raise ValueError("JSON body must be an object")
+                preset = payload.get("preset")
+                if url.path == "/api/discover":
+                    if preset not in PRESETS:
+                        raise ValueError(f"unknown preset; one of {sorted(PRESETS)}")
+                    radius = float(payload.get("r", 30))
+                    if not 0.1 <= radius <= 100:
+                        raise ValueError("r is out of range")
+                    center = self._point(payload)
+                    after = payload.get("after")
+                    if after is not None and (
+                        not isinstance(after, dict) or "distance_pc" not in after or "code" not in after
+                        or not isinstance(after["code"], str)
+                        or not isinstance(after["distance_pc"], (int, float))
+                        or not math.isfinite(after["distance_pc"]) or after["distance_pc"] < 0
+                    ):
+                        raise ValueError("after must contain a finite nonnegative distance_pc and code")
+                    body = {"id": server.submit_discover(preset, radius, center, after)}
+                else:
+                    body = {"queued": server.focus(self._point(payload))}
+            except (KeyError, ValueError, TypeError, json.JSONDecodeError) as error:
+                return self._json({"error": str(error)}, 400)
+            except RuntimeError as error:
+                return self._json({"error": str(error)}, 503)
+            except Exception as error:
+                return self._json({"error": str(error)}, 500)
+            self._json(body, 202 if url.path == "/api/discover" else 200)
+
+        def _json(self, body: dict, status: int = 200) -> None:
+            data = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, fmt: str, *args) -> None:  # quiet except errors
+            if len(args) > 1 and str(args[1]).startswith(("4", "5")):
+                super().log_message(fmt, *args)
+
+    return Handler
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="galactic.serve")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--workers", type=int, default=min(4, max(1, (os.cpu_count() or 2) - 1)))
+    args = parser.parse_args(argv)
+    server = GalaxyServer(args.workers)
+    httpd = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(server))
+    print(f"galactic: http://127.0.0.1:{args.port}/galaxy-view.html  (atlas {default_path()})", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+        if server.pool:
+            server.pool.shutdown(cancel_futures=True)
+        server.jobs.shutdown(wait=False, cancel_futures=True)
+        server.focus_jobs.shutdown(wait=False, cancel_futures=True)
+
+
+if __name__ == "__main__":
+    main()

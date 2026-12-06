@@ -100,6 +100,52 @@ doc; volume and page are given where confirmed, otherwise title and venue.
   and atmosphere. *Nature* 506, 307. Used in: `atmospheres.py` (oxygenation delay).
 - **Sudarsky, D., Burrows, A. & Pinto, P. (2000).** Albedo and Reflection Spectra of Extrasolar Giant
   Planets. *ApJ* 538, 885. Used in: `surface.py` (giant-planet classes).
+- **Mellon, M. T. & Jakosky, B. M. (1993).** Geographic variations in the thermal and water budgets of
+  Martian permafrost. *Journal of Geophysical Research* 98, 3345. Used in: `climate.py` (Mars-like
+  water frost stability).
+- **Schorghofer, N. & Aharonson, O. (2005).** Stability and exchange of subsurface ice on Mars. *Journal
+  of Geophysical Research* 110, E05003. Used in: `climate.py` (Mars-like water frost stability).
+- **Watson, K., Murray, B. C. & Brown, H. (1961).** The behavior of volatiles on the lunar surface.
+  *Journal of Geophysical Research* 66, 3033. Used in: `climate.py` (airless cold traps).
+- **Plaut, J. J., et al. (2007).** Subsurface radar sounding of the South Polar Layered Deposits of Mars.
+  *Science* 316, 92. Used in: `catalog.py` (Mars water inventory).
+- **Phillips, R. J., et al. (2008).** Mars north polar deposits: stratigraphy, age, and geodynamical
+  evolution. *Science* 320, 1182. Used in: `catalog.py` (Mars water inventory).
+- **Grima, C., et al. (2009).** North polar deposits of Mars: high-resolution radar mapping. *Geophysical
+  Research Letters* 36, L03203. Used in: `catalog.py` (Mars water inventory).
+
+
+## Giant-atmosphere weather morphology
+
+- **Rhines, P. B. (1975).** Waves and turbulence on a beta-plane. *Journal of Fluid Mechanics*
+  69, 417–443. https://doi.org/10.1017/S0022112075001504. Used in: `surface.py` (`L_R ≈
+  sqrt(U/beta)` band-scale trend). The implementation uses a sampled wind proxy and explicitly
+  does not claim a fluid simulation or a universal band count.
+- **Showman, A. P., Tan, X. & Parmentier, V. (2020).** Atmospheric Dynamics of Hot Giant
+  Planets and Brown Dwarfs. *Space Science Reviews* 216, 139.
+  https://doi.org/10.1007/s11214-020-00758-8. Used in: `surface.py`: rotation/forcing
+  regimes, km/s winds and broader flow scales for hot locked giants. The specific wind
+  distribution, morphology conversion factor and storm counts are procedural priors.
+- **Irwin, P. G. J., et al. (2024).** Modelling the seasonal cycle of Uranus's colour and
+  magnitude, and comparison with Neptune. *MNRAS* 527, 11521–11538.
+  https://academic.oup.com/mnras/article/527/4/11521/7511973. Used in: `surface.py` /
+  `render-core.js`: restrained methane-world colours rather than exaggerated deep blue.
+  RGB swatches, aerosol tint, isolated rusty belts and vortex chromophore amounts are
+  illustrative, not measured spectra or identification of the still-uncertain red pigment.
+
+## Giant interiors and structure
+
+- **Guillot, T. (2005).** The interiors of giant planets: models and outstanding questions. *Annual Review
+  of Earth and Planetary Sciences* 33, 493–530. https://doi.org/10.1146/annurev.earth.33.092203.
+  Used in: `surface.py` (`derive_giant_structure`): hydrogen-helium interiors and metallic-hydrogen
+  pressure scales.
+- **Helled, R., Nettelmann, N. & Guillot, T. (2020).** Uranus and Neptune: Origin, Evolution and
+  Internal Structure. *Space Science Reviews* 216, 38. https://doi.org/10.1007/s11214-020-00663-0.
+  Used in: `surface.py` (`derive_giant_structure`): ionic water-ammonia envelopes and envelope-base
+  radius prior for ice giants.
+- **Nettelmann, N., Becker, A., Holst, B. & Redmer, R. (2012).** Jupiter models with improved hydrogen
+  equation of state. *The Astrophysical Journal* 750, 52. https://doi.org/10.1088/0004-637X/750/1/52.
+  Used in: `surface.py` (`derive_giant_structure`): giant-planet interior pressure and core priors.
 
 ## Orbits, tides and moons
 

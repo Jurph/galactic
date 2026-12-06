@@ -112,11 +112,23 @@ def _rotator_profiles(
     obliquity = min(axial_tilt_deg, 180 - axial_tilt_deg)
     declinations = [math.degrees(math.asin(math.sin(math.radians(obliquity)) * math.sin(2 * math.pi * k / _SEASONS)))
                     for k in range(_SEASONS)]
+    # daily_insolation, inlined with each latitude's and season's trig computed once (this loop is
+    # most of a system's generation time). Same operations in the same order: identical results.
+    seasons = [(math.sin(dec), math.cos(dec), math.tan(dec)) for dec in map(math.radians, declinations)]
     scale = mean_k * 4 ** 0.25
     annual, coldest = [], []
-    for lat in angles:
-        temps = [max(NIGHT_FLOOR_K, scale * ((1 - redistribution) * daily_insolation(lat, d) + redistribution / 4) ** 0.25)
-                 for d in declinations]
+    for latitude in angles:
+        lat = math.radians(max(-89.9, min(89.9, latitude)))
+        sin_lat, cos_lat, minus_tan_lat = math.sin(lat), math.cos(lat), -math.tan(lat)
+        temps = []
+        for sin_dec, cos_dec, tan_dec in seasons:
+            x = minus_tan_lat * tan_dec
+            if x >= 1:
+                q = 0.0  # polar night
+            else:
+                h0 = math.pi if x <= -1 else math.acos(x)
+                q = (h0 * sin_lat * sin_dec + cos_lat * cos_dec * math.sin(h0)) / math.pi
+            temps.append(max(NIGHT_FLOOR_K, scale * ((1 - redistribution) * q + redistribution / 4) ** 0.25))
         annual.append(sum(temps) / len(temps))
         coldest.append(min(temps))
     return tuple(annual), tuple(coldest)
@@ -166,8 +178,13 @@ def derive_climate(
     tau = greenhouse_optical_depth(atmosphere, composition, equilibrium_temperature_k) if one_bar_temperature_k is None else 0.0
     mean = surface_temperature_k(equilibrium_temperature_k, tau) if one_bar_temperature_k is None else one_bar_temperature_k
     redistribution = heat_redistribution(atmosphere.surface_pressure_bar)
-    angles, annual, coldest, _ = temperature_profiles(mean, redistribution, locked_to_star, axial_tilt_deg, PROFILE_STEP_DEG)
-    _, fine, fine_coldest, weights = temperature_profiles(mean, redistribution, locked_to_star, axial_tilt_deg, _FINE_STEP_DEG)
+    fine_angles, fine, fine_coldest, weights = temperature_profiles(
+        mean, redistribution, locked_to_star, axial_tilt_deg, _FINE_STEP_DEG)
+    if locked_to_star:  # normalised over its own grid, so the export profile is computed separately
+        angles, annual, coldest, _ = temperature_profiles(mean, redistribution, True, axial_tilt_deg, PROFILE_STEP_DEG)
+    else:  # every 5° latitude is on the 0.5° grid, so the export profile is a subsample
+        stride = round(PROFILE_STEP_DEG / _FINE_STEP_DEG)
+        angles, annual, coldest = fine_angles[::stride], fine[::stride], fine_coldest[::stride]
 
     boil = water_boiling_point_k(atmosphere.surface_pressure_bar)
     frost = co2_frost_point_k(atmosphere)
@@ -177,13 +194,30 @@ def derive_climate(
 
     water = composition.water_coverage if solid_surface else 0.0
     ocean = ice = 0.0
+    ice_line = None
     phase = "none"
-    if water > 0.01:
-        frozen = area(lambda t: t < WATER_FREEZE_K)  # permanent ice: annual mean below freezing
+    if water > TRACE_FRACTION:
         liquid = area(lambda t: WATER_FREEZE_K <= t < boil) if boil is not None else 0.0
         ocean = water * liquid
-        # With an atmosphere, frozen regions also snow over land; without one, only basins freeze.
-        ice = frozen if atmosphere.present else water * frozen
+        # Ice stability depends on the pressure regime: liquid-water freezing above the
+        # triple point, the Mars-like frost point below it, and cold traps without air.
+        if atmosphere.surface_pressure_bar >= WATER_TRIPLE_POINT_BAR:
+            ice_threshold = WATER_FREEZE_K
+        elif atmosphere.present:
+            ice_threshold = 198.0
+        else:
+            ice_threshold = 110.0
+        stable = [(t, w) for t, w in zip(fine, weights) if t < ice_threshold]
+        stable.sort(key=lambda tw: tw[0])
+        available = sum(w for _, w in stable)
+        target = min(available, water * sum(weights))
+        covered = 0.0
+        for temperature, weight in stable:
+            if covered >= target:
+                break
+            covered += min(weight, target - covered)
+            ice_line = temperature
+        ice = covered / sum(weights) if weights else 0.0
         if ocean > TRACE_FRACTION and ice > TRACE_FRACTION:
             phase = "liquid+ice"
         elif ocean > TRACE_FRACTION:
@@ -203,6 +237,7 @@ def derive_climate(
         profile_coldest_k=coldest,
         water_boiling_point_k=boil,
         co2_frost_point_k=frost,
+        ice_line_k=ice_line,
         water_phase=phase,
         ocean_fraction=ocean,
         ice_cover_fraction=ice,

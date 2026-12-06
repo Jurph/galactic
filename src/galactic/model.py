@@ -91,6 +91,7 @@ class Climate:
     profile_coldest_k: tuple[float, ...]  # coldest season (seasonal frost); equals profile_k when star-locked
     water_boiling_point_k: float | None  # None below water's triple-point pressure
     co2_frost_point_k: float | None  # None without a CO2 atmosphere
+    ice_line_k: float | None  # warmest annual-mean temperature still covered by water ice
     water_phase: WaterPhase
     ocean_fraction: float  # liquid surface water, fraction of total area
     ice_cover_fraction: float  # water ice/snow (caps, sea ice), fraction of total area
@@ -138,6 +139,31 @@ class Sky:
 
 
 @dataclass(frozen=True, slots=True)
+class GiantVortex:
+    """A deliberately phenomenological cloud vortex for rendering (not a fluid simulation)."""
+
+    latitude_deg: float  # planetocentric latitude; renderer may wrap longitude
+    longitude_deg: float  # body-fixed longitude
+    radius_deg: float  # minor angular radius
+    aspect_ratio: float  # longitudinal/tangent ellipse major/minor
+    strength: float  # signed rotational warp, -1..1
+    chromophore: float  # rust-like chromophore relative to background, 0..1
+
+
+@dataclass(frozen=True, slots=True)
+class GiantStructure:
+    """Derived interior scales referenced to the 1-bar level."""
+
+    scale_height_km: float
+    upper_atmosphere_km: float
+    envelope_transition: Literal["metallic_hydrogen", "ionic_ocean"]
+    transition_depth_km: float
+    transition_pressure_gpa: float
+    core_radius_km: float
+    core_material: Literal["rock", "rock_iron"]  # the dense core under the fluid layers
+
+
+@dataclass(frozen=True, slots=True)
 class GiantAtmosphere:
     sudarsky_class: SudarskyClass
     methane_absorption: float  # 0..1, reddening removed → blue
@@ -145,7 +171,15 @@ class GiantAtmosphere:
     thermal_glow: float  # 0..1, visible night-side emission of very hot giants
     internal_temperature_k: float  # leftover heat of formation; T_eff⁴ = T_eq⁴ + T_int⁴
     effective_temperature_k: float
-
+    band_count: float  # full south-to-north band count (rendering morphology)
+    band_contrast: float  # 0..1
+    band_waviness: float  # 0..1
+    cloud_tint_rgb: tuple[float, float, float]  # bounded illustrative reflectance palette
+    belt_latitude_deg: float
+    belt_width_deg: float  # >0
+    belt_strength: float  # 0..1
+    vortices: tuple[GiantVortex, ...]  # maximum four
+    structure: GiantStructure
 
 @dataclass(frozen=True, slots=True)
 class Illumination:

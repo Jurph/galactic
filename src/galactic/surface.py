@@ -1,12 +1,11 @@
 """Surfaces and giant atmospheres: what composition and climate look like from orbit."""
 
-from __future__ import annotations
-
 import math
+from dataclasses import replace
 
 from .bombardment import CraterRecord, max_basin_km
 from .climate import OXIDIZING_ATMOSPHERES
-from .model import Atmosphere, Climate, Composition, GiantAtmosphere, Sky, Surface
+from .model import Atmosphere, Climate, Composition, GiantAtmosphere, GiantStructure, GiantVortex, Sky, SudarskyClass, Surface
 from .procgen import SeededRandom
 
 EARTH_GRAVITY = 9.81
@@ -108,10 +107,157 @@ def _smooth(edge0: float, edge1: float, x: float) -> float:
 JUPITER_INTERNAL_K = 100.0
 ONE_BAR_OVER_EFFECTIVE = 1.33  # 1-bar temperature / T_eff for Sol's giants (1.22–1.41)
 
+_BOLTZMANN = 1.380649e-23
+_HYDROGEN_MASS = 1.6735575e-27
+_GRAVITATIONAL = 6.67430e-11
+_EARTH_MASS_KG = 5.972e24
+_MU_GIANT = 2.3
+_METALLIC_TRANSITION_PA = 1.5e11
+
+
+def _n1_transition_fraction(central_pressure_pa: float, transition_pressure_pa: float) -> float:
+    """Radius fraction where an n=1 polytrope reaches the requested pressure."""
+    ratio = min(1.0, max(0.0, transition_pressure_pa / central_pressure_pa)) ** 0.5
+    if ratio >= 1.0:
+        return 0.0
+    low, high = 1e-9, math.pi - 1e-9
+    for _ in range(60):
+        mid = (low + high) / 2
+        if math.sin(mid) / mid > ratio:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / (2 * math.pi)
+
+
+def derive_giant_structure(
+    *, type_code: str, mass_kg: float, radius_km: float, surface_gravity_m_s2: float,
+    effective_temperature_k: float,
+) -> GiantStructure:
+    """Derive atmospheric and interior scales without random draws.
+
+    The envelope uses an n=1 polytrope, P/Pc=(sin ξ/ξ)^2, with
+    Pc=πGM²/(8R⁴). This gives a stable order-of-magnitude pressure profile.
+    """
+    if mass_kg <= 0 or radius_km <= 0 or surface_gravity_m_s2 <= 0 or effective_temperature_k <= 0:
+        raise ValueError("giant structure inputs must be positive")
+    scale_height_km = _BOLTZMANN * (effective_temperature_k * ONE_BAR_OVER_EFFECTIVE) / (
+        _MU_GIANT * _HYDROGEN_MASS * surface_gravity_m_s2
+    ) / 1000.0
+    # Isothermal approximation from 1 bar to 1 microbar: Δz = H ln(10⁶).
+    upper_atmosphere_km = scale_height_km * math.log(1e6)
+    radius_m = radius_km * 1000.0
+    if type_code == "IG":
+        transition = "ionic_ocean"
+        transition_fraction = 0.80
+        transition_pressure_pa = 1.0e11
+        core_mass_kg = 0.12 * mass_kg
+        core_density = 5500.0  # silicate rock (Helled et al. 2020)
+        core_material = "rock"
+    else:
+        transition = "metallic_hydrogen"
+        transition_fraction = _n1_transition_fraction(
+            math.pi * _GRAVITATIONAL * mass_kg**2 / (8.0 * radius_m**4), _METALLIC_TRANSITION_PA
+        )
+        transition_pressure_pa = _METALLIC_TRANSITION_PA
+        # A compact-core prior: ~10 M⊕ for Jupiter, ~18 M⊕ for Saturn.
+        core_mass_earth = min(18.0, max(10.0, 10.0 + 8.0 * (1.0 - mass_kg / JUPITER_MASS_KG)))
+        core_mass_kg = core_mass_earth * _EARTH_MASS_KG
+        core_density = 8000.0  # rock and iron under metallic-hydrogen pressure
+        core_material = "rock_iron"
+    core_radius_km = (3.0 * core_mass_kg / (4.0 * math.pi * core_density)) ** (1.0 / 3.0) / 1000.0
+    # Core mass and density are priors; gravity data permit dilute cores.
+    return GiantStructure(
+        scale_height_km=scale_height_km,
+        upper_atmosphere_km=upper_atmosphere_km,
+        envelope_transition=transition,
+        transition_depth_km=radius_km * (1.0 - transition_fraction),
+        transition_pressure_gpa=transition_pressure_pa / 1e9,
+        core_radius_km=core_radius_km,
+        core_material=core_material,
+    )
+
+
+def derive_giant_weather(
+    *, sudarsky_class: SudarskyClass, methane_absorption: float, chromophore_haze: float,
+    thermal_glow: float, internal_temperature_k: float, effective_temperature_k: float,
+    radius_km: float, rotation_period_hours: float, tidally_locked: bool, seed: int,
+    structure: GiantStructure,
+) -> GiantAtmosphere:
+    """Rhines-scale morphology, not a circulation solver or predicted RGB spectrum.
+
+    Rhines (1975), Showman et al. (2020): rotation, wind speed and forcing constrain
+    flow scales, not the number/colour of visible storms. All sampled speeds, RGB
+    swatches, belt widths and vortex probabilities below are explicit visual priors.
+    Irwin et al. (2024): methane/aerosol worlds are pale blue-green, not neon blue.
+    The separate seed stream preserves every existing architecture/thermal draw.
+    """
+    rng = SeededRandom(seed, "giant-weather")
+    radius_m = radius_km * 1000
+    omega = 2 * math.pi / (abs(rotation_period_hours) * 3600)
+    heat = min(1.0, (internal_temperature_k / effective_temperature_k) ** 4)
+    teq = max(0.0, effective_temperature_k**4 - internal_temperature_k**4) ** 0.25
+    daynight = _smooth(400, 1400, teq) if tidally_locked else 0.0
+    # Unresolved wind prior: tens/hundreds m/s for cool giants, km/s when hot and
+    # locked. Not an empirical heat-to-wind calibration (Showman et al. 2020).
+    wind = math.exp(rng.uniform(math.log(60), math.log(350))) * (1 + 7 * daynight)
+    beta = 2 * omega * math.cos(math.pi / 4) / radius_m
+    rhines = math.sqrt(wind / beta)
+    bands = min(40.0, max(2.0, 2 * radius_m / rhines))
+    contrast = rng.uniform(0.12, 0.75) * (0.45 + 0.55 * math.sqrt(heat))
+    if sudarsky_class in ("III", "IV"):
+        contrast *= 0.3
+    waviness = rng.uniform(0.1, 0.65) * (1 + 0.4 * daynight)
+    # Illustrative reflectance families, not measured RGB (Sudarsky 2000).
+    swatches = {"I": (0.88, 0.82, 0.68), "II": (0.87, 0.90, 0.91),
+                "III": (0.27, 0.43, 0.62), "IV": (0.25, 0.22, 0.20),
+                "V": (0.62, 0.57, 0.52)}
+    whiten = rng.uniform(0.0, 0.45)
+    base = tuple(c * (1 - whiten) + 0.94 * whiten for c in swatches[sudarsky_class])
+    methane, haze = methane_absorption, chromophore_haze
+    tint = tuple(c * (1 - methane) + m * methane for c, m in zip(base, (0.48, 0.74, 0.77)))
+    # Aerosol chemistry is not uniquely known: correlated warm tint, not random RGB.
+    aerosol = rng.uniform(0.0, 0.4) * haze * (1 - methane)
+    tint = tuple(c * (1 - aerosol) + m * aerosol for c, m in zip(tint, (0.72, 0.48, 0.27)))
+    equatorial = daynight > 0.5 or rng.uniform(0, 1) < 0.35
+    belt_lat = rng.uniform(-8, 8) if equatorial else rng.uniform(-55, 55)
+    belt_width = rng.uniform(12, 28) if equatorial else rng.uniform(3, 10)
+    belt_strength = rng.uniform(0.2, 0.85) if rng.uniform(0, 1) < 0.65 else 0.0
+    vortices = []
+    # Balanced vortices avoid the equator; equatorial whorls live in the belt.
+    # Counts, shapes and visibility are priors, not a universal storm frequency law.
+    count = rng.randint(0, 4) if rng.uniform(0, 1) < 0.7 * (1 - 0.6 * daynight) else 0
+    for _ in range(count):
+        latitude = (-1 if rng.uniform(0, 1) < 0.5 else 1) * rng.uniform(12, 62)
+        radius = rng.uniform(2.5, min(10.0, 45 / math.sqrt(bands)))
+        vortices.append(GiantVortex(
+            latitude_deg=latitude, longitude_deg=rng.uniform(-180, 180),
+            radius_deg=radius, aspect_ratio=rng.uniform(1.3, 2.8),
+            strength=(-1 if latitude > 0 else 1) * rng.uniform(0.5, 1.0),
+            chromophore=rng.uniform(0.1, 0.95),
+        ))
+    return GiantAtmosphere(
+        sudarsky_class=sudarsky_class, methane_absorption=methane,
+        chromophore_haze=haze, thermal_glow=thermal_glow,
+        internal_temperature_k=internal_temperature_k, effective_temperature_k=effective_temperature_k,
+        band_count=bands, band_contrast=contrast, band_waviness=waviness, cloud_tint_rgb=tint,
+        belt_latitude_deg=belt_lat, belt_width_deg=belt_width, belt_strength=belt_strength,
+        vortices=tuple(vortices), structure=structure,
+    )
+
 
 def derive_giant(
-    rng: SeededRandom, type_code: str, equilibrium_temperature_k: float, composition: Composition,
-    mass_kg: float, age_years: float,
+    rng: SeededRandom,
+    type_code: str,
+    equilibrium_temperature_k: float,
+    composition: Composition,
+    mass_kg: float,
+    age_years: float,
+    *,
+    radius_km: float,
+    rotation_period_hours: float,
+    tidally_locked: bool,
+    weather_seed: int,
 ) -> tuple[GiantAtmosphere, Sky]:
     teq = equilibrium_temperature_k
     _, cls, cloud, coverage = next(row for row in SUDARSKY_CLASSES if teq < row[0])
@@ -119,12 +265,20 @@ def derive_giant(
     methane = (1.0 if composition.has_methane else 0.0) * _smooth(80, 40, teq) * (1.0 if type_code == "IG" else 0.6)
     internal = (JUPITER_INTERNAL_K * (mass_kg / JUPITER_MASS_KG) ** 0.3 * (age_years / 4.6e9) ** -0.3
                 * rng.uniform(0.6, 1.35))
-    giant = GiantAtmosphere(
+    effective = (teq**4 + internal**4) ** 0.25
+    structure = derive_giant_structure(
+        type_code=type_code, mass_kg=mass_kg, radius_km=radius_km,
+        surface_gravity_m_s2=_GRAVITATIONAL * mass_kg / (radius_km * 1000.0) ** 2,
+        effective_temperature_k=effective,
+    )
+    giant = derive_giant_weather(
         sudarsky_class=cls,
         methane_absorption=methane,
         chromophore_haze=min(1.0, 3 * (composition.organic_haze + composition.carbon)),
         thermal_glow=_smooth(900, 1800, teq),
         internal_temperature_k=internal,
-        effective_temperature_k=(teq**4 + internal**4) ** 0.25,
+        effective_temperature_k=effective,
+        radius_km=radius_km, rotation_period_hours=rotation_period_hours,
+        tidally_locked=tidally_locked, seed=weather_seed, structure=structure,
     )
     return giant, Sky(cloud_type=cloud, cloud_coverage=coverage)

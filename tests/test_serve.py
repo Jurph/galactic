@@ -1,0 +1,218 @@
+"""Regression tests for bounded, persisted discovery jobs."""
+
+import json
+import threading
+import time
+from dataclasses import replace
+
+import pytest
+
+import galactic.serve as serve
+from galactic.atlas import Atlas, BodySummary, nearby_sectors
+from galactic.galaxy import MILKY_WAY
+from galactic.generate import generate_system_for
+from galactic.serve import GalaxyServer
+from galactic.stars import StarRecord, sun_position_pc
+
+
+@pytest.fixture
+def isolated_atlas(monkeypatch, tmp_path):
+    monkeypatch.setattr(serve, "Atlas", lambda: Atlas(tmp_path / "server.sqlite"))
+
+
+def _record():
+    return next(record for _, stars in nearby_sectors(sun_position_pc(), 4, MILKY_WAY)
+                for _, record in stars)
+
+
+@pytest.fixture(scope="module")
+def template():
+    return generate_system_for(_record())
+
+
+@pytest.fixture
+def network(monkeypatch, isolated_atlas, template):
+    """Real SQLite/models, controlled generation; overlapping sector distance ranges."""
+    records = [StarRecord(f"test-{i}", (0, 0, 0), float(i), 0, 0, 1, 4, 0, i)
+               for i in range(1, 21)]
+    monkeypatch.setattr(serve, "nearby_sectors", lambda *args: iter([
+        (0, [(r.x_pc, r) for r in records[::2]]),
+        (2, [(r.x_pc, r) for r in records[1::2]]),
+    ]))
+    body = BodySummary("molten world", "planet", None, "TE", "N2", 1, 1800,
+                       0, 0.5, False, 0, 3000, 0.5, None, False)
+    monkeypatch.setattr(serve, "summarize", lambda system: [body])
+    calls = []
+    def generate(record):
+        calls.append(record.code)
+        return replace(template, name=record.code, seed=record.seed)
+    monkeypatch.setattr(serve, "generate_system_for", generate)
+    return records, calls, generate
+
+
+def _wait(server, job_id):
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        job = server.job(job_id)
+        if job["status"] in {"completed", "failed", "cancelled"}:
+            return job
+        time.sleep(0.01)
+    raise AssertionError("job did not finish")
+
+
+def _close(server):
+    server.jobs.shutdown(wait=True, cancel_futures=True)
+    server.focus_jobs.shutdown(wait=True, cancel_futures=True)
+    if server.pool:
+        server.pool.shutdown(cancel_futures=True)
+
+
+def test_discovery_failure_is_reported(monkeypatch, network):
+    def fail(record):
+        raise RuntimeError("generation failed")
+    monkeypatch.setattr(serve, "generate_system_for", fail)
+    server = GalaxyServer(1)
+    try:
+        job = _wait(server, server.submit_discover("magma", 30, (0, 0, 0)))
+        assert job["status"] == "failed"
+        assert job["error"] == "generation failed"
+    finally:
+        _close(server)
+
+
+def test_partial_results_are_visible_before_completion(monkeypatch, network):
+    records, calls, generate = network
+    entered, release = threading.Event(), threading.Event()
+    def blocked_second(record):
+        if record == records[1]:
+            entered.set()
+            assert release.wait(5)
+        return generate(record)
+    monkeypatch.setattr(serve, "generate_system_for", blocked_second)
+    server = GalaxyServer(1)
+    try:
+        job_id = server.submit_discover("magma", 30, (0, 0, 0))
+        assert entered.wait(5), "second generation never started"
+        partial = server.job(job_id)
+        assert partial["status"] == "running"
+        assert [row["code"] for row in partial["matches"]] == [records[0].code]
+        partial["matches"].clear()
+        assert server.job(job_id)["matches"], "response mutation changed the live job"
+        assert server.discoveries("magma", (0, 0, 0), 30)["matches"][0]["code"] == records[0].code
+        server.cancel_job(job_id)
+    finally:
+        release.set()
+        _close(server)
+
+
+def test_generation_budget_continues_across_overlapping_sectors(network):
+    records, calls, _ = network
+    server = GalaxyServer(1)
+    try:
+        first = _wait(server, server.submit_discover("magma", 30, (0, 0, 0)))
+        assert first["status"] == "completed"
+        assert calls == [r.code for r in records[:16]]
+        assert not first["exhausted"]
+        second = _wait(server, server.submit_discover("magma", 30, (0, 0, 0), first["cursor"]))
+        assert second["status"] == "completed"
+        assert second["exhausted"]
+        assert calls == [r.code for r in records]
+        assert [r["code"] for r in first["matches"] + second["matches"]] == calls
+        cached = _wait(server, server.submit_discover("magma", 30, (0, 0, 0)))
+        assert cached["exhausted"] and len(cached["matches"]) == 20
+        assert calls == [r.code for r in records], "cache reads consumed generation or regenerated worlds"
+    finally:
+        _close(server)
+
+
+def test_cancelled_discovery_starts_no_next_generation(monkeypatch, network):
+    records, calls, generate = network
+    entered, release = threading.Event(), threading.Event()
+    def blocked(record):
+        entered.set()
+        assert release.wait(5)
+        return generate(record)
+    monkeypatch.setattr(serve, "generate_system_for", blocked)
+    server = GalaxyServer(1)
+    try:
+        job_id = server.submit_discover("magma", 30, (0, 0, 0))
+        assert entered.wait(5)
+        assert server.cancel_job(job_id)["status"] == "cancelled"
+        release.set()
+        server.jobs.shutdown(wait=True)
+        assert calls == [records[0].code]
+        assert server.job(job_id)["status"] == "cancelled"
+        assert server.discoveries("magma", (0, 0, 0), 30)["matches"][0]["code"] == records[0].code
+    finally:
+        release.set()
+        _close(server)
+
+
+def test_known_discoveries_reload_without_generation(monkeypatch, network):
+    server = GalaxyServer(1)
+    try:
+        completed = _wait(server, server.submit_discover("magma", 30, (0, 0, 0)))
+        expected = completed["matches"]
+        assert expected
+    finally:
+        _close(server)
+    def unexpected_generation(record):
+        raise AssertionError("loading known discoveries generated another system")
+    monkeypatch.setattr(serve, "generate_system_for", unexpected_generation)
+    reopened = GalaxyServer(1)
+    try:
+        restored = reopened.discoveries("magma", (0, 0, 0), 30)["matches"]
+        assert restored == expected
+        assert reopened.discoveries("oxygen-desert", (0, 0, 0), 30)["matches"] == []
+    finally:
+        _close(reopened)
+
+
+def test_full_model_is_reused_and_listed(monkeypatch, isolated_atlas):
+    record = _record()
+    server = GalaxyServer(1)
+    try:
+        model = server.system(record.code)
+        def unexpected_generation(record):
+            raise AssertionError("cached system was regenerated")
+        monkeypatch.setattr(serve, "generate_system_for", unexpected_generation)
+        assert server.system(record.code) == json.loads(json.dumps(model))
+        listed = server.systems()["systems"]
+        assert listed[0]["code"] == record.code
+        assert listed[0]["planet_count"] == len(model["planets"])
+        assert "planets" not in listed[0]
+    finally:
+        _close(server)
+
+def test_system_library_metadata_comes_from_body_summaries(monkeypatch, isolated_atlas, template):
+    record = _record()
+    wet = BodySummary("ocean", "planet", None, "TE", "N2", 1, 280,
+                      0.5, 0, False, 0, 6000, 1, None, False)
+    summaries = [
+        wet,
+        replace(wet, name="wet captive", kind="moon", parent="ocean", type_code="I", origin="captured"),
+        replace(wet, name="lava", type_code="SI", ocean_fraction=0, melt_fraction=0.8, ring_optical_depth=0.2),
+        replace(wet, name="belt", type_code="AB", ocean_fraction=0),
+    ]
+    atlas = serve.Atlas()
+    try:
+        atlas.store_model(record, template, summaries)
+        atlas.db.commit()
+    finally:
+        atlas.db.close()
+    def unexpected_generation(record):
+        raise AssertionError("listing metadata must not generate a system")
+    monkeypatch.setattr(serve, "generate_system_for", unexpected_generation)
+    server = GalaxyServer(1)
+    try:
+        listed = server.systems()["systems"][0]
+        assert listed["total_bodies"] == 3
+        assert listed["variety"] == 3
+        assert listed["habitable_worlds"] == 2
+        assert listed["asteroid_belt"]
+        assert listed["opaque_rings"]
+        assert listed["captured_moons"]
+        assert listed["molten_worlds"]
+        assert "planets" not in listed
+    finally:
+        _close(server)

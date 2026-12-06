@@ -1,0 +1,443 @@
+<!doctype html>
+<!--
+  PROTOTYPE · System Browser: choose a system, survey its worlds, decide where to go next.
+  Shares render-core.js with the sandbox and the system view. Rendering settings live in the sandbox.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>galactic · System Browser</title>
+<style>
+  :root { --bg:#07080c; --panel:#10131b; --line:#232838; --fg:#c9d1e4; --dim:#7c859c; --acc:#6fd3ff; --side:360px; }
+  .tabs { display:flex; gap:4px; margin-bottom:8px; } .tabs button[aria-selected="true"] { border-color:var(--acc); color:var(--acc); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:12px/1.4 "Consolas","Lucida Console",monospace;
+         display:grid; grid-template-columns:var(--side) 6px 1fr; height:100vh; overflow:hidden; }
+  aside { background:var(--panel); overflow-y:auto; padding:10px 12px 40px; min-width:0; }
+  #resizer { background:var(--line); cursor:col-resize; }
+  #resizer:hover, #resizer:focus-visible, #resizer.dragging { background:var(--acc); outline:none; }
+  main { overflow-y:auto; padding:12px 16px 40px; min-width:0; }
+  h1 { font-size:13px; color:var(--acc); margin:2px 0 10px; letter-spacing:1px; }
+  h2 { font-size:15px; margin:0; color:#fff; }
+  h3 { font-size:12px; margin:12px 0 4px; color:var(--acc); }
+  fieldset { border:1px solid var(--line); margin:8px 0; padding:6px 8px; }
+  legend { color:var(--dim); padding:0 4px; }
+  label { display:block; margin:3px 0; }
+  input, select, button { font:inherit; color:var(--fg); background:#0b0d13; border:1px solid var(--line); }
+  input[type=search], select { width:100%; padding:3px 5px; }
+  input[type=number] { width:72px; padding:2px 4px; }
+  .inline { display:flex; gap:10px; flex-wrap:wrap; }
+  .inline label { display:inline-flex; gap:4px; align-items:center; margin:2px 0; }
+  .range { display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px; margin:4px 0; }
+  button { background:#1a2030; padding:3px 8px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  #resultInfo { color:var(--dim); margin:8px 0 4px; }
+  #results { list-style:none; padding:0; margin:0; }
+  #results button { display:block; width:100%; text-align:left; padding:5px 6px; margin:0 0 3px; line-height:1.35; }
+  #results button[aria-current="true"] { border-color:var(--acc); background:#132033; }
+  #results .meta { color:var(--dim); font-size:11px; }
+  a { color:var(--acc); }
+  #systemHead { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
+  #systemSummary { color:var(--dim); margin-bottom:10px; }
+  #links { display:flex; gap:14px; }
+  #hero { display:grid; grid-template-columns:minmax(320px, 640px) minmax(320px, 1fr); gap:16px; align-items:start; }
+  #heroCanvas { width:100%; aspect-ratio:4/3; image-rendering:pixelated; border:1px solid var(--line); background:#000; display:block; }
+  #brief { min-width:0; }
+  #brief h3:first-child { margin-top:0; color:#fff; }
+  #brief table { border-collapse:collapse; width:100%; }
+  #brief td { padding:4px 8px 4px 0; vertical-align:top; line-height:1.5; }
+  #brief td:first-child { color:var(--dim); width:112px; }
+  #brief section + section { border-top:1px solid var(--line); margin-top:10px; }
+  #brief section:first-of-type td:last-child { color:var(--acc); }
+  #brief .history { padding-left:22px; }
+  #brief .history li { margin-bottom:10px; line-height:1.5; }
+  #worlds { display:flex; gap:8px; overflow-x:auto; padding:12px 0 6px; }
+  .world { flex:0 0 132px; cursor:pointer; border:1px solid var(--line); background:#05060a; text-align:left; padding:0; }
+  .world[aria-pressed="true"] { border-color:var(--acc); }
+  .world canvas { width:130px; height:130px; image-rendering:pixelated; display:block; }
+  .world .cap { padding:4px 5px; font-size:10.5px; color:var(--dim); height:46px; overflow:hidden; }
+  .world .cap b { color:var(--fg); font-weight:normal; }
+  .world.moon { flex-basis:108px; } .world.moon canvas { width:106px; height:106px; }
+  #status { color:var(--dim); min-height:1.4em; }
+  #err { color:#ff6b6b; white-space:pre-wrap; }
+  @media (max-width:1100px) { #hero { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<aside aria-label="System selection">
+  <h1>GALACTIC · SYSTEM BROWSER</h1>
+  <nav class="tabs" aria-label="Search mode">
+    <button id="systemsTab" type="button" aria-selected="true">Systems</button>
+    <button id="finderTab" type="button" aria-selected="false">Planet Finder</button>
+  </nav>
+  <section id="systemFilters">
+    <label for="search">Find a system</label>
+    <input id="search" type="search" placeholder="Name or code, e.g. GX 824">
+    <label for="sort">Sort by</label>
+    <select id="sort">
+      <option value="variety">Most varied worlds</option><option value="habitable">Most liquid-water worlds</option>
+      <option value="total">Most bodies</option><option value="planets">Most planets</option>
+      <option value="distance">Nearest to Sol</option><option value="young">Youngest</option><option value="old">Oldest</option>
+      <option value="metal">Most metal-rich star</option><option value="name">Name</option><option value="class">Star class</option>
+    </select>
+    <fieldset><legend>Star class</legend><div class="inline" id="classFilters"></div></fieldset>
+    <fieldset><legend>Worlds</legend>
+      <label><input type="checkbox" data-feature="habitable_worlds"> Liquid surface water</label>
+      <label><input type="checkbox" data-feature="molten_worlds"> Molten worlds</label>
+      <label><input type="checkbox" data-feature="opaque_rings"> Opaque rings</label>
+      <label><input type="checkbox" data-feature="captured_moons"> Captured moons</label>
+      <label><input type="checkbox" data-feature="asteroid_belt"> Asteroid belt</label>
+    </fieldset>
+    <fieldset><legend>Limits</legend>
+      <div class="range"><label for="maxDistance">Within (pc of Sol)</label><input id="maxDistance" type="number" min="0" step="1" placeholder="any"></div>
+      <div class="range"><label for="minPlanets">At least (planets)</label><input id="minPlanets" type="number" min="0" step="1" placeholder="any"></div>
+      <div class="range"><label for="minAge">Age from (Gyr)</label><input id="minAge" type="number" min="0" step="0.1" placeholder="any"></div>
+      <div class="range"><label for="maxAge">Age to (Gyr)</label><input id="maxAge" type="number" min="0" step="0.1" placeholder="any"></div>
+    </fieldset>
+    <fieldset><legend>Source</legend><div class="inline"><label><input type="checkbox" data-source="generated" checked> Discovered</label>
+      <label><input type="checkbox" data-source="catalog" checked> Catalog</label></div></fieldset>
+    <button id="clearFilters">Clear filters</button>
+  </section>
+  <section id="finderFilters" hidden>
+    <fieldset><legend>Gravity</legend><label><input id="finderGravity" type="checkbox" checked> Within <input id="finderTolerance" type="number" value="15" min="0" step="1">% of <input id="finderGravityValue" type="number" value="1.00" step="0.01"> g</label></fieldset>
+    <fieldset><legend>Atmosphere</legend><div class="inline" id="atmosphereFilters"></div></fieldset>
+    <fieldset><legend>Water</legend><div class="inline" id="waterFilters"></div></fieldset>
+  </section>
+  <div id="resultInfo" role="status" aria-live="polite"></div>
+  <ul id="results" aria-label="Matching systems"></ul>
+</aside>
+<div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize system panel" tabindex="0"></div>
+<main>
+  <div id="err" role="alert"></div>
+  <div id="systemHead"><h2 id="systemName"></h2>
+    <nav id="links"><a id="viewSystem" href="system-view.html">View system →</a><a id="openSandbox" href="planet-sandbox-v2.html">Rendering sandbox →</a></nav></div>
+  <div id="systemSummary"></div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <section id="worlds" aria-label="Worlds in this system"></section>
+  <section id="hero"><canvas id="heroCanvas" width="640" height="480" aria-label="Selected world"></canvas><div id="brief"></div></section>
+</main>
+
+<script src="bodies.js"></script>
+<script src="render-core.js"></script>
+<script src="system-brief.js"></script>
+<script>
+'use strict';
+const knobs = { ...DEFAULT_KNOBS };
+const STATE_KEY = 'galactic.system-browser', SIDE_KEY = 'galactic.system-browser.side';
+const STAR_CLASSES = ['O', 'B', 'A', 'F', 'G', 'K', 'M'];
+const RESULT_LIMIT = 250;
+const $ = id => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+let library = [], current = null, bodies = [], selected = 0, cards = [], tileQueue = [];
+let mode = 'systems', finderSerial = 0, finder = { gravity: true, value: 1, tolerance: 15, atmosphere: '', water: '' };
+let selectionSerial = 0, simHours = 0, lastFrame = performance.now();
+
+// ---------------------------------------------------------------------------- resizable panel
+const resizer = $('resizer');
+function setSide(px) {
+  const width = Math.round(Math.max(260, Math.min(px, innerWidth * 0.6)));
+  document.body.style.setProperty('--side', width + 'px');
+  resizer.setAttribute('aria-valuenow', width);
+  localStorage.setItem(SIDE_KEY, width);
+}
+setSide(+localStorage.getItem(SIDE_KEY) || 360);
+resizer.setAttribute('aria-valuemin', 260);
+resizer.onpointerdown = ev => {
+  resizer.setPointerCapture(ev.pointerId); resizer.classList.add('dragging');
+  resizer.onpointermove = move => setSide(move.clientX);
+  resizer.onpointerup = () => { resizer.onpointermove = null; resizer.classList.remove('dragging'); };
+};
+resizer.onkeydown = ev => {
+  const step = ev.shiftKey ? 80 : 20, side = resizer.getBoundingClientRect().left;
+  if (ev.key === 'ArrowLeft') setSide(side - step); else if (ev.key === 'ArrowRight') setSide(side + step); else return;
+  ev.preventDefault();
+};
+
+// ---------------------------------------------------------------------------- library facts
+function starClass(s) { return (s.spectral_class || s.star?.spectral_class || '').slice(0, 1); }
+function catalogFacts(sys) {
+  const all = sys.planets.flatMap(p => [p, ...p.moons]), counted = all.filter(b => b.type_code !== 'AB');
+  const solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
+  return {
+    name: sys.name, source: 'catalog', spectral_class: sys.star.spectral_class, age_years: sys.age_years,
+    metallicity_dex: sys.metallicity_dex, distance_pc: sys.name === 'Sol System' ? 0 : null,
+    planet_count: counted.filter(b => b.kind === 'planet').length, total_bodies: counted.length,
+    variety: new Set(counted.map(b => b.type_code)).size,
+    habitable_worlds: solid.filter(b => b.climate.ocean_fraction > 0.01).length,
+    asteroid_belt: all.some(b => b.type_code === 'AB'), opaque_rings: counted.some(b => b.rings && b.rings.optical_depth >= 0.1),
+    captured_moons: counted.some(b => b.kind === 'moon' && b.origin === 'captured'),
+    molten_worlds: counted.some(b => b.climate.melt_fraction > 0.05),
+  };
+}
+function key(s) { return s.code || s.name; }
+function describe(s) {
+  const flags = [s.habitable_worlds && `${s.habitable_worlds} liquid-water`, s.molten_worlds && 'molten', s.opaque_rings && 'rings',
+    s.captured_moons && 'captured moons', s.asteroid_belt && 'belt'].filter(Boolean);
+  const where = s.distance_pc != null ? `${s.distance_pc.toFixed(1)} pc` : 'distance unknown';
+  const age = s.age_years != null ? `${(s.age_years / 1e9).toFixed(1)} Gyr` : 'age unknown';
+  return `${starClass(s) || '?'}-type · ${s.planet_count} planets · ${s.total_bodies} bodies · ${where} · ${age}${flags.length ? ' · ' + flags.join(', ') : ''}`;
+}
+
+// ---------------------------------------------------------------------------- filters
+const defaultFilters = () => ({ search: '', sort: 'variety', classes: new Set(STAR_CLASSES), features: new Set(),
+  sources: new Set(['generated', 'catalog']), maxDistance: '', minPlanets: '', minAge: '', maxAge: '' });
+const filters = defaultFilters();
+function loadFilters() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+    Object.assign(filters, saved, { classes: new Set(saved.classes || STAR_CLASSES), features: new Set(saved.features || []),
+                                    sources: new Set(saved.sources || ['generated', 'catalog']) });
+    Object.assign(finder, saved.finder || {});
+  } catch (error) { /* keep defaults */ }
+}
+function saveFilters() {
+  localStorage.setItem(STATE_KEY, JSON.stringify({ ...filters, classes: [...filters.classes], features: [...filters.features],
+    sources: [...filters.sources], finder }));
+}
+function limit(value) { return value === '' ? null : +value; }
+function matches(s) {
+  const text = filters.search.trim().toLowerCase();
+  if (text && !key(s).toLowerCase().includes(text) && !(s.name || '').toLowerCase().includes(text)) return false;
+  if (!filters.sources.has(s.source) || !filters.classes.has(starClass(s))) return false;
+  if ([...filters.features].some(f => !s[f])) return false;
+  const maxDistance = limit(filters.maxDistance), minPlanets = limit(filters.minPlanets);
+  const minAge = limit(filters.minAge), maxAge = limit(filters.maxAge);
+  if (maxDistance != null && (s.distance_pc == null || s.distance_pc > maxDistance)) return false;
+  if (minPlanets != null && s.planet_count < minPlanets) return false;
+  if (minAge != null && (s.age_years == null || s.age_years / 1e9 < minAge)) return false;
+  if (maxAge != null && (s.age_years == null || s.age_years / 1e9 > maxAge)) return false;
+  return true;
+}
+const SORTS = {
+  variety: s => [-s.variety], habitable: s => [-s.habitable_worlds], total: s => [-s.total_bodies], planets: s => [-s.planet_count],
+  distance: s => [s.distance_pc ?? Infinity], young: s => [s.age_years ?? Infinity], old: s => [-(s.age_years ?? -Infinity)],
+  metal: s => [-(s.metallicity_dex ?? -Infinity)], name: () => [], class: s => [STAR_CLASSES.indexOf(starClass(s))],
+};
+function compare(a, b) {
+  const aa = [...SORTS[filters.sort](a), key(a)], bb = [...SORTS[filters.sort](b), key(b)];
+  for (let i = 0; i < aa.length; i++) {
+    const c = typeof aa[i] === 'number' ? aa[i] - bb[i] : String(aa[i]).localeCompare(String(bb[i]));
+    if (c) return c;
+  }
+  return 0;
+}
+function renderFinder() {
+  const params = new URLSearchParams();
+  if (finder.gravity) { params.set('gravity_g', finder.value); params.set('tolerance', finder.tolerance / 100); }
+  if (finder.atmosphere) params.set('atmosphere', finder.atmosphere);
+  if (finder.water) params.set('water', finder.water);
+  const serial = ++finderSerial;
+  const done = rows => {
+    if (serial !== finderSerial) return;
+    const list = $('results'); list.replaceChildren();
+    $('resultInfo').textContent = `${rows.total} matching bodies${rows.total > RESULT_LIMIT ? ` · showing the nearest ${RESULT_LIMIT}` : ''}`;
+    rows.bodies.slice(0, RESULT_LIMIT).forEach(b => {
+      const item = document.createElement('li'), button = document.createElement('button');
+      const water = b.ocean_fraction > .01 ? (b.ice_fraction > .01 ? 'liquid water + ice' : 'liquid water') : b.ice_fraction > .01 ? 'ice' : 'dry';
+      const where = b.distance_pc != null ? ` · ${b.distance_pc.toFixed(1)} pc` : '';
+      button.innerHTML = `${briefEscape(b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${where}`)}</span>`;
+      const entry = library.find(s => key(s) === b.system_code || s.name === b.system_name) || { code: b.system_code, name: b.system_name, source: 'generated' };
+      button.onclick = () => openSystem(entry, b.name);
+      item.appendChild(button); list.appendChild(item);
+    });
+  };
+  if (isHttp) fetch('/api/bodies?' + params).then(r => r.json().then(x => { if (!r.ok) throw Error(x.error); return x; })).then(done).catch(e => $('err').textContent = e.message);
+  else {
+    const out = [];
+    allBodies.forEach(b => {
+      if ((b.kind !== 'planet' && b.kind !== 'moon') || b.type_code === 'AB') return;
+      const g = b.surface_gravity_m_s2 / 9.80665, liquid = b.climate.ocean_fraction > .01, ice = b.climate.ice_cover_fraction > .01;
+      if (finder.gravity && Math.abs(g / finder.value - 1) > finder.tolerance / 100) return;
+      if (finder.atmosphere && b.atmosphere.kind !== finder.atmosphere) return;
+      if ((finder.water === 'none' && (liquid || ice)) || (finder.water === 'liquid' && !liquid) || (finder.water === 'ice' && !ice) || (finder.water === 'liquid_ice' && !(liquid && ice))) return;
+      out.push({ system_code: b.system, system_name: b.system, name: b.name, kind: b.kind, type_code: b.type_code, gravity_g: g,
+        temperature_k: b.climate.surface_temperature_k, atmosphere: b.atmosphere.kind, ocean_fraction: b.climate.ocean_fraction,
+        ice_fraction: b.climate.ice_cover_fraction, distance_pc: b.system === 'Sol System' ? 0 : null });
+    });
+    done({ total: out.length, bodies: out });
+  }
+  saveFilters();
+}
+function renderResults() {
+  if (mode === 'finder') return renderFinder();
+  const listed = library.filter(matches).sort(compare);
+  $('resultInfo').textContent = listed.length > RESULT_LIMIT ? `${listed.length} matching systems · showing the first ${RESULT_LIMIT}; refine to narrow`
+    : `${listed.length} matching system${listed.length === 1 ? '' : 's'}${isHttp ? '' : ' · catalog only; run python -m galactic.serve for discoveries'}`;
+  const list = $('results'); list.replaceChildren();
+  for (const s of listed.slice(0, RESULT_LIMIT)) {
+    const item = document.createElement('li'), button = document.createElement('button');
+    button.innerHTML = `${briefEscape(s.name || s.code)}<br><span class="meta">${briefEscape(describe(s))}</span>`;
+    button.setAttribute('aria-current', current && key(s) === key(current) ? 'true' : 'false');
+    button.onclick = () => openSystem(s); item.appendChild(button); list.appendChild(item);
+  }
+  saveFilters();
+}
+function syncControls() {
+  $('search').value = filters.search; $('sort').value = filters.sort;
+  for (const id of ['maxDistance', 'minPlanets', 'minAge', 'maxAge']) $(id).value = filters[id];
+  document.querySelectorAll('[data-class]').forEach(box => box.checked = filters.classes.has(box.dataset.class));
+  document.querySelectorAll('[data-feature]').forEach(box => box.checked = filters.features.has(box.dataset.feature));
+  document.querySelectorAll('[data-source]').forEach(box => box.checked = filters.sources.has(box.dataset.source));
+  $('finderGravity').checked = finder.gravity; $('finderGravityValue').value = finder.value; $('finderTolerance').value = finder.tolerance;
+  document.querySelectorAll('[name=finderAtmosphere]').forEach(x => x.checked = x.value === finder.atmosphere);
+  document.querySelectorAll('[name=finderWater]').forEach(x => x.checked = x.value === finder.water);
+}
+function bindFilters() {
+  $('classFilters').replaceChildren(...STAR_CLASSES.map(c => {
+    const label = document.createElement('label');
+    label.innerHTML = `<input type="checkbox" data-class="${c}"> ${c}`; return label;
+  }));
+  const FINDER_AIR = { NONE: 'None', N2_O2: 'Nitrogen–oxygen', N2: 'Nitrogen', O2: 'Oxygen', CO2_THIN: 'Thin CO₂', CO2_THICK: 'Thick CO₂',
+    N2_CH4: 'Nitrogen–methane', SO2: 'Sulfur dioxide', H2O: 'Steam', H2_HE: 'Hydrogen–helium' };
+  $('atmosphereFilters').replaceChildren(...[['', 'Any'], ...Object.entries(FINDER_AIR)].map(([value, label]) => {
+    const el = document.createElement('label'); el.innerHTML = `<input type="radio" name="finderAtmosphere" value="${value}"> ${label}`; return el;
+  }));
+  $('waterFilters').replaceChildren(...[['', 'Any'], ['none', 'None'], ['liquid', 'Liquid'], ['ice', 'Ice'], ['liquid_ice', 'Liquid + ice']].map(([value, label], i) => {
+    const el = document.createElement('label'); el.innerHTML = `<input type="radio" name="finderWater" value="${value}" ${i === 0 ? 'checked' : ''}> ${label}`; return el;
+  }));
+  syncControls();
+  $('search').oninput = () => { filters.search = $('search').value; renderResults(); };
+  $('sort').onchange = () => { filters.sort = $('sort').value; renderResults(); };
+  for (const id of ['maxDistance', 'minPlanets', 'minAge', 'maxAge']) $(id).oninput = () => { filters[id] = $(id).value; renderResults(); };
+  for (const [attr, set, field] of [['data-class', 'classes', 'class'], ['data-feature', 'features', 'feature'], ['data-source', 'sources', 'source']])
+    document.querySelectorAll(`[${attr}]`).forEach(box => box.onchange = () => { box.checked ? filters[set].add(box.dataset[field]) : filters[set].delete(box.dataset[field]); renderResults(); });
+  $('finderGravity').onchange = () => { finder.gravity = $('finderGravity').checked; renderResults(); };
+  $('finderGravityValue').oninput = () => { finder.value = +$('finderGravityValue').value; renderResults(); };
+  $('finderTolerance').oninput = () => { finder.tolerance = +$('finderTolerance').value; renderResults(); };
+  document.querySelectorAll('[name=finderAtmosphere]').forEach(x => x.onchange = () => { finder.atmosphere = x.value; renderResults(); });
+  document.querySelectorAll('[name=finderWater]').forEach(x => x.onchange = () => { finder.water = x.value; renderResults(); });
+  $('systemsTab').onclick = () => { mode = 'systems'; $('systemFilters').hidden = false; $('finderFilters').hidden = true; $('systemsTab').setAttribute('aria-selected', 'true'); $('finderTab').setAttribute('aria-selected', 'false'); renderResults(); };
+  $('finderTab').onclick = () => { mode = 'finder'; $('systemFilters').hidden = true; $('finderFilters').hidden = false; $('systemsTab').setAttribute('aria-selected', 'false'); $('finderTab').setAttribute('aria-selected', 'true'); renderResults(); };
+  $('clearFilters').onclick = () => { Object.assign(filters, { ...defaultFilters(), sort: filters.sort }); syncControls(); renderResults(); };
+}
+
+// ---------------------------------------------------------------------------- the selected system
+async function openSystem(entry, bodyName = null) {
+  const serial = ++selectionSerial;
+  let system = systems.find(s => s.name === entry.name);
+  if (!system) {
+    $('status').textContent = `Loading ${key(entry)}…`;
+    try {
+      const response = await fetch('/api/system/' + encodeURIComponent(entry.code));
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || response.statusText);
+      if (serial !== selectionSerial) return;
+      addSystem(data); system = systems.find(s => s.name === data.name);
+    } catch (error) {
+      if (serial === selectionSerial) $('err').textContent = `Cannot load ${key(entry)}: ${error.message}`;
+      return;
+    }
+  }
+  if (serial !== selectionSerial) return;
+  $('err').textContent = ''; $('status').textContent = '';
+  if (entry.total_bodies == null) {  // a star entered from the galaxy chart before it was in the atlas
+    entry = { ...catalogFacts(system), code: entry.code, source: 'generated', distance_pc: null };
+    library = library.filter(s => key(s) !== entry.code).concat(entry);
+  }
+  current = entry;
+  bodies = allBodies.filter(b => b.system === system.name);
+  const named = bodies.findIndex(b => b.name === bodyName);
+  $('systemName').textContent = system.name;
+  $('systemSummary').textContent = describe(entry);
+  buildWorlds(); selectBody(named >= 0 ? named : bodies.length > 1 ? 1 : 0); renderResults();
+  tileQueue = bodies.map((_, i) => i);
+}
+function worldTag(b) {
+  if (b.kind === 'star') return `${b.spectral_class} star`;
+  if (b.type_code === 'AB') return 'Asteroid belt';
+  if (b.surface?.biosphere) return 'Biosphere';
+  if (b.climate.ocean_fraction > 0.01) return 'Liquid water';
+  if (b.climate.melt_fraction > 0.05) return 'Molten surface';
+  if (b.giant) return b.type_code === 'IG' ? 'Ice giant' : 'Gas giant';
+  if (b.kind === 'moon' && b.origin === 'captured') return 'Captured moon';
+  return AIR_NAMES[b.atmosphere.kind] || b.atmosphere.kind;
+}
+function buildWorlds() {
+  const root = $('worlds'); root.replaceChildren(); cards = [];
+  bodies.forEach((b, i) => {
+    const card = document.createElement('button');
+    card.className = 'world' + (b.kind === 'moon' ? ' moon' : '');
+    card.setAttribute('aria-label', `Select ${b.name}`);
+    const canvas = document.createElement('canvas'), cap = document.createElement('div');
+    cap.className = 'cap';
+    const temp = b.kind === 'star' ? `${Math.round(b.temperature_k)} K` : `${Math.round(b.climate.surface_temperature_k - 273.15)}°C`;
+    cap.innerHTML = `<b>${briefEscape(b.name)}</b><br>${briefEscape(worldTag(b))}<br>${briefEscape(temp)}`;
+    card.append(canvas, cap);
+    card.onclick = () => selectBody(i);
+    root.appendChild(card); cards.push({ card, canvas, ctx: canvas.getContext('2d') });
+  });
+}
+function selectBody(i) {
+  selected = i;
+  cards.forEach((c, j) => c.card.setAttribute('aria-pressed', j === i ? 'true' : 'false'));
+  const b = bodies[i]; if (!b) return;
+  $('brief').innerHTML = `<h3>${briefEscape(b.name)}</h3>${systemBrief(b, systems.find(s => s.name === b.system))}`;
+  const params = new URLSearchParams();
+  if (current.code) params.set('code', current.code); else params.set('system', current.name);
+  params.set('body', b.name);
+  $('viewSystem').href = 'system-view.html?' + params;
+  $('openSandbox').href = 'planet-sandbox-v2.html?' + params;
+  history.replaceState(null, '', location.pathname + '?' + params);
+}
+document.addEventListener('keydown', ev => {
+  if (ev.target.closest('input, select, textarea, [role=separator]') || !bodies.length) return;
+  const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+  if (!step) return;
+  ev.preventDefault(); selectBody((selected + step + bodies.length) % bodies.length);
+  cards[selected].card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
+
+// ---------------------------------------------------------------------------- drawing
+const heroCtx = $('heroCanvas').getContext('2d');
+function frame(now) {
+  const dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
+  simHours += dt * knobs.timeScale;
+  const b = bodies[selected];
+  if (b) {
+    const h = knobs.heroRes, w = Math.round(h * 4 / 3), canvas = $('heroCanvas');
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    renderBody(b, w, h, { bg: 1, hours: simHours });
+    heroCtx.drawImage(glc, 0, 0);
+  }
+  const t0 = performance.now(), tile = knobs.tileRes;
+  if (!tileQueue.length) tileQueue = bodies.map((_, i) => i);
+  while (tileQueue.length && performance.now() - t0 < 12) {
+    const i = tileQueue.shift(), c = cards[i]; if (!c) continue;
+    if (c.canvas.width !== tile) { c.canvas.width = tile; c.canvas.height = tile; }
+    renderBody(bodies[i], tile, tile, { bg: 0, hours: simHours });
+    c.ctx.drawImage(glc, 0, 0);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------------------- startup
+async function loadLibrary() {
+  library = systems.map(catalogFacts);
+  if (!isHttp) return;
+  const response = await fetch('/api/systems');
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || response.statusText);
+  library.push(...data.systems.map(s => ({ ...s, source: 'generated' })));
+}
+loadFilters(); bindFilters();
+$('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
+whenProgramReady(async () => {
+  try {
+    await loadLibrary();
+    const rawCode = query.get('code'), code = rawCode === 'Sol' ? null : rawCode;
+    const name = rawCode === 'Sol' ? 'Sol System' : query.get('system');
+    const wanted = library.find(s => (code && (s.code === code || s.name === code)) || (name && s.name === name))
+      || (code && isHttp ? { code, name: code, source: 'generated' } : null)
+      || library.find(s => s.name === 'Sol System') || library[0];
+    renderResults();
+    if (wanted) await openSystem(wanted, query.get('body'));
+    if ($('status').textContent.startsWith('Compiling')) $('status').textContent = '';
+  } catch (error) {
+    $('err').textContent = `Cannot load the system library: ${error.message}`;
+  }
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
