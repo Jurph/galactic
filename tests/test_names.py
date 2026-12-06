@@ -3,7 +3,7 @@
 import pytest
 
 from galactic.atlas import Atlas
-from galactic.names import name_body, normalize, state
+from galactic.names import letters, name_body, normalize, state
 
 STAR = "GX 1+2+3-4"
 
@@ -35,7 +35,7 @@ def test_naming_a_star_names_its_planets_and_moons(atlas):
     payload = name_body(atlas, STAR, _system(), STAR, "Huabian")
     names = shown(payload)
     assert (names[f"{STAR} b"], names[f"{STAR} c"], names[f"{STAR} f"], names[f"{STAR} f II"]) == (
-        "Huabian I", "Huabian Belt", "Huabian IV", "Huabian IV II")
+        "Huabian I", "Huabian Belt", "Huabian IV", "Huabian IV b")
     assert payload["names"][f"{STAR} f II"]["source"] == "user"  # stored, like a typed name
 
 
@@ -43,20 +43,20 @@ def test_renaming_the_star_without_propagating_keeps_child_names(atlas):
     system = _system()
     name_body(atlas, STAR, system, STAR, "Huabian")
     names = shown(name_body(atlas, STAR, system, STAR, "Huabian's Star", set_children=False))
-    assert (names[STAR], names[f"{STAR} b"], names[f"{STAR} f I"]) == ("Huabian's Star", "Huabian I", "Huabian IV I")
+    assert (names[STAR], names[f"{STAR} b"], names[f"{STAR} f I"]) == ("Huabian's Star", "Huabian I", "Huabian IV a")
     names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", set_children=False))
-    assert (names[f"{STAR} f"], names[f"{STAR} f I"]) == ("Phlogiston", "Huabian IV I")
+    assert (names[f"{STAR} f"], names[f"{STAR} f I"]) == ("Phlogiston", "Huabian IV a")
 
 
 def test_propagation_fills_only_unnamed_children_unless_overwriting(atlas):
     system = _system()
     name_body(atlas, STAR, system, f"{STAR} f I", "Herbertus")
     names = shown(name_body(atlas, STAR, system, STAR, "Angeline"))
-    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Herbertus", "Angeline IV II")
+    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Herbertus", "Angeline IV b")
     names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston"))
-    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Herbertus", "Angeline IV II")
+    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Herbertus", "Angeline IV b")
     names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", overwrite_children=True))
-    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Phlogiston I", "Phlogiston II")
+    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Phlogiston a", "Phlogiston b")
     assert names[f"{STAR} b"] == "Angeline I"  # a sibling, not below the renamed planet
 
 
@@ -64,7 +64,7 @@ def test_grandchildren_follow_a_child_that_kept_its_name(atlas):
     system = _system()
     name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", set_children=False)
     names = shown(name_body(atlas, STAR, system, STAR, "Angeline"))
-    assert (names[f"{STAR} f"], names[f"{STAR} f I"]) == ("Phlogiston", "Phlogiston I")
+    assert (names[f"{STAR} f"], names[f"{STAR} f I"]) == ("Phlogiston", "Phlogiston a")
 
 
 def test_without_propagation_children_keep_their_designations(atlas):
@@ -78,7 +78,7 @@ def test_procedural_names_never_replace_user_names_unless_told(atlas):
     kept = name_body(atlas, STAR, system, f"{STAR} f I", "Engine-f-I", source="procedural")
     assert kept["kept"] and shown(kept)[f"{STAR} f I"] == "Herbertus"
     names = shown(name_body(atlas, STAR, system, STAR, "Angeline", source="procedural", overwrite_children=True))
-    assert names[f"{STAR} f I"] == "Herbertus" and names[f"{STAR} f II"] == "Angeline IV II"
+    assert names[f"{STAR} f I"] == "Herbertus" and names[f"{STAR} f II"] == "Angeline IV b"
     forced = name_body(atlas, STAR, system, f"{STAR} f I", "Engine-f-I", source="procedural", override_user=True)
     assert not forced["kept"] and forced["names"][f"{STAR} f I"] == {"name": "Engine-f-I", "source": "procedural"}
 
@@ -94,6 +94,10 @@ def test_clearing_a_name_leaves_children_named(atlas):
     name_body(atlas, STAR, system, STAR, "Huabian")
     names = shown(name_body(atlas, STAR, system, STAR, "  "))
     assert (names[STAR], names[f"{STAR} b"]) == (STAR, "Huabian I")
+
+
+def test_moon_letters_run_past_z():
+    assert [letters(n) for n in (1, 4, 26, 27, 52)] == ["a", "d", "z", "aa", "az"]
 
 
 def test_names_survive_regeneration_and_report_missing_bodies(tmp_path):

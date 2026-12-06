@@ -41,8 +41,9 @@ that rebuilds and regeneration never touch, and every view shows them.
   working, and the brief shows it beside a given name.
 - **Set names for child objects** (on by default) names everything below as you save: name a star
   *Huabian* and its planets become *Huabian I, II, …* in orbital order (belts: *Huabian Belt*), their
-  moons *Huabian IV I, …*. These are stored names like any other, so you can rename the star *Huabian's
-  Star* later with the box unticked and the planets stay *Huabian I, …*, and you can rename each one.
+  moons lettered from the inside out (the third planet's fourth moon is *Huabian III d*). These are
+  stored names like any other, so you can rename the star *Huabian's Star* later with the box unticked
+  and the planets stay *Huabian I, …*, and you can rename each one.
 - Propagation skips children that already have a name; tick **Overwrite names on child objects** to
   replace them too. Moons of a planet that kept its name are named after that name. Real catalog names
   (Earth, the Moon) are never replaced.

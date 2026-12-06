@@ -214,7 +214,7 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
 
 Done: given names (`galactic.names`, atlas `names` table, "Name this system / body" in the System
 Browser). `GX …` stays the identifier for seeds, atlas keys and URLs; given names sit on top. Naming a
-body can store ordinal names on everything below it (Huabian I, Huabian IV II), skipping named
+body can store ordinal names on everything below it (Huabian III, Huabian III d), skipping named
 children unless overwriting, and user names win over procedural ones.
 Next, an engine that writes `procedural` names through `name_body`:
 

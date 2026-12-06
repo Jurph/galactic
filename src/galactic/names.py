@@ -9,7 +9,7 @@ atlas keys and URLs use it, and it never changes. On top of it sit *given* names
 
 An unnamed body shows its generated name. Naming a body can also name everything below it (on by
 default): name a star Huabian and its planets become Huabian I, II, … in orbital order (belts: Huabian
-Belt), their moons Huabian IV I, …. Those names are stored like any other, with the namer's source, so
+Belt), their moons Huabian IV a, b, …. Those names are stored like any other, with the namer's source, so
 they stay when the star is renamed later without propagating, and can each be renamed. Propagation
 skips children that already have a name unless told to overwrite them, and only replaces designations
 built from the parent's generated name, so catalog names (Earth, the Moon) stay. A procedural write never
@@ -72,13 +72,22 @@ def roman(n: int) -> str:
     return out
 
 
+def letters(n: int) -> str:
+    """1 → 'a', 26 → 'z', 27 → 'aa'."""
+    out = ""
+    while n > 0:
+        n, rest = divmod(n - 1, 26)
+        out = chr(ord("a") + rest) + out
+    return out
+
+
 def child_names(system: dict, parent: str, parent_name: str) -> list[tuple[str, str]]:
     """(generated name, propagated name) for the direct children of `parent` that carry a designation
-    built from its generated name: planets numbered in orbital order skipping belts, belts 'Belt'
-    (numbered when there are several), moons keeping their own suffix."""
+    built from its generated name: planets numbered in orbital order skipping belts (Huabian III),
+    belts 'Belt' (numbered when there are several), moons lettered inward-out (Huabian III d)."""
     children = [e for e in entries(system) if e.parent == parent]
     belts = sum(e.kind == "belt" for e in children)
-    out, planet_number, belt_number = [], 0, 0
+    out, planet_number, belt_number, moon_number = [], 0, 0, 0
     for child in children:
         if child.kind == "planet":
             planet_number += 1
@@ -87,7 +96,8 @@ def child_names(system: dict, parent: str, parent_name: str) -> list[tuple[str, 
             belt_number += 1
             name = f"{parent_name} Belt" + (f" {belt_number}" if belts > 1 else "")
         else:
-            name = f"{parent_name} {child.name[len(parent) + 1:]}"
+            moon_number += 1
+            name = f"{parent_name} {letters(moon_number)}"
         if child.name.startswith(parent + " "):
             out.append((child.name, name))
     return out
@@ -119,7 +129,7 @@ def name_body(atlas, key: str, system: dict, body: str, name: str | None, *, sou
     """Give `body` a name (None or blank text clears it back to its generated name) and return the
     system's names payload with `kept` set when an existing user name won over a procedural write.
 
-    set_children names everything below the body after it (Huabian → Huabian I → Huabian I II), stored
+    set_children names everything below the body after it (Huabian → Huabian III → Huabian III d), stored
     with the same source; children that already have a name keep it unless overwrite_children. Their
     own children are named after whatever name they end up with. Clearing a name leaves children alone.
     A procedural caller needs override_user to replace any user name, on the body or below it.
