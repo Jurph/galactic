@@ -217,7 +217,7 @@ otherwise title and venue.
 - **[81] Williams, D. R. (NASA Goddard / NSSDCA).** Planetary Fact Sheet. NASA web document. Used in:
   `exam.py` (textbook mean surface temperatures, moon system masses).
 - **[82] NASA Exoplanet Archive** (NASA Exoplanet Science Institute, Caltech/IPAC). Used in: `procgen.py`
-  (occurrence notes inherited from solar).
+  (occurrence notes inherited from solar); `REAL-STARS.md` (`PSCompPars` host stars and planets).
 - **[83] Helland, T. (2012).** How to Convert Temperature (K) to RGB: Algorithm and Sample Code. Blog post.
   Used in: `stars.py`, `render-core.js` (blackbody colour fit for stars and hot giants).
 - **[84] gifenc 1.0.3** (DesLauriers, M.; MIT licence, vendored with its licence in `prototypes/vendor/`).
@@ -234,3 +234,18 @@ otherwise title and venue.
 - **[87] Pierrehumbert, R. T. (2010).** *Principles of Planetary Climate.* Cambridge University Press.
   Used in: `GENERATION.md` (equilibrium temperature, grey Eddington greenhouse, Clausius–Clapeyron
   boiling and frost points, daily-mean insolation, scale height, Lambert planetshine).
+
+## Added for REAL-STARS.md
+
+- **[88] Golovin, A., Reffert, S., Just, A., et al. (2023).** The Fifth Catalogue of Nearby Stars (CNS5).
+  *A&A* 670, A19. Used in: `REAL-STARS.md` (the 25 pc census; 0.080 stars pc⁻³).
+- **[89] GRAVITY Collaboration, Abuter, R., et al. (2021).** Improved GRAVITY astrometric accuracy from
+  modeling optical aberrations. *A&A* 647, A59. Used in: `REAL-STARS.md` (R0 = 8.275 kpc).
+- **[90] Bennett, M. & Bovy, J. (2019).** Vertical waves in the solar neighbourhood in Gaia DR2.
+  *MNRAS* 482, 1417. Used in: `REAL-STARS.md` (the Sun's height above the midplane, 20.8 pc).
+- **[91] Gaia Collaboration, Vallenari, A., et al. (2023).** Gaia Data Release 3: Summary of the content
+  and survey properties. *A&A* 674, A1. Used in: `REAL-STARS.md` (astrometry and stellar parameters).
+- **[92] van Leeuwen, F. (2007).** Validation of the new Hipparcos reduction. *A&A* 474, 653. Used in:
+  `REAL-STARS.md` (astrometry of stars too bright for Gaia).
+- **[93] IAU Working Group on Star Names.** IAU Catalog of Star Names (IAU-CSN). Web document. Used in:
+  `REAL-STARS.md` (proper names and their HIP / HD designations).
