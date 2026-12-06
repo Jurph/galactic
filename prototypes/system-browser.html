@@ -351,7 +351,7 @@ async function openSystem(entry, bodyName = null) {
   buildWorlds(); refreshLabels(); selectBody(named >= 0 ? named : bodies.length > 1 ? 1 : 0);
   tileQueue = bodies.map((_, i) => i);
 }
-// The system is called by its star's given or derived name, else its own (catalog or code) name.
+// The system is called by its star's given name, else its own (catalog or code) name.
 function systemLabel() {
   const star = bodies.find(b => b.kind === 'star');
   return star && star.name_source !== 'default' ? bodyLabel(star) : currentSystem.name;
@@ -405,18 +405,19 @@ function selectBody(i) {
 }
 
 // ---------------------------------------------------------------------------- naming
-function belowLabel(b) {
-  if (b.kind === 'star') return bodies.length > 1 ? 'Also clear names already given to its planets and moons' : null;
-  return bodies.some(m => m.parent === b.name) ? 'Also clear names already given to its moons' : null;
+function childrenLabel(b) {
+  if (b.kind === 'star') return bodies.length > 1 ? 'planets and moons' : null;
+  return bodies.some(m => m.parent === b.name) ? 'moons' : null;
 }
 function nameBar(b) {
   const designation = bodyLabel(b) !== b.name ? `<span class="meta">${briefEscape(b.name)}</span>` : '';
   const button = isHttp ? `<button type="button" id="nameButton">${b.kind === 'star' ? 'Name this system' : 'Name this body'}</button>` : '';
-  const below = belowLabel(b), given = b.name_source === 'user' || b.name_source === 'procedural';
+  const children = childrenLabel(b), given = b.name_source === 'user' || b.name_source === 'procedural';
   return `<div class="namebar"><h3>${briefEscape(bodyLabel(b))}</h3>${designation}${button}</div>` +
     `<form id="nameForm" class="nameform" hidden><label for="nameInput">${b.kind === 'star' ? 'System name' : 'Name'}</label>` +
     `<input id="nameInput" type="text" maxlength="64" autocomplete="off" value="${briefEscape(given ? b.display_name : '')}" placeholder="${briefEscape(bodyLabel(b))}">` +
-    (below ? `<label><input id="nameReset" type="checkbox"> ${briefEscape(below)}</label>` : '') +
+    (children ? `<label><input id="nameSetChildren" type="checkbox" checked> Set names for child objects (its ${children})</label>` +
+      `<label><input id="nameOverwriteChildren" type="checkbox"> Overwrite names on child objects</label>` : '') +
     `<div class="buttons"><button type="submit">Save</button>${given ? '<button type="button" id="nameDefault">Use default name</button>' : ''}` +
     `<button type="button" id="nameCancel">Cancel</button></div></form>`;
 }
@@ -426,13 +427,16 @@ function bindNaming(b) {
   $('nameCancel').onclick = () => { form.hidden = true; $('nameButton').hidden = false; };
   const save = async name => {
     try {
-      await saveName(b.system, b.name, name, $('nameReset')?.checked ? 'all' : 'none');
+      await saveName(b.system, b.name, name, {
+        setChildren: !!$('nameSetChildren')?.checked, overwriteChildren: !!$('nameOverwriteChildren')?.checked });
       $('err').textContent = '';
       refreshLabels(); selectBody(selected);
     } catch (error) { $('err').textContent = `Cannot save the name: ${error.message}`; }
   };
   form.onsubmit = ev => { ev.preventDefault(); save($('nameInput').value); };
   if ($('nameDefault')) $('nameDefault').onclick = () => save('');
+  const setChildren = $('nameSetChildren'), overwrite = $('nameOverwriteChildren');
+  if (setChildren) setChildren.onchange = () => { overwrite.disabled = !setChildren.checked; if (!setChildren.checked) overwrite.checked = false; };
 }
 document.addEventListener('keydown', ev => {
   if (ev.target.closest('input, select, textarea, [role=separator]') || !bodies.length) return;

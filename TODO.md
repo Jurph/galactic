@@ -213,14 +213,15 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
 ### Readable names: procedural naming engine
 
 Done: given names (`galactic.names`, atlas `names` table, "Name this system / body" in the System
-Browser). `GX …` stays the identifier for seeds, atlas keys and URLs; given names sit on top, derived
-ordinal names (Angeline I, Angeline IV II) follow renames, and user names win over procedural ones.
+Browser). `GX …` stays the identifier for seeds, atlas keys and URLs; given names sit on top. Naming a
+body can store ordinal names on everything below it (Huabian I, Huabian IV II), skipping named
+children unless overwriting, and user names win over procedural ones.
 Next, an engine that writes `procedural` names through `name_body`:
 
 - Explore separate Nordic-root and Frankish-root sound families, then regionally consistent
   naming conventions; don't just concatenate arbitrary syllables or claim invented words are
   authentic historical names. Choose source lexicons with explicit provenance/licensing.
-- Stars get pronounceable names; planets keep the derived ordinals beneath their named star, with
+- Stars get pronounceable names; planets keep the propagated ordinals beneath their named star, with
   proper planetary names where warranted. Real catalog names stay.
 - Collision handling: decide whether two systems may share a name, and how search shows duplicates.
 - Name-version stability: an engine or lexicon update must not silently rename visited systems.

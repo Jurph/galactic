@@ -279,6 +279,6 @@ def test_given_names_reach_every_listing(isolated_atlas):
         server.set_name("Sol", {"body": "Sol", "name": "Helios"})
         assert server.star_names()["names"] == {record.code: "Angeline", "Sol System": "Helios"}
         with pytest.raises(ValueError):
-            server.set_name(record.code, {"body": star, "name": "Angeline", "reset_descendants": "everything"})
+            server.set_name(record.code, {"body": star, "name": "Angeline", "set_children": "yes"})
     finally:
         _close(server)

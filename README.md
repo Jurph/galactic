@@ -39,19 +39,22 @@ that rebuilds and regeneration never touch, and every view shows them.
 
 - A body's generated designation (`GX 824+0+0-0 c`, or `Earth`) never changes; links and searches keep
   working, and the brief shows it beside a given name.
-- Unnamed bodies take their names from above: name a star *Angeline* and its planets read *Angeline I,
-  II, …* in orbital order (belts: *Angeline Belt*), their moons *Angeline IV I, …*. Name the fourth
-  planet *Phlogiston* and its unnamed moons become *Phlogiston I, …*. Real catalog names stay.
-- A name you give stays put when you rename anything above it. To clear names below a body as you
-  rename it, tick **Also clear names already given to its moons** (or planets and moons).
-- **Use default name** removes a given name; saving an empty name does the same.
+- **Set names for child objects** (on by default) names everything below as you save: name a star
+  *Huabian* and its planets become *Huabian I, II, …* in orbital order (belts: *Huabian Belt*), their
+  moons *Huabian IV I, …*. These are stored names like any other, so you can rename the star *Huabian's
+  Star* later with the box unticked and the planets stay *Huabian I, …*, and you can rename each one.
+- Propagation skips children that already have a name; tick **Overwrite names on child objects** to
+  replace them too. Moons of a planet that kept its name are named after that name. Real catalog names
+  (Earth, the Moon) are never replaced.
+- **Use default name** removes a body's name and leaves the names below it; saving an empty name does
+  the same. An unnamed body shows its designation.
 - System dropdowns (System View, Sandbox) list a system under its star's given name, and only that:
   a system whose star is unnamed keeps its designation, however many of its planets have names.
 
 The same rules serve a future procedural naming engine through `galactic.names.name_body` (source
-`procedural`): it can never replace a name a person gave unless told to overwrite. The HTTP API is
-`GET /api/names/<system>` and `POST /api/names/<system>` with `{"body", "name", "reset_descendants":
-"none" | "procedural" | "all", "source", "overwrite"}`; `GET /api/star-names` lists named stars by system.
+`procedural`): it can never replace a name a person gave unless told to (`override_user`). The HTTP API
+is `GET /api/names/<system>` and `POST /api/names/<system>` with `{"body", "name", "set_children",
+"overwrite_children", "source", "override_user"}`; `GET /api/star-names` lists named stars by system.
 
 ## Install and run
 

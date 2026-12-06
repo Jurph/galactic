@@ -990,7 +990,7 @@ function addSystem(sys) {
 ((window.GALAXY && window.GALAXY.systems) || []).forEach(addSystem);
 
 // ============================================================================
-// Names: given and derived names (galactic.names) shown over the permanent generated names.
+// Names: given names (galactic.names) shown over the permanent generated names.
 // `b.name` stays the identity for lookups, URLs and seeds; `bodyLabel(b)` is what people read.
 // ============================================================================
 function applyNames(systemName, names) {
@@ -1008,11 +1008,12 @@ async function loadNames(systemName) {
   applyNames(systemName, data.names);
   return data;
 }
-// Give a body a name (empty clears it). reset: 'none' keeps names below it, 'all' clears them.
-async function saveName(systemName, bodyName, name, reset = 'none') {
+// Give a body a name (empty clears it). setChildren names its planets/moons after it (Huabian I, …);
+// overwriteChildren also replaces names they already have.
+async function saveName(systemName, bodyName, name, { setChildren = true, overwriteChildren = false } = {}) {
   const response = await fetch('/api/names/' + encodeURIComponent(systemName), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body: bodyName, name, reset_descendants: reset }),
+    body: JSON.stringify({ body: bodyName, name, set_children: setChildren, overwrite_children: overwriteChildren }),
   });
   const data = await response.json();
   if (!response.ok) throw Error(data.error || response.statusText);

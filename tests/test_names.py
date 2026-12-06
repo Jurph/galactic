@@ -1,9 +1,9 @@
-"""Given names persist over derived ones; derived names follow every rename."""
+"""Propagated names are stored names: they outlive later renames and can each be renamed."""
 
 import pytest
 
 from galactic.atlas import Atlas
-from galactic.names import name_body, normalize, resolve, state
+from galactic.names import name_body, normalize, state
 
 STAR = "GX 1+2+3-4"
 
@@ -31,52 +31,69 @@ def shown(payload):
     return {body: entry["name"] for body, entry in payload["names"].items()}
 
 
-def test_star_name_numbers_planets_in_orbit_order_skipping_belts(atlas):
-    names = shown(name_body(atlas, STAR, _system(), STAR, "Angeline"))
-    assert names[f"{STAR} b"] == "Angeline I"
-    assert names[f"{STAR} c"] == "Angeline Belt"
-    assert names[f"{STAR} f"] == "Angeline IV"
-    assert names[f"{STAR} f II"] == "Angeline IV II"
-
-
-def test_given_moon_name_survives_parent_and_star_renames(atlas):
-    system = _system()
-    name_body(atlas, STAR, system, f"{STAR} f I", "Herbertus")
-    name_body(atlas, STAR, system, STAR, "Angeline")
-    payload = name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston")
+def test_naming_a_star_names_its_planets_and_moons(atlas):
+    payload = name_body(atlas, STAR, _system(), STAR, "Huabian")
     names = shown(payload)
-    assert names[f"{STAR} f I"] == "Herbertus"
-    assert names[f"{STAR} f II"] == "Phlogiston II"  # derived names follow the planet's new name
-    names = shown(name_body(atlas, STAR, system, STAR, "Clementine"))
-    assert (names[f"{STAR} f"], names[f"{STAR} f I"], names[f"{STAR} b"]) == ("Phlogiston", "Herbertus", "Clementine I")
+    assert (names[f"{STAR} b"], names[f"{STAR} c"], names[f"{STAR} f"], names[f"{STAR} f II"]) == (
+        "Huabian I", "Huabian Belt", "Huabian IV", "Huabian IV II")
+    assert payload["names"][f"{STAR} f II"]["source"] == "user"  # stored, like a typed name
 
 
-def test_renaming_with_reset_clears_names_below_only(atlas):
+def test_renaming_the_star_without_propagating_keeps_child_names(atlas):
+    system = _system()
+    name_body(atlas, STAR, system, STAR, "Huabian")
+    names = shown(name_body(atlas, STAR, system, STAR, "Huabian's Star", set_children=False))
+    assert (names[STAR], names[f"{STAR} b"], names[f"{STAR} f I"]) == ("Huabian's Star", "Huabian I", "Huabian IV I")
+    names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", set_children=False))
+    assert (names[f"{STAR} f"], names[f"{STAR} f I"]) == ("Phlogiston", "Huabian IV I")
+
+
+def test_propagation_fills_only_unnamed_children_unless_overwriting(atlas):
     system = _system()
     name_body(atlas, STAR, system, f"{STAR} f I", "Herbertus")
-    name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston")
-    name_body(atlas, STAR, system, f"{STAR} b", "Tellus")
-    names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", reset_descendants="all"))
-    assert names[f"{STAR} f I"] == "Phlogiston I"
-    assert names[f"{STAR} b"] == "Tellus"  # a sibling, not below the renamed planet
+    names = shown(name_body(atlas, STAR, system, STAR, "Angeline"))
+    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Herbertus", "Angeline IV II")
+    names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston"))
+    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Herbertus", "Angeline IV II")
+    names = shown(name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", overwrite_children=True))
+    assert (names[f"{STAR} f I"], names[f"{STAR} f II"]) == ("Phlogiston I", "Phlogiston II")
+    assert names[f"{STAR} b"] == "Angeline I"  # a sibling, not below the renamed planet
+
+
+def test_grandchildren_follow_a_child_that_kept_its_name(atlas):
+    system = _system()
+    name_body(atlas, STAR, system, f"{STAR} f", "Phlogiston", set_children=False)
+    names = shown(name_body(atlas, STAR, system, STAR, "Angeline"))
+    assert (names[f"{STAR} f"], names[f"{STAR} f I"]) == ("Phlogiston", "Phlogiston I")
+
+
+def test_without_propagation_children_keep_their_designations(atlas):
+    names = shown(name_body(atlas, STAR, _system(), STAR, "Huabian's Star", set_children=False))
+    assert names[f"{STAR} b"] == f"{STAR} b"
 
 
 def test_procedural_names_never_replace_user_names_unless_told(atlas):
     system = _system()
     name_body(atlas, STAR, system, f"{STAR} f I", "Herbertus")
-    name_body(atlas, STAR, system, f"{STAR} b", "Engine-b", source="procedural")
     kept = name_body(atlas, STAR, system, f"{STAR} f I", "Engine-f-I", source="procedural")
     assert kept["kept"] and shown(kept)[f"{STAR} f I"] == "Herbertus"
-    reset = shown(name_body(atlas, STAR, system, STAR, "Angeline", source="procedural", reset_descendants="all"))
-    assert reset[f"{STAR} f I"] == "Herbertus" and reset[f"{STAR} b"] == "Angeline I"
-    forced = name_body(atlas, STAR, system, f"{STAR} f I", "Engine-f-I", source="procedural", overwrite=True)
+    names = shown(name_body(atlas, STAR, system, STAR, "Angeline", source="procedural", overwrite_children=True))
+    assert names[f"{STAR} f I"] == "Herbertus" and names[f"{STAR} f II"] == "Angeline IV II"
+    forced = name_body(atlas, STAR, system, f"{STAR} f I", "Engine-f-I", source="procedural", override_user=True)
     assert not forced["kept"] and forced["names"][f"{STAR} f I"] == {"name": "Engine-f-I", "source": "procedural"}
 
 
-def test_catalog_names_are_not_derived_over(atlas):
+def test_catalog_names_are_not_propagated_over(atlas):
     sol = _system("Sol", [{"name": "Earth", "type_code": "TE", "moons": [{"name": "Moon", "type_code": "R"}]}])
     names = shown(name_body(atlas, "Sol System", sol, "Sol", "Helios"))
     assert (names["Sol"], names["Earth"], names["Moon"]) == ("Helios", "Earth", "Moon")
+
+
+def test_clearing_a_name_leaves_children_named(atlas):
+    system = _system()
+    name_body(atlas, STAR, system, STAR, "Huabian")
+    names = shown(name_body(atlas, STAR, system, STAR, "  "))
+    assert (names[STAR], names[f"{STAR} b"]) == (STAR, "Huabian I")
 
 
 def test_names_survive_regeneration_and_report_missing_bodies(tmp_path):
@@ -90,16 +107,8 @@ def test_names_survive_regeneration_and_report_missing_bodies(tmp_path):
         fewer_moons["planets"][-1]["moons"].pop()
         given = atlas.given_names(STAR)
         assert given == {f"{STAR} f II": ("Herbertus", "user")}
-        assert resolve(fewer_moons, given)[f"{STAR} f I"]["source"] == "default"
         assert state(given, fewer_moons, STAR)["orphans"] == [
             {"body": f"{STAR} f II", "name": "Herbertus", "source": "user"}]
-
-
-def test_clearing_restores_the_derived_name(atlas):
-    system = _system()
-    name_body(atlas, STAR, system, STAR, "Angeline")
-    name_body(atlas, STAR, system, f"{STAR} b", "Tellus")
-    assert shown(name_body(atlas, STAR, system, f"{STAR} b", "  "))[f"{STAR} b"] == "Angeline I"
 
 
 @pytest.mark.parametrize("bad", ["", "   ", "x" * 65, "Bad\x07name"])

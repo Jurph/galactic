@@ -116,7 +116,7 @@ function systemExtent() {  // farthest apoapsis, so eccentric Plutos stay on scr
   return Math.max(0.05, ...planets.map(reach), ...belts.map(reach));
 }
 // "Showcase-1350 b" → "b": the system's own prefix is noise on its map (catalog names like Earth stay whole).
-// Given and derived names (galactic.names) are shown whole.
+// Given names (galactic.names) are shown whole.
 function shortName(b) {
   if (b.name_source && b.name_source !== 'default') return bodyLabel(b);
   const prefix = system.name.replace(/ System$/, '') + ' ';

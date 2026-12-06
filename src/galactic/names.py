@@ -4,15 +4,16 @@ A body's generated name (``GX 824+0+0-0 c I``, or ``Earth`` for catalog bodies) 
 atlas keys and URLs use it, and it never changes. On top of it sit *given* names, stored in the atlas
 ``names`` table by system and generated name, with a source:
 
-* ``user``: typed by a person ("Name this body");
+* ``user``: given by a person ("Name this body");
 * ``procedural``: written by a naming engine.
 
-Everything else is *derived* at read time, so it follows renames automatically: when a star is named
-Angeline, its planets read Angeline I, II, … in orbital order (belts read Angeline Belt) and their moons
-Angeline IV I, …; naming the fourth planet Phlogiston turns its moons into Phlogiston I, …. Derivation only
-replaces a designation built from the parent's generated name, so catalog names (Earth, the Moon) stay.
-A given name is never touched by renaming an ancestor, unless that rename deliberately resets its
-descendants, and a procedural write never replaces a user's name unless told to overwrite.
+An unnamed body shows its generated name. Naming a body can also name everything below it (on by
+default): name a star Huabian and its planets become Huabian I, II, … in orbital order (belts: Huabian
+Belt), their moons Huabian IV I, …. Those names are stored like any other, with the namer's source, so
+they stay when the star is renamed later without propagating, and can each be renamed. Propagation
+skips children that already have a name unless told to overwrite them, and only replaces designations
+built from the parent's generated name, so catalog names (Earth, the Moon) stay. A procedural write never
+replaces a user's name unless `override_user` is set.
 """
 
 from __future__ import annotations
@@ -23,9 +24,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Source = Literal["user", "procedural"]
-Reset = Literal["none", "procedural", "all"]
 SOURCES = ("user", "procedural")
-RESETS = ("none", "procedural", "all")
 MAX_LENGTH = 64
 
 
@@ -45,20 +44,6 @@ def entries(system: dict) -> list[Entry]:
     for planet in system.get("planets", []):
         out.append(Entry(planet["name"], "belt" if planet["type_code"] == "AB" else "planet", star))
         out.extend(Entry(moon["name"], "moon", planet["name"]) for moon in planet.get("moons", []))
-    return out
-
-
-def descendants(system: dict, body: str) -> list[str]:
-    """Generated names of everything orbiting `body`, directly or through a planet."""
-    children: dict[str, list[str]] = {}
-    for entry in entries(system):
-        if entry.parent is not None:
-            children.setdefault(entry.parent, []).append(entry.name)
-    out, stack = [], list(children.get(body, ()))
-    while stack:
-        name = stack.pop(0)
-        out.append(name)
-        stack.extend(children.get(name, ()))
     return out
 
 
@@ -87,45 +72,34 @@ def roman(n: int) -> str:
     return out
 
 
+def child_names(system: dict, parent: str, parent_name: str) -> list[tuple[str, str]]:
+    """(generated name, propagated name) for the direct children of `parent` that carry a designation
+    built from its generated name: planets numbered in orbital order skipping belts, belts 'Belt'
+    (numbered when there are several), moons keeping their own suffix."""
+    children = [e for e in entries(system) if e.parent == parent]
+    belts = sum(e.kind == "belt" for e in children)
+    out, planet_number, belt_number = [], 0, 0
+    for child in children:
+        if child.kind == "planet":
+            planet_number += 1
+            name = f"{parent_name} {roman(planet_number)}"
+        elif child.kind == "belt":
+            belt_number += 1
+            name = f"{parent_name} Belt" + (f" {belt_number}" if belts > 1 else "")
+        else:
+            name = f"{parent_name} {child.name[len(parent) + 1:]}"
+        if child.name.startswith(parent + " "):
+            out.append((child.name, name))
+    return out
+
+
 def resolve(system: dict, given: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
-    """Display name and source ('user', 'procedural', 'derived' or 'default') for every body.
+    """Display name and source ('user', 'procedural' or 'default') for every body.
 
     `given` maps generated names to (name, source) rows from the atlas.
     """
-    out: dict[str, dict[str, str]] = {}
-
-    def put(entry: Entry, derived: str | None) -> None:
-        if entry.name in given:
-            name, source = given[entry.name]
-            out[entry.name] = {"name": name, "source": source}
-        elif derived is not None:
-            out[entry.name] = {"name": derived, "source": "derived"}
-        else:
-            out[entry.name] = {"name": entry.name, "source": "default"}
-
-    listed = entries(system)
-    belts = sum(e.kind == "belt" for e in listed)
-    planet_number = belt_number = 0
-    for entry in listed:
-        derived = None
-        if entry.kind == "star":
-            put(entry, None)
-            continue
-        parent = out[entry.parent]
-        renamed = parent["source"] != "default"
-        designation = entry.name.startswith(entry.parent + " ")  # generated from the parent's name
-        if entry.kind == "planet":
-            planet_number += 1
-            if renamed and designation:
-                derived = f"{parent['name']} {roman(planet_number)}"
-        elif entry.kind == "belt":
-            belt_number += 1
-            if renamed and designation:
-                derived = f"{parent['name']} Belt" + (f" {belt_number}" if belts > 1 else "")
-        elif renamed and designation:
-            derived = f"{parent['name']} {entry.name[len(entry.parent) + 1:]}"
-        put(entry, derived)
-    return out
+    return {e.name: ({"name": given[e.name][0], "source": given[e.name][1]} if e.name in given
+                     else {"name": e.name, "source": "default"}) for e in entries(system)}
 
 
 def state(given: dict[str, tuple[str, str]], system: dict, key: str) -> dict:
@@ -141,35 +115,42 @@ def state(given: dict[str, tuple[str, str]], system: dict, key: str) -> dict:
 
 
 def name_body(atlas, key: str, system: dict, body: str, name: str | None, *, source: Source = "user",
-              overwrite: bool = False, reset_descendants: Reset = "none") -> dict:
-    """Give `body` a name (None or blank text clears it back to its derived or default name) and return the
+              set_children: bool = True, overwrite_children: bool = False, override_user: bool = False) -> dict:
+    """Give `body` a name (None or blank text clears it back to its generated name) and return the
     system's names payload with `kept` set when an existing user name won over a procedural write.
 
-    reset_descendants clears given names below the body: 'procedural' clears only engine names,
-    'all' also clears user names. A procedural caller needs `overwrite` to replace or reset user names.
+    set_children names everything below the body after it (Huabian → Huabian I → Huabian I II), stored
+    with the same source; children that already have a name keep it unless overwrite_children. Their
+    own children are named after whatever name they end up with. Clearing a name leaves children alone.
+    A procedural caller needs override_user to replace any user name, on the body or below it.
     """
     if source not in SOURCES:
         raise ValueError(f"source must be one of {SOURCES}")
-    if reset_descendants not in RESETS:
-        raise ValueError(f"reset_descendants must be one of {RESETS}")
     if body not in {e.name for e in entries(system)}:
         raise ValueError(f"{body!r} is not a body of {key}")
     cleaned = normalize(name) if isinstance(name, str) and name.strip() else None
     given = atlas.given_names(key)
 
     def protected(target: str) -> bool:
-        return given.get(target, ("", ""))[1] == "user" and source == "procedural" and not overwrite
+        return given.get(target, ("", ""))[1] == "user" and source == "procedural" and not override_user
+
+    def write(target: str, value: str) -> None:
+        atlas.put_name(key, target, value, source)
+        given[target] = (value, source)
 
     kept = protected(body)
     if not kept:
         if cleaned is None:
             atlas.clear_name(key, body)
+            given.pop(body, None)
         else:
-            atlas.put_name(key, body, cleaned, source)
-    if reset_descendants != "none":
-        for target in descendants(system, body):
-            if target in given and not protected(target) and (
-                    reset_descendants == "all" or given[target][1] == "procedural"):
-                atlas.clear_name(key, target)
+            write(body, cleaned)
+    if cleaned is not None and set_children:
+        def propagate(parent: str) -> None:
+            for child, propagated in child_names(system, parent, given.get(parent, (parent, ""))[0]):
+                if (child not in given or overwrite_children) and not protected(child):
+                    write(child, propagated)
+                propagate(child)
+        propagate(body)
     atlas.db.commit()
     return {**state(atlas.given_names(key), system, key), "kept": kept}

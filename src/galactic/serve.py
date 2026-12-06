@@ -220,13 +220,14 @@ class GalaxyServer:
         body = payload.get("body")
         if not isinstance(body, str):
             raise ValueError("body must be the body's generated name")
-        overwrite = payload.get("overwrite", False)
-        if not isinstance(overwrite, bool):
-            raise ValueError("overwrite must be true or false")
+        flags = {}
+        for flag, default in (("set_children", True), ("overwrite_children", False), ("override_user", False)):
+            flags[flag] = payload.get(flag, default)
+            if not isinstance(flags[flag], bool):
+                raise ValueError(f"{flag} must be true or false")
         with self._db_lock, self._atlas() as atlas:
             return naming.name_body(atlas, key, system, body, payload.get("name"),
-                                    source=payload.get("source", "user"), overwrite=overwrite,
-                                    reset_descendants=payload.get("reset_descendants", "none"))
+                                    source=payload.get("source", "user"), **flags)
 
     def star_names(self):
         """Given names of named stars, by system key, for system pickers. Unnamed stars are absent."""
