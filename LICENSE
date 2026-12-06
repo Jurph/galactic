@@ -1,17 +1,3 @@
-galactic
-Copyright (c) 2026 Jurph
-
-Except where noted below, this repository (code, documentation, data and images) is licensed under the
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0):
-https://creativecommons.org/licenses/by-nc-sa/4.0/
-
-Images and GIFs generated with this tool are also licensed CC BY-NC-SA 4.0.
-
-Exception: prototypes/vendor/ contains gifenc 1.0.3 (Matt DesLauriers), MIT licence, with its own licence
-text in that directory.
-
-The full legal code follows.
-
 Attribution-NonCommercial-ShareAlike 4.0 International
 
 =======================================================================
