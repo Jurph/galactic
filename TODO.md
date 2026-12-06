@@ -231,7 +231,7 @@ Next, an engine that writes `procedural` names through `name_body`:
   them (by orbit and mass) is open.
 - Search: Planet Finder and the galaxy chart show given names; Planet Finder doesn't search by them yet.
 - Names live only in the local atlas; add export/import so they survive a new atlas or another machine.
-- The System View's system dropdown and the Sandbox still list generated designations.
+- System dropdowns show named stars; the Sandbox's body readouts still show generated designations.
 
 ### Clickable galaxy draft
 

@@ -275,6 +275,9 @@ def test_given_names_reach_every_listing(isolated_atlas):
         assert {row["system_display_name"] for row in planets} == {"Angeline"}
         server.set_name("Sol", {"body": "Earth", "name": "Terra"})
         assert server.names("Sol System")["names"]["Earth"] == {"name": "Terra", "source": "user"}
+        assert server.star_names()["names"] == {record.code: "Angeline"}  # planets never title a system
+        server.set_name("Sol", {"body": "Sol", "name": "Helios"})
+        assert server.star_names()["names"] == {record.code: "Angeline", "Sol System": "Helios"}
         with pytest.raises(ValueError):
             server.set_name(record.code, {"body": star, "name": "Angeline", "reset_descendants": "everything"})
     finally:

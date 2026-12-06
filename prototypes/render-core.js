@@ -1023,4 +1023,14 @@ function bodyLabel(b) { return b ? b.display_name || b.name : ''; }
 function nameOf(systemName, bodyName) {
   return bodyLabel(allBodies.find(b => b.system === systemName && b.name === bodyName)) || bodyName;
 }
+// System pickers show a star's given name, and only that: unnamed stars keep the system's own name.
+const starNames = {};
+async function loadStarNames() {
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  const response = await fetch('/api/star-names');
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || response.statusText);
+  Object.assign(starNames, data.names);
+}
+function systemTitle(systemName) { return starNames[systemName] || systemName; }
 

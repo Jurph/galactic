@@ -228,6 +228,13 @@ class GalaxyServer:
                                     source=payload.get("source", "user"), overwrite=overwrite,
                                     reset_descendants=payload.get("reset_descendants", "none"))
 
+    def star_names(self):
+        """Given names of named stars, by system key, for system pickers. Unnamed stars are absent."""
+        stars = {key: system["star"]["name"] for key, system in _catalog().items()}
+        with self._atlas() as atlas:
+            rows = atlas.db.execute("SELECT system_code, body, name FROM names").fetchall()
+        return {"names": {code: name for code, body, name in rows if body == stars.get(code, code)}}
+
     def systems(self):
         with self._atlas() as atlas:
             return {"systems": atlas.systems()}
@@ -484,6 +491,8 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
                     body = server.names(unquote(url.path[len("/api/names/"):]))
                 elif url.path == "/api/systems":
                     body = server.systems()
+                elif url.path == "/api/star-names":
+                    body = server.star_names()
                 elif url.path == "/api/bodies":
                     gravity = q.get("gravity_g")
                     if gravity is None and "tolerance" in q:

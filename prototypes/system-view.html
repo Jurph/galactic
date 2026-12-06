@@ -413,7 +413,12 @@ addEventListener('keydown', ev => {
 document.getElementById('card').addEventListener('click', ev => { if (ev.target.id === 'card') closeCard(); });
 
 const sel = document.getElementById('systemSel');
-sel.innerHTML = systems.map(s => `<option>${s.name}</option>`).join('');
+function fillSystemSelect() {
+  const value = sel.value;
+  sel.replaceChildren(...systems.map(s => new Option(systemTitle(s.name), s.name)));
+  if (value) sel.value = value;
+}
+fillSystemSelect();
 sel.onchange = () => loadSystem(sel.value);
 const pace = document.getElementById('pace'), paceOut = document.getElementById('paceOut');
 const showPace = () => { paceOut.textContent = `×${(10 ** +pace.value).toFixed(2)}`; };
@@ -454,6 +459,9 @@ if (!systems.length) document.getElementById('err').textContent = 'bodies.js is 
 document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
 whenProgramReady(async () => {
   const params = new URLSearchParams(location.search), code = params.get('code'), requestedBody = params.get('body');
+  try { await loadStarNames(); }
+  catch (error) { document.getElementById('err').textContent = `Cannot load star names: ${error.message}`; }
+  fillSystemSelect();
   try {
     let name = params.get('system') || 'Sol System';
     if (code && !systems.some(s => s.name === code || (code === 'Sol' && s.name === 'Sol System'))) {
@@ -463,7 +471,7 @@ whenProgramReady(async () => {
       if (!response.ok) throw Error(data.error || response.statusText);
       addSystem(data);
       name = data.name;
-      sel.replaceChildren(...systems.map(s => new Option(s.name, s.name)));
+      fillSystemSelect();
     } else {
       if (code) name = code === 'Sol' ? 'Sol System' : code;
       if (!systems.some(s => s.name === name)) throw Error(`Unknown catalog system: ${name}`);

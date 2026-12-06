@@ -45,11 +45,13 @@ that rebuilds and regeneration never touch, and every view shows them.
 - A name you give stays put when you rename anything above it. To clear names below a body as you
   rename it, tick **Also clear names already given to its moons** (or planets and moons).
 - **Use default name** removes a given name; saving an empty name does the same.
+- System dropdowns (System View, Sandbox) list a system under its star's given name, and only that:
+  a system whose star is unnamed keeps its designation, however many of its planets have names.
 
 The same rules serve a future procedural naming engine through `galactic.names.name_body` (source
 `procedural`): it can never replace a name a person gave unless told to overwrite. The HTTP API is
 `GET /api/names/<system>` and `POST /api/names/<system>` with `{"body", "name", "reset_descendants":
-"none" | "procedural" | "all", "source", "overwrite"}`.
+"none" | "procedural" | "all", "source", "overwrite"}`; `GET /api/star-names` lists named stars by system.
 
 ## Install and run
 
