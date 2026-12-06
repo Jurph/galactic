@@ -182,11 +182,29 @@ Layout B (tilted orrery) is the keeper; shares `render-core.js` (renderer and kn
 A lazy, full-size galaxy: 10 pc sectors seeded from their coordinates, a cheap star layer (Kroupa
 masses, disk ages, a metallicity gradient), full systems built only on demand and cached in a SQLite
 atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap over sectors).
-- **After a physics change**, stop the server and run `uv run python -m galactic.rebuild --workers 7`:
-  it regenerates every discovered system under the new physics (~9 min for ~21k systems on 8 cores;
-  ~70% of generation time is the seasonal climate grid in `climate._rotator_profiles`) and keeps
-  the old file as `.bak`, which needs ~1 GB free on C:. The atlas version is pinned when the server
-  starts, so editing physics under a running server no longer wipes its cache.
+- **Physics changes and the atlas** (`galactic.rebuild`, storage in `atlas.py`). Each system row
+  records the model version that built it; a version change never deletes anything, rows just
+  become stale. Order of operations after a physics edit:
+  1. `uv run python -m galactic.rebuild --check` regenerates ~200 random stale systems and compares
+     them with what is stored. Identical → stamps every row current in seconds. Different → changes
+     nothing and prints the first differing field per system.
+  2. Derived-field additions can go through `--migrate NAME` (`migrations.py` registry): applied in
+     place, validated by the same sampled comparison, rolled back on mismatch.
+  3. Otherwise `uv run python -m galactic.rebuild --workers 7 [--vacuum]` regenerates stale rows in
+     place (resumable; no second file, no `.bak`). Measured on a 499-system copy: ~100 systems/s on
+     this 4-core machine, so ~4–5 min for 21k; `--vacuum` returns freed pages (22.8 → 5.8 MB there).
+  The server regenerates a stale system when it is opened and, unless started with `--no-refresh`,
+  refreshes stale rows in the background while idle (3 s without requests).
+- **Storage:** models are canonical JSON (7 significant digits, `profile_deg` dropped and restored on
+  read) compressed with zlib: ~45 KB → ~7 KB per system. Legacy plain-JSON rows stay readable.
+- **Generation cost** (~29 ms/system single-threaded, from ~60): climate area fractions come from the
+  5° profile with exact boundary crossings (no 0.5° grid, 13 distinct seasons); bombardment draws
+  impacts largest-first as a Poisson process and stops once 8 basins survive (`bombardment.bombard`;
+  same distribution as drawing every impact; the old normal-approximated Poisson slightly
+  under-counted global resets). Bombardment is now ~74% of the cost because bodies keeping <8
+  basins still walk every impact. Next lever: draw only survivors (survival depends only on
+  time, so survivors are a thinned Poisson process with a closed-form time density). NumPy was
+  evaluated and not adopted: the remaining work is per-impact scalar logic.
 - **Evolved stars:** stars past their main-sequence lifetime are flagged `remnant` and skipped (~7%
   near the Sun). Giants, white dwarfs and their surviving planets need modelling.
 - **Stellar evolution on the main sequence:** luminosity is the zero-age value; the young Sun was ~30%
@@ -248,12 +266,9 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   water, not life. Metadata comes from saved body summaries; sorting/filtering generates nothing.
 - Sol remains an explicit catalog landmark; procedural neighbours are not the real Solar neighbourhood.
 - SQLite connections belong to individual requests; two worker processes can be selected with
-  `--workers 2`. Full generated models persist in SQLite; physics changes invalidate them,
-  server/UI edits do not. Settling on a local chart focus preloads up to six nearby systems;
-  newer focus requests replace pending preloads rather than accumulating work.
-- Generation profiling found moon generation and climate derivation dominant. A four-system
-  instrumented sample took ~433 ms/system cold versus ~2.1 ms/model for cached reads. This
-  workshop avoids regeneration and hides nearby cold loads; it does not simplify the physics.
+  `--workers 2`. Settling on a local chart focus preloads up to six nearby systems; newer focus
+  requests replace pending preloads rather than accumulating work. On Windows the server refuses
+  a port another program already holds instead of sharing it.
 - Workshop next: picking in crowded fields and intermediate-scale bright-star aggregation.
 
 ## Catalog data gaps (data/milkyway-v005.xml)

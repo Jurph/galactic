@@ -2,4 +2,5 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-data/atlas-*.sqlite
+data/atlas-*.sqlite*
+data/*.log

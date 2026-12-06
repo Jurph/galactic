@@ -52,8 +52,7 @@ BADGE_LABELS = {
 
 
 class GalaxyServer:
-    """Request-local SQLite connections with bounded, observable background work."""
-    def __init__(self, workers: int):
+    def __init__(self, workers: int, atlas_path=None, no_refresh: bool = False):
         self.pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
         self.jobs = ThreadPoolExecutor(max_workers=max(1, min(workers, 4)), thread_name_prefix="galactic-job")
         self.focus_jobs = ThreadPoolExecutor(max_workers=1, thread_name_prefix="galactic-focus")
@@ -64,12 +63,39 @@ class GalaxyServer:
         self._focus_generation = 0
         self._focus_pending = None
         self._focus_running = False
+        self.atlas_path = atlas_path
+        self._last_request = time.monotonic()
+        self._refresh_stop = threading.Event()
         with self._atlas():
             pass
+        if not no_refresh:
+            self._refresh_thread = threading.Thread(target=self._refresh_loop, daemon=True)
+            self._refresh_thread.start()
+
+    def _refresh_loop(self):
+        while not self._refresh_stop.wait(1.0):
+            if time.monotonic() - self._last_request < 3.0:
+                continue
+            with self._db_lock, self._atlas() as atlas:
+                code = next(iter(atlas.stale_codes()), None)
+                if code is None:
+                    continue
+                try:
+                    record = star_by_code(code)
+                    system = generate_system_for(record)
+                    atlas.store_model(record, system)
+                    atlas.db.commit()
+                except (ValueError, IndexError, SystemExit):
+                    continue
+
+    def stop(self):
+        self._refresh_stop.set()
+        if hasattr(self, "_refresh_thread"):
+            self._refresh_thread.join(timeout=2)
 
     @contextmanager
     def _atlas(self):
-        atlas = Atlas()
+        atlas = Atlas(self.atlas_path) if self.atlas_path is not None else Atlas()
         try:
             yield atlas
         finally:
@@ -98,17 +124,18 @@ class GalaxyServer:
         return {"center": center, "radius": radius, "stars": rows}
 
     def system(self, code):
+        self._last_request = time.monotonic()
         if code == "Sol":
             return asdict(next(s for s in load_catalog() if s.name == "Sol System"))
         with self._db_lock, self._atlas() as atlas:
             cached = atlas.model(code)
-            if cached is not None:
+            if cached is not None and not atlas.is_stale(code):
                 return cached
             record = star_by_code(code)
             system = generate_system_for(record)
             atlas.store_model(record, system)
             atlas.db.commit()
-            return asdict(system)
+            return atlas.model(code)
 
     def bodies(self, gravity_g=None, tolerance=0.15, atmosphere=None, water=None):
         if gravity_g is not None:
@@ -142,7 +169,7 @@ class GalaxyServer:
             rows = atlas.db.execute(
                 f"""SELECT b.system_code,b.name,b.kind,b.parent,b.type_code,b.atmosphere,b.gravity_g,
                            b.temperature_k,b.ocean_fraction,b.ice_fraction,b.biosphere,
-                           json_extract(s.model, '$.name'),s.x,s.y,s.z
+                           s.name,s.x,s.y,s.z
                     FROM bodies b JOIN systems s ON s.code=b.system_code
                     WHERE {where}
                     ORDER BY (s.x-?)*(s.x-?)+(s.y-?)*(s.y-?)+(s.z-?)*(s.z-?), b.system_code, b.name
@@ -263,8 +290,9 @@ class GalaxyServer:
                 was_cached = atlas.summary(record.code) is not None
                 if not was_cached:
                     if self.pool:
-                        code, bodies, system = self.pool.submit(_build, record).result()
-                        atlas.store(record, bodies, system)
+                        prepared = self.pool.submit(_build, record).result()
+                        atlas.insert(prepared)
+                        bodies = prepared.bodies
                     else:
                         system = generate_system_for(record)
                         bodies = summarize(system)
@@ -489,20 +517,29 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
     return Handler
 
 
+class _ExclusiveServer(ThreadingHTTPServer):
+    """On Windows, SO_REUSEADDR lets a second server bind a busy port and steal or share its traffic."""
+
+    allow_reuse_address = os.name != "nt"
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="galactic.serve")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--workers", type=int, default=min(4, max(1, (os.cpu_count() or 2) - 1)))
+    parser.add_argument("--atlas", type=Path, default=None)
+    parser.add_argument("--no-refresh", action="store_true")
     args = parser.parse_args(argv)
-    server = GalaxyServer(args.workers)
-    httpd = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(server))
-    print(f"galactic: http://127.0.0.1:{args.port}/galaxy-view.html  (atlas {default_path()})", flush=True)
+    server = GalaxyServer(args.workers, args.atlas, args.no_refresh)
+    httpd = _ExclusiveServer(("127.0.0.1", args.port), handler_for(server))
+    print(f"galactic: http://127.0.0.1:{args.port}/galaxy-view.html  (atlas {args.atlas or default_path()})", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         httpd.server_close()
+        server.stop()
         if server.pool:
             server.pool.shutdown(cancel_futures=True)
         server.jobs.shutdown(wait=False, cancel_futures=True)

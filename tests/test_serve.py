@@ -8,12 +8,11 @@ from dataclasses import replace
 import pytest
 
 import galactic.serve as serve
-from galactic.atlas import Atlas, BodySummary, nearby_sectors
+from galactic.atlas import Atlas, BodySummary, MODEL_VERSION, nearby_sectors
 from galactic.galaxy import MILKY_WAY
 from galactic.generate import generate_system_for
 from galactic.serve import GalaxyServer
 from galactic.stars import StarRecord, sun_position_pc
-
 
 @pytest.fixture
 def isolated_atlas(monkeypatch, tmp_path):
@@ -61,6 +60,7 @@ def _wait(server, job_id):
 
 
 def _close(server):
+    server.stop()  # a leftover refresher thread would pick up the next test's patched atlas
     server.jobs.shutdown(wait=True, cancel_futures=True)
     server.focus_jobs.shutdown(wait=True, cancel_futures=True)
     if server.pool:
@@ -215,4 +215,48 @@ def test_system_library_metadata_comes_from_body_summaries(monkeypatch, isolated
         assert listed["molten_worlds"]
         assert "planets" not in listed
     finally:
+        _close(server)
+
+
+def test_stale_system_regenerates_on_request(monkeypatch, isolated_atlas, template):
+    record = _record()
+    atlas = serve.Atlas()
+    atlas.store_model(record, template)
+    atlas.db.execute("UPDATE systems SET model_version=NULL WHERE code=?", (record.code,))
+    atlas.db.commit()
+    atlas.db.close()
+    calls = []
+    monkeypatch.setattr(serve, "generate_system_for", lambda r: (calls.append(r.code) or template))
+    server = GalaxyServer(1, no_refresh=True)
+    try:
+        server.system(record.code)
+        assert calls == [record.code]
+    finally:
+        _close(server)
+
+
+
+def test_refresher_waits_for_idle_then_refreshes(monkeypatch, isolated_atlas, template):
+    record = _record()
+    atlas = serve.Atlas()
+    atlas.store_model(record, template)
+    atlas.db.execute("UPDATE systems SET model_version=NULL WHERE code=?", (record.code,))
+    atlas.db.commit()
+    atlas.db.close()
+    calls = []
+    monkeypatch.setattr(serve, "generate_system_for", lambda r: (calls.append(r.code) or template))
+    server = GalaxyServer(1)
+    try:
+        time.sleep(1.4)
+        assert calls == []
+        server._last_request = time.monotonic() - 4
+        deadline = time.monotonic() + 5
+        while not calls and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert calls == [record.code]
+        with serve.Atlas() as refreshed:
+            assert refreshed.db.execute("SELECT model_version FROM systems WHERE code=?",
+                                        (record.code,)).fetchone()[0] == MODEL_VERSION
+    finally:
+        server.stop()
         _close(server)

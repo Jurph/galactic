@@ -18,6 +18,7 @@ import json
 import math
 import re
 import sqlite3
+import zlib
 from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
@@ -101,7 +102,8 @@ def features(b: BodySummary) -> list[str]:
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS systems (
     code TEXT PRIMARY KEY, x REAL, y REAL, z REAL, star_class TEXT, temperature_k REAL,
-    mass_solar REAL, age_gyr REAL, metallicity_dex REAL, bodies TEXT NOT NULL, model TEXT);
+    mass_solar REAL, age_gyr REAL, metallicity_dex REAL, bodies TEXT NOT NULL, model BLOB,
+    name TEXT, age_years REAL, model_version TEXT);
 CREATE TABLE IF NOT EXISTS feature_counts (feature TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS bodies (
@@ -113,6 +115,44 @@ CREATE INDEX IF NOT EXISTS bodies_gravity ON bodies(gravity_g);
 CREATE INDEX IF NOT EXISTS bodies_atmosphere ON bodies(atmosphere);
 CREATE INDEX IF NOT EXISTS bodies_water ON bodies(ocean_fraction, ice_fraction);
 """
+
+
+def _compact(value):
+    if isinstance(value, float):
+        return float(format(value, ".7g"))
+    if isinstance(value, dict):
+        return {k: _compact(v) for k, v in value.items() if k != "profile_deg"}
+    if isinstance(value, (list, tuple)):
+        return [_compact(v) for v in value]
+    return value
+
+
+def encode_model(system: object) -> bytes:
+    """Canonical, compact on-disk representation of a generated model."""
+    payload = _compact(asdict(system) if not isinstance(system, dict) else system)
+    return zlib.compress(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(), 6)
+
+
+def decode_model(blob) -> dict:
+    """Decode both compressed BLOBs and pre-compression legacy JSON rows."""
+    if isinstance(blob, memoryview):
+        blob = blob.tobytes()
+    if isinstance(blob, bytes):
+        try:
+            blob = zlib.decompress(blob)
+        except zlib.error:
+            pass
+    if isinstance(blob, bytes):
+        blob = blob.decode()
+    payload = json.loads(blob)
+    for planet in payload.get("planets", []):
+        for body in (planet, *planet.get("moons", [])):
+            climate = body.get("climate")
+            if climate is not None and "profile_deg" not in climate:
+                n = len(climate.get("profile_k", ()))
+                endpoint = 180.0 if climate.get("profile_axis") == "stellar_angle" else 90.0
+                climate["profile_deg"] = [endpoint * i / (n - 1) for i in range(n)] if n > 1 else ([0.0] if n else [])
+    return payload
 
 
 def body_rows(system: dict, system_code: str | None = None) -> list[tuple]:
@@ -166,32 +206,42 @@ class Atlas:
         self.db = sqlite3.connect(self.path, timeout=30)
         self.db.execute("PRAGMA busy_timeout=30000")
         self.db.executescript(SCHEMA)
-        # Atlas files created before full-model caching lack this nullable column.
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(systems)")}
-        if "model" not in columns:
-            self.db.execute("ALTER TABLE systems ADD COLUMN model TEXT")
-        stored = self.db.execute("SELECT value FROM meta WHERE key = 'model_version'").fetchone()
-        if not stored or stored[0] != MODEL_VERSION:  # built by different physics: start over
-            self.db.executescript("DELETE FROM systems; DELETE FROM bodies; DELETE FROM feature_counts; DELETE FROM meta;")
-            self.db.execute("INSERT INTO meta VALUES ('model_version', ?)", (MODEL_VERSION,))
-            self.db.commit()
-        else:
-            self.db.commit()
+        for name, definition in (("model", "BLOB"), ("name", "TEXT"), ("age_years", "REAL"), ("model_version", "TEXT")):
+            if name not in columns:
+                self.db.execute(f"ALTER TABLE systems ADD COLUMN {name} {definition}")
+        stored = self.db.execute("SELECT value FROM meta WHERE key='model_version'").fetchone()
+        if stored and stored[0] != MODEL_VERSION:
+            self.db.execute("UPDATE systems SET model_version=NULL")
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('model_version', ?)", (MODEL_VERSION,))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.db.close()
     def reindex_bodies(self) -> int:
         """Rebuild the body finder index from cached model JSON."""
         self.db.execute("DELETE FROM bodies")
         total = 0
         for code, payload in self.db.execute("SELECT code, model FROM systems WHERE model IS NOT NULL"):
-            rows = body_rows(json.loads(payload), code)
-            self.db.executemany(
-                "INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+            rows = body_rows(decode_model(payload), code)
+            self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
             total += len(rows)
         self.db.commit()
         return total
 
+    def is_stale(self, code: str) -> bool:
+        row = self.db.execute("SELECT model_version FROM systems WHERE code = ?", (code,)).fetchone()
+        return row is not None and row[0] != MODEL_VERSION
+
+    def stale_codes(self) -> list[str]:
+        return [r[0] for r in self.db.execute(
+            "SELECT code FROM systems WHERE model_version IS NULL OR model_version != ? ORDER BY code", (MODEL_VERSION,))]
+
     def model(self, code: str) -> dict | None:
         row = self.db.execute("SELECT model FROM systems WHERE code = ?", (code,)).fetchone()
-        return json.loads(row[0]) if row and row[0] else None
+        return decode_model(row[0]) if row and row[0] else None
 
     def systems(self) -> list[dict]:
         """Compact library metadata derived from persisted body summaries.
@@ -203,8 +253,8 @@ class Atlas:
         rows = []
         sun = sun_position_pc(self.spec)
         for code, name, spectral_class, age_years, metallicity_dex, x, y, z, bodies_json in self.db.execute(
-            """SELECT code, json_extract(model, '$.name'), star_class,
-                      json_extract(model, '$.age_years'), metallicity_dex, x, y, z, bodies
+            """SELECT code, COALESCE(name, json_extract(model, '$.name')), star_class,
+                      COALESCE(age_years, json_extract(model, '$.age_years')), metallicity_dex, x, y, z, bodies
                FROM systems WHERE model IS NOT NULL ORDER BY code"""
         ):
             bodies = [BodySummary(**body) for body in json.loads(bodies_json or "[]")]
@@ -251,17 +301,16 @@ class Atlas:
         return rows
 
     def store(self, record: StarRecord, bodies: list[BodySummary], system: object | None = None) -> None:
-        star = record.star()
-        model_json = json.dumps(asdict(system)) if system is not None else None
+        self.insert(prepare(record, bodies, system))
+
+    def insert(self, prepared: Prepared) -> None:
+        """Write a prepared system (built and encoded elsewhere, e.g. in a pool worker)."""
         self.db.execute(
-            "INSERT OR REPLACE INTO systems VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (record.code, record.x_pc, record.y_pc, record.z_pc, star.spectral_class, star.temperature_k,
-             record.mass_solar, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
-             model_json))
-        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (record.code,))
-        if model_json is not None:
-            self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                                body_rows(json.loads(model_json), record.code))
+            """INSERT OR REPLACE INTO systems
+               (code,x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex,bodies,model,name,age_years,model_version)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", prepared.row)
+        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (prepared.code,))
+        self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", prepared.body_rows)
 
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM systems").fetchone()[0]
@@ -279,10 +328,31 @@ class Atlas:
         self.db.commit()
 
 
-def _build(record: StarRecord) -> tuple[str, list[BodySummary], object]:
-    """Worker: one system through the full cascade (top level so a process pool can run it)."""
+@dataclass(frozen=True, slots=True)
+class Prepared:
+    """One system ready to write: generation, JSON and compression already done (in a worker)."""
+
+    code: str
+    bodies: list[BodySummary]
+    row: tuple
+    body_rows: list[tuple]
+
+
+def prepare(record: StarRecord, bodies: list[BodySummary], system: object | None = None) -> Prepared:
+    star = record.star()
+    payload = asdict(system) if system is not None and not isinstance(system, dict) else system
+    model_blob = encode_model(payload) if payload is not None else None
+    row = (record.code, record.x_pc, record.y_pc, record.z_pc, star.spectral_class, star.temperature_k,
+           record.mass_solar, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
+           model_blob, payload.get("name") if payload else None, payload.get("age_years") if payload else None,
+           MODEL_VERSION if model_blob is not None else None)
+    return Prepared(record.code, bodies, row, body_rows(payload, record.code) if payload is not None else [])
+
+
+def _build(record: StarRecord) -> Prepared:
+    """Worker: one system through the full cascade, encoded for storage (top level for a process pool)."""
     system = generate_system_for(record)
-    return record.code, summarize(system), system
+    return prepare(record, summarize(system), system)
 
 
 def ensure_built(atlas: Atlas, records: list[StarRecord], pool: ProcessPoolExecutor | None = None) -> dict[str, list[BodySummary]]:
@@ -291,10 +361,9 @@ def ensure_built(atlas: Atlas, records: list[StarRecord], pool: ProcessPoolExecu
     missing = [r for r in records if r.code not in out]
     if missing:
         built = list(pool.map(_build, missing)) if pool and len(missing) > 1 else [_build(r) for r in missing]
-        by_code = {r.code: r for r in missing}
-        for code, bodies, system in built:
-            atlas.store(by_code[code], bodies, system)
-            out[code] = bodies
+        for prepared in built:
+            atlas.insert(prepared)
+            out[prepared.code] = prepared.bodies
         atlas.db.commit()
     return out
 

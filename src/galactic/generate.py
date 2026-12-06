@@ -24,7 +24,7 @@ from typing import Any
 
 from . import procgen as pg
 from .atmospheres import solid_atmosphere_type
-from .bombardment import Target, crater_record, embryo_impact, sample_impacts
+from .bombardment import Target, bombard, embryo_impact
 from .climate import derive_climate, derive_sky
 from .galaxy import MILKY_WAY, GalaxySpec, draw_setting, setting_at
 from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events, with_resonance_gaps
@@ -213,11 +213,9 @@ def assemble(
                                 heliocentric_distance_au=heliocentric_distance_au, age_years=age_years,
                                 stellar_density=stellar_density, icy=composition.ice >= 0.3, parent=parent,
                                 moon_orbit_km=orbit.semi_major_axis_km)
-        bombardment_rng = SeededRandom(seed, "bombardment")
-        impacts = sample_impacts(bombardment_rng, target) + tuple(
-            embryo_impact(target, e.mass_kg, e.time_myr) for e in giant_impacts if e.kind == "giant_impact")
-        craters = crater_record(
-            bombardment_rng, target, tuple(sorted(impacts, key=lambda i: i.time_myr)), climate=climate,
+        embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in giant_impacts if e.kind == "giant_impact")
+        craters = bombard(
+            SeededRandom(seed, "bombardment"), target, embryos, climate=climate,
             composition=composition, resurfacing=resurfacing, tidal_heating_io=tidal,
             surface_pressure_bar=atmosphere.surface_pressure_bar, freeze_k=WATER_FREEZING_K,
             reset_myr=surface_reset_myr)

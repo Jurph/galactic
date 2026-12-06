@@ -22,6 +22,7 @@ wanderers (passing stars, rogue planets), which are counted from their space den
 
 from __future__ import annotations
 
+import heapq
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -266,10 +267,7 @@ def sample_encounters(
     for source in sources(target):
         mean = _passes(target, source, pass_radius_km, smallest_m, largest_m) * efficiency(source.v_inf_km_s)
         for _ in range(_poisson(rng, mean)):
-            if source.early:
-                time = -decay_myr * math.log(1 - rng.uniform(0, 1) * (1 - math.exp(-age_myr / decay_myr)))
-            else:
-                time = rng.uniform(0, age_myr)
+            time = _encounter_time(rng, source, age_myr)
             diameter = _truncated_power_law(rng, smallest_m, min(largest_m, source.largest_m))
             variety = weighted_choice(rng, source.varieties)
             encounters.append(Encounter(time, diameter, math.pi / 6 * VARIETY_DENSITY[variety] * diameter**3,
@@ -310,24 +308,80 @@ def _poisson(rng: SeededRandom, mean: float) -> int:
         count += 1
         product *= rng.uniform(0, 1)
     return count
+def _encounter_time(rng: SeededRandom, source: Source, age_myr: float) -> float:
+    """Leftover planetesimals arrive on the chronology's early decay; the tail is steady."""
+    if source.early:
+        decay_myr = CHRONO_DECAY_GYR * 1000
+        return -decay_myr * math.log(1 - rng.uniform(0, 1) * (1 - math.exp(-age_myr / decay_myr)))
+    return rng.uniform(0, age_myr)
 
 
-def sample_impacts(rng: SeededRandom, target: Target) -> tuple[Impact, ...]:
-    """Every basin-scale impact over the body's life: passes inside its own radius."""
+def _smallest_impactor_m(target: Target) -> float:
+    """Impactors that dig a basin of MIN_BASIN_FRACTION, raised until only the largest few hundred remain."""
     v_inf = ASTEROID_VINF_FRACTION * target.orbital_speed_km_s
     smallest = _impactor_for_crater_m(MIN_BASIN_FRACTION * 2 * target.radius_km, _native_density(target),
                                       target.density_kg_m3, target.speed_m_s(v_inf), target.gravity,
                                       target.strength_pa)
     while expected_passes(target, pass_radius_km=target.radius_km, smallest_m=smallest) > MAX_SAMPLED_IMPACTS:
-        smallest *= 1.5  # keep only the largest few hundred
+        smallest *= 1.5
+    return smallest
+
+
+def sample_impacts(rng: SeededRandom, target: Target) -> tuple[Impact, ...]:
+    """Every basin-scale impact over the body's life, drawn in full (bombard draws only what it needs)."""
     impacts: list[Impact] = []
-    for e in sample_encounters(rng, target, pass_radius_km=target.radius_km, smallest_m=smallest):
+    for e in sample_encounters(rng, target, pass_radius_km=target.radius_km, smallest_m=_smallest_impactor_m(target)):
         speed = target.speed_m_s(e.v_inf_km_s)
         crater = _final_crater_km(e.diameter_m, VARIETY_DENSITY[e.variety], target.density_kg_m3, speed,
                                   target.gravity, target.strength_pa)
         impacts.append(Impact(e.time_myr, e.mass_kg, crater, e.source, e.variety,
                               0.5 * e.mass_kg * speed**2 / target.mass_kg))
     return tuple(impacts)
+
+
+class _Stream:
+    """One source's impacts as a Poisson point process over impactor diameter, drawn largest first.
+
+    Count ~ Poisson(mean) with iid truncated power-law sizes is the same process as points whose
+    cumulative intensity rises by Exp(1) steps: F̄(D_k) = E_k / mean, E_k = E_{k-1} + Exp(1), until E_k > mean.
+    The head carries upper bounds (densest variety) on its crater and energy so merges never miss a larger one.
+    """
+
+    __slots__ = ("source", "mean", "tail", "smallest_m", "speed", "densest", "cumulative", "diameter_m",
+                 "crater_bound_km", "energy_bound")
+
+    def __init__(self, target: Target, source: Source, smallest_m: float):
+        self.source = source
+        self.mean = _passes(target, source, target.radius_km, smallest_m, source.largest_m)
+        self.tail = (source.largest_m / smallest_m) ** -IMPACTOR_SLOPE if source.largest_m > smallest_m else 1.0
+        self.smallest_m = smallest_m
+        self.speed = target.speed_m_s(source.v_inf_km_s)
+        self.densest = max(VARIETY_DENSITY[v] for v in source.varieties)
+        self.cumulative = 0.0
+        self.diameter_m = 0.0
+
+    def advance(self, rng: SeededRandom, target: Target) -> bool:
+        """Move to the next-largest point; False when the process is exhausted."""
+        if self.mean <= 0:
+            return False
+        self.cumulative -= math.log(max(1e-300, 1 - rng.uniform(0, 1)))
+        if self.cumulative > self.mean:
+            self.mean = 0.0
+            return False
+        self.diameter_m = self.smallest_m * (self.tail + self.cumulative / self.mean * (1 - self.tail)) ** (-1 / IMPACTOR_SLOPE)
+        self.crater_bound_km = _final_crater_km(self.diameter_m, self.densest, target.density_kg_m3, self.speed,
+                                                target.gravity, target.strength_pa)
+        self.energy_bound = 0.5 * math.pi / 6 * self.densest * self.diameter_m**3 * self.speed**2 / target.mass_kg
+        return True
+
+    def resolve(self, rng: SeededRandom, target: Target) -> Impact:
+        """The head point's time, variety, exact crater and energy."""
+        time = _encounter_time(rng, self.source, target.age_years / 1e6)
+        variety = weighted_choice(rng, self.source.varieties)
+        mass = math.pi / 6 * VARIETY_DENSITY[variety] * self.diameter_m**3
+        crater = _final_crater_km(self.diameter_m, VARIETY_DENSITY[variety], target.density_kg_m3, self.speed,
+                                  target.gravity, target.strength_pa)
+        return Impact(time, mass, crater, self.source.name, variety, 0.5 * mass * self.speed**2 / target.mass_kg)
 
 
 def _native_density(target: Target) -> float:
@@ -402,31 +456,81 @@ def crater_record(
     resurfacing: float, tidal_heating_io: float, surface_pressure_bar: float, freeze_k: float,
     reset_myr: float | None = None,
 ) -> CraterRecord:
+    """The record from an explicit impact list (every impact drawn up front)."""
+    return _record(rng, target, list(impacts), [], climate=climate, composition=composition, resurfacing=resurfacing,
+                   tidal_heating_io=tidal_heating_io, surface_pressure_bar=surface_pressure_bar, freeze_k=freeze_k,
+                   reset_myr=reset_myr)
+
+
+def bombard(
+    rng: SeededRandom, target: Target, embryos: tuple[Impact, ...], *, climate: Climate, composition: Composition,
+    resurfacing: float, tidal_heating_io: float, surface_pressure_bar: float, freeze_k: float,
+    reset_myr: float | None = None,
+) -> CraterRecord:
+    """The vagrants' record, drawing impacts largest first and only as many as the record needs. Same
+    distribution as crater_record over sample_impacts (every impact drawn), at a fraction of the work."""
+    smallest = _smallest_impactor_m(target)
+    streams = [stream for source in sources(target) if (stream := _Stream(target, source, smallest)).advance(rng, target)]
+    return _record(rng, target, list(embryos), streams, climate=climate, composition=composition,
+                   resurfacing=resurfacing, tidal_heating_io=tidal_heating_io,
+                   surface_pressure_bar=surface_pressure_bar, freeze_k=freeze_k, reset_myr=reset_myr)
+
+
+BASINS_KEPT = 8
+
+
+def _record(
+    rng: SeededRandom, target: Target, resolved: list[Impact], streams: list[_Stream], *, climate: Climate,
+    composition: Composition, resurfacing: float, tidal_heating_io: float, surface_pressure_bar: float,
+    freeze_k: float, reset_myr: float | None,
+) -> CraterRecord:
     """What survives today: basins after the last global reset (an impact, or `reset_myr` from outside,
-    e.g. a captured moon's tidal melt), thinned by resurfacing, then filled."""
+    e.g. a captured moon's tidal melt), thinned by resurfacing, then filled; the largest few are kept."""
     age_myr = target.age_years / 1e6
-    resets = [i.time_myr for i in impacts if is_global_reset(i, target)] + ([reset_myr] if reset_myr is not None else [])
+    hemisphere, disruption = max_basin_km(target.radius_km), disruption_energy_j_kg(target)
+    # Every impact that could reset the surface comes first: a stream point can only if its bounds reach a cap.
+    for stream in streams:
+        while stream.mean > 0 and (stream.crater_bound_km >= hemisphere or stream.energy_bound >= disruption):
+            resolved.append(stream.resolve(rng, target))
+            stream.advance(rng, target)
+    resets = [i.time_myr for i in resolved if is_global_reset(i, target)] + ([reset_myr] if reset_myr is not None else [])
     clock_start = max(resets, default=0.0)
     resurfacing_myr = RESURFACING_TIMESCALE_MYR / resurfacing if resurfacing > 1e-3 else math.inf
     icy = composition.ice >= 0.3
     volcanic = volcanic_lifetime_myr(target.radius_km, tidal_heating_io, icy)
     ice_warm_myr = (0.0 if not icy else math.inf if tidal_heating_io >= ICE_TIDAL_WARM_IO
                     else ICE_WARM_GYR * 1000 * (target.radius_km / GANYMEDE_RADIUS_KM) ** 2)
+    # Largest crater first; a stream enters by its head's upper bound and is resolved when it reaches the top.
+    heap: list[tuple[float, int, Impact | _Stream]] = [(-i.crater_km, n, i) for n, i in enumerate(resolved)]
+    order = len(heap)
+    for stream in streams:
+        if stream.mean > 0:
+            heap.append((-stream.crater_bound_km, order, stream))
+            order += 1
+    heapq.heapify(heap)
     basins: list[Basin] = []
-    for impact in impacts:
-        if impact.time_myr < clock_start or is_global_reset(impact, target):
+    while heap and len(basins) < BASINS_KEPT:
+        _, _, item = heapq.heappop(heap)
+        if isinstance(item, _Stream):
+            impact = item.resolve(rng, target)
+            heapq.heappush(heap, (-impact.crater_km, order, impact))
+            order += 1
+            if item.advance(rng, target):
+                heapq.heappush(heap, (-item.crater_bound_km, order, item))
+                order += 1
             continue
-        age = age_myr - impact.time_myr
+        if item.time_myr < clock_start or is_global_reset(item, target):
+            continue
+        age = age_myr - item.time_myr
         if rng.uniform(0, 1) > math.exp(-age / resurfacing_myr):
             continue
         latitude = math.degrees(math.asin(rng.uniform(-1, 1)))
-        rings = 1 if impact.crater_km < 300 else min(4, 1 + int(math.log2(impact.crater_km / 300)))
-        basins.append(Basin(latitude, rng.uniform(0, 360), impact.crater_km, age,
-                            _fill(rng, latitude_deg=latitude, formed_myr=impact.time_myr, climate=climate,
+        rings = 1 if item.crater_km < 300 else min(4, 1 + int(math.log2(item.crater_km / 300)))
+        basins.append(Basin(latitude, rng.uniform(0, 360), item.crater_km, age,
+                            _fill(rng, latitude_deg=latitude, formed_myr=item.time_myr, climate=climate,
                                   composition=composition, volcanic_myr=volcanic, freeze_k=freeze_k), rings,
-                            relaxed=impact.time_myr < ice_warm_myr))
-    basins.sort(key=lambda b: -b.diameter_km)
-    return CraterRecord(tuple(basins[:8]), _crater_density(target, clock_start, resurfacing_myr, surface_pressure_bar),
+                            relaxed=item.time_myr < ice_warm_myr))
+    return CraterRecord(tuple(basins), _crater_density(target, clock_start, resurfacing_myr, surface_pressure_bar),
                         age_myr - clock_start if resets else None)
 
 
