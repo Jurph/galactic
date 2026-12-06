@@ -515,7 +515,7 @@ PLANET_PROPERTIES_BY_TYPE = {
 
 
 def generate_planet_type(
-    rng: SeededRandom, orbital_distance_au: float, star_type: str = "G"
+    rng: SeededRandom, orbital_distance_au: float, star_type: str = "G", metallicity_dex: float = 0.0
 ) -> str:
     """
     Generate planet type based on orbital distance using observational exoplanet data.
@@ -530,6 +530,7 @@ def generate_planet_type(
         rng: SeededRandom instance
         orbital_distance_au: Orbital distance in AU
         star_type: Star spectral type (affects giant planet frequency)
+        metallicity_dex: the star's [Fe/H] (scales giant planet frequency)
 
     Returns:
         Planet type code (SI, TE, SE, CT, IG, GG, AB)
@@ -554,6 +555,9 @@ def generate_planet_type(
                     adjusted_weights["SE"] = (
                         adjusted_weights.get("SE", 0) + gg_weight * 0.2
                     )
+            # galactic: giant occurrence rises as 10^(2·[Fe/H]) (Fischer & Valenti 2005).
+            if "GG" in adjusted_weights:
+                adjusted_weights["GG"] *= 10 ** (2.0 * metallicity_dex)
 
             return weighted_choice_dict(rng, adjusted_weights)
 
@@ -1653,6 +1657,7 @@ ATMOSPHERE_MOLECULAR_MASSES = {
     "N2_CH4": 27.0,  # Titan-like: 95% N₂ + 5% CH₄ (16 amu)
     "SO2": 64.0,  # Volcanic SO₂ (64 amu)
     "H2O": 18.0,  # Steam atmosphere (rare, hot planets)
+    "O2": 32.0,  # Abiotic oxygen left behind by lost oceans (galactic addition; Luger & Barnes 2015)
 }
 
 # Surface pressure ranges by atmosphere type (bars)
@@ -1666,6 +1671,7 @@ ATMOSPHERE_PRESSURE_RANGES = {
     "N2_CH4": (1.0, 2.0),  # Titan-like
     "SO2": (0.00001, 0.001),  # Very thin, volcanic
     "H2O": (1.0, 100),  # Steam atmospheres can be thick
+    "O2": (5.0, 200.0),  # Oceans' worth of oxygen: tens to hundreds of bars (galactic addition)
 }
 
 
@@ -1816,11 +1822,8 @@ def determine_atmosphere_type(
             if rng.uniform(0, 1) < 0.3:  # 30% chance of retaining primordial atmosphere
                 return "H2_HE"
 
-        # Check for Earth-like N2/O2 (very rare without biology!)
-        if planet_type == "TE" and 0.8 < orbital_distance_au < 1.5:
-            # In habitable zone, small chance of N2/O2 (implies life)
-            if rng.uniform(0, 1) < 0.05:  # 5% chance - VERY rare
-                return "N2_O2"
+        # (galactic: solar's uncited 5% N2/O2 roll for HZ terrestrials is gone; oxygen is decided upstream
+        # in atmospheres.oxygen_atmosphere, with an age gate, a design knob and abiotic O2.)
 
         # Most common: CO2 or N2 atmospheres
         if can_retain_atmosphere(escape_velocity_km_s, temperature_k, 44.0):

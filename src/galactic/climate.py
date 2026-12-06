@@ -19,9 +19,9 @@ from .procgen import SeededRandom
 # τ 0.2 dry, and water vapor supplies the rest (→ 288 K).
 ABSORBER_PER_BAR = {
     "NONE": 0.0, "CO2_THIN": 1.5, "CO2_THICK": 1.5, "N2_O2": 0.2, "N2": 0.2,
-    "N2_CH4": 0.45, "H2O": 1.5, "SO2": 1.0, "H2_HE": 1.0,
+    "N2_CH4": 0.45, "H2O": 1.5, "SO2": 1.0, "H2_HE": 1.0, "O2": 0.2,
 }
-OXIDIZING_ATMOSPHERES = frozenset({"CO2_THIN", "CO2_THICK", "N2_O2", "H2O", "SO2"})
+OXIDIZING_ATMOSPHERES = frozenset({"CO2_THIN", "CO2_THICK", "N2_O2", "H2O", "SO2", "O2"})
 
 WATER_TRIPLE_POINT_BAR = 0.00612
 WATER_FREEZE_K = 273.15
@@ -222,6 +222,7 @@ CLOUD_REGIMES: dict[str, tuple[CloudType, float, float]] = {
     "N2_CH4": ("organic_haze", 1.0, 0.0),
     "H2O": ("steam", 1.0, 0.0),
     "SO2": ("sulfur_dioxide", 0.1, 0.05),
+    "O2": ("none", 0.0, 0.0),  # abiotic oxygen worlds have lost their water: no clouds
 }
 
 

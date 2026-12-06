@@ -252,6 +252,7 @@ class StarSystem:
     star: Star
     planets: tuple[Body, ...] = field(default=())
     galaxy: GalacticSetting | None = None
+    metallicity_dex: float = 0.0  # the star's [Fe/H]
 
     @property
     def stellar_density(self) -> float:

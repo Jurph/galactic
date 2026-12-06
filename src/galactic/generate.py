@@ -26,7 +26,7 @@ from . import procgen as pg
 from .atmospheres import solid_atmosphere_type
 from .bombardment import Target, crater_record, embryo_impact, sample_impacts
 from .climate import derive_climate, derive_sky
-from .galaxy import draw_setting
+from .galaxy import MILKY_WAY, GalaxySpec, draw_setting, setting_at
 from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events, with_resonance_gaps
 from .model import Atmosphere, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem
 from .orbits import (
@@ -35,6 +35,7 @@ from .orbits import (
     subsolar_latitude_deg, terminator_width_deg, tidally_despun,
 )
 from .procgen import SeededRandom
+from .stars import StarRecord, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature
 from .surface import (
     ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, resurfacing_rate, tidal_heating_relative_to_io,
 )
@@ -78,28 +79,13 @@ def settle_albedo(rng: SeededRandom, albedo: float, atmosphere: Atmosphere, comp
     return albedo
 
 
-def blackbody_rgb(temperature_k: float) -> tuple[float, float, float]:
-    """Stellar chromaticity (Tanner Helland's blackbody fit), brightest channel normalized to 1."""
-    t = temperature_k / 100
-    if t <= 66:
-        r, g = 255.0, 99.4708025861 * math.log(t) - 161.1195681661
-        b = 0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307
-    else:
-        r = 329.698727446 * (t - 60) ** -0.1332047592
-        g = 288.1221695283 * (t - 60) ** -0.0755148492
-        b = 255.0
-    rgb = [min(255.0, max(0.0, v)) / 255 for v in (r, g, b)]
-    peak = max(rgb)
-    return (rgb[0] / peak, rgb[1] / peak, rgb[2] / peak)
-
-
 def make_star(rng: SeededRandom, name: str, spectral_class: str | None = None) -> Star:
-    cls = spectral_class or pg.generate_star_type(rng)
-    temperature = pg.generate_star_temperature(rng, cls)
-    mass = pg.generate_star_mass_solar(rng, cls) * M_SUN
-    radius = pg.calculate_star_radius_from_mass_density(mass, pg.generate_star_density(rng, cls))
-    return Star(name, cls, temperature, mass, radius,
-                pg.calculate_star_luminosity_solar(radius, temperature), blackbody_rgb(temperature))
+    """A main-sequence star: by default a Kroupa-IMF mass; for a requested class, a temperature inside
+    that class's range, turned into the mass that has it. Everything else follows from the mass."""
+    if spectral_class is None:
+        return main_sequence_star(name, kroupa_mass(rng))
+    low, high = pg.STAR_TYPE_TEMPERATURE_RANGES[spectral_class]
+    return main_sequence_star(name, mass_for_temperature(rng.uniform(low, min(high, 45000.0))))
 
 
 def insolation_equivalent_au(star: Star, distance_au: float) -> float:
@@ -250,11 +236,12 @@ def assemble(
 def generate_planet(
     rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float,
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
-    stellar_density: float = 1.0, history: tuple[Event, ...] = (),
+    stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
-    ptype = inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(rng, d_eq, star.spectral_class))
+    ptype = inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
+        rng, d_eq, star.spectral_class, metallicity_dex))
     props = pg.PLANET_PROPERTIES_BY_TYPE[ptype]
     raw_composition = pg.generate_composition(rng, ptype)
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
@@ -278,10 +265,13 @@ def generate_planet(
                 rng, planet_type=ptype, insolation_earth=star.luminosity_solar / distance_au**2,
                 star_temperature_k=star.temperature_k, luminosity_solar=star.luminosity_solar,
                 escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass, radius),
-                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=star.spectral_class)
+                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=star.spectral_class,
+                water_coverage=composition.water_coverage, age_years=age_years)
         return build_atmosphere(rng, kind, mass, radius, first_teq)
 
     atmosphere = inputs.pick("atmosphere", draw_atmosphere)
+    if atmosphere.kind == "O2":  # the oxygen is what's left of the oceans
+        composition = replace(composition, water_coverage=0.0)
 
     def draw_albedo() -> float:
         if ptype in GAS_TYPES:  # cloud-top albedo; procgen's atmosphere boost would count the clouds twice
@@ -469,19 +459,39 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
 
 def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
                     galaxy: GalacticSetting | None = None) -> StarSystem:
-    """Without `galaxy`, the system is placed at a random disk position; its local star density then
-    scales the comet and interstellar vagrants every body meets, and its sky follows from the position."""
+    """A system around a fresh star. Without `galaxy`, it is placed at a random disk position; its local
+    star density then scales the vagrants every body meets, and its sky follows from the position. The
+    age stays inside the star's main-sequence lifetime (a B star is never 5 Gyr old)."""
     rng = SeededRandom(seed, name)
     setting = galaxy or draw_setting(SeededRandom(seed, f"{name}/galaxy"))
     star = make_star(rng, f"{name} A", spectral_class)
-    age = rng.uniform(1e9, 1e10)
+    oldest = min(10.0, 0.95 * lifetime_gyr(star.mass_kg / M_SUN))
+    age = rng.uniform(min(1.0, oldest / 2), oldest) * 1e9
+    return generate_system_around(seed, name, star, age_years=age, galaxy=setting)
+
+
+def generate_system_around(seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting,
+                           metallicity_dex: float = 0.0) -> StarSystem:
+    """Planets for a given star: count and spacing drawn, each planet through the cascade."""
+    rng = SeededRandom(seed, f"{name}/planets")
     count = rng.randint(1, 6) if star.spectral_class == "M" else rng.randint(3, 9)
     # Inner edge scales with dust sublimation (∝ √L); spacing is roughly geometric (Titius–Bode-like).
     distance = rng.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
     planets = []
     for index in range(count):
         planet_rng = SeededRandom(seed, f"{name}/{index}")
-        planets.append(generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}", age_years=age,
-                                       stellar_density=setting.stellar_density))
+        planets.append(generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}",
+                                       age_years=age_years, stellar_density=galaxy.stellar_density,
+                                       metallicity_dex=metallicity_dex))
         distance *= rng.uniform(1.4, 2.2)
-    return StarSystem(name=name, seed=seed, age_years=age, star=star, planets=tuple(planets), galaxy=setting)
+    return StarSystem(name=name, seed=seed, age_years=age_years, star=star, planets=tuple(planets), galaxy=galaxy,
+                      metallicity_dex=metallicity_dex)
+
+
+def generate_system_for(record: StarRecord, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
+    """The planetary system of a star-layer record: its star, age and metallicity, its place's sky."""
+    if record.remnant:
+        raise ValueError(f"{record.code} has left the main sequence; remnant systems are not modelled yet")
+    setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
+    return generate_system_around(record.seed, record.code, record.star(), age_years=record.age_gyr * 1e9,
+                                  galaxy=setting, metallicity_dex=record.metallicity_dex)

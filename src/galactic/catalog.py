@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from .generate import (
-    blackbody_rgb, build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet,
-    NO_ATMOSPHERE,
+    build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet, NO_ATMOSPHERE,
 )
 from .galaxy import setting_from_catalog
 from .orbits import AU_KM
+from .stars import blackbody_rgb
 from .model import Event, Rings, Star, StarSystem
 from .procgen import SeededRandom, calculate_equilibrium_temperature
 

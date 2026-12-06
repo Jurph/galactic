@@ -119,6 +119,26 @@ Layout B (tilted orrery) is the keeper; shares `render-core.js` (renderer and kn
 - The sky is a static backdrop; it doesn't pan with the camera.
 - At planet zoom the exaggerated star can fill much of the screen.
 
+## Galaxy and search (`stars.py`, `atlas.py`, `python -m galactic.find`)
+
+A lazy, full-size galaxy: 10 pc sectors seeded from their coordinates, a cheap star layer (Kroupa
+masses, disk ages, a metallicity gradient), full systems built only on demand and cached in a SQLite
+atlas (`data/atlas-*.sqlite`, rebuilt automatically when the generator's source changes). Search is
+exact nearest-first (a distance heap over sectors).
+- **Evolved stars:** stars past their main-sequence lifetime are flagged `remnant` and skipped (~7%
+  near the Sun). Giants, white dwarfs and their surviving planets need modelling.
+- **Stellar evolution on the main sequence:** luminosity is the zero-age value; the young Sun was ~30%
+  fainter (faint young Sun), which matters for habitability over time.
+- **Binaries:** see "Binary and multiple stars"; the star layer makes singles only.
+- **Catalog systems** (Sol, TRAPPIST-1 …) sit at their XML coordinates but aren't merged into the
+  sectors there; a sector search around Sol finds procedural neighbours, not the real ones.
+- **"interesting":** feature tokens print raw (`planet:SI:N2`); give them readable labels. Surprise is
+  measured against the 300 systems nearest the Sun; a search far away should use a local baseline.
+- **Free-text search** ("a cold world with lava lakes") onto the same filters; more presets.
+- **Procedural galaxies:** draw `GalaxySpec` fields (arm count and pitch, scale lengths, bulge) from
+  observed galaxy demographics.
+- **Oxygenic life** is a design knob (0.5); expose it per galaxy, perhaps in `GalaxySpec`.
+
 ## Catalog data gaps (data/milkyway-v005.xml)
 
 - Exoplanets carry names and types only: no orbital distance, mass, radius or composition. Their
@@ -127,14 +147,14 @@ Layout B (tilted orrery) is the keeper; shares `render-core.js` (renderer and kn
 - `albedo` values look like geometric, not Bond, albedo for some icy moons (Enceladus 0.99 gives
   Teq ≈ 29 K; real surface ≈ 75 K).
 - `has_sulfur` is a boolean; the cascade reads `true` as a trace (0.1).
-- No eccentricity, inclination, orbital phase or pole longitude anywhere: always estimated.
+- Exoplanets have no eccentricity, inclination, orbital phase or pole longitude: estimated. (Sol now
+  carries J2000 elements; its pole longitudes are still estimated.)
 
 ## Sol exam open items (`uv run python -m galactic.exam`, report in reports/sol-exam.md)
 
-- **Oxygen atmospheres:** replace solar's uncited 5% roll with (a) an explicit design knob for "life
-  evolves oxygenic photosynthesis" (no exoplanet data constrains it; Kepler only gives η⊕), (b) an age
-  gate (Earth's O2 appears ~2.33 Gyr ago, near-modern only ~0.6 Gyr ago), and (c) abiotic O2 on
-  water-rich M-dwarf habitable-zone planets (Luger & Barnes 2015).
+- **Oxygen atmospheres:** done (`atmospheres.oxygen_atmosphere`): a design knob for oxygenic life
+  (`OXYGENIC_LIFE_CHANCE = 0.5`), an age gate (log-uniform 1.5–4 Gyr), abiotic O2 on M-dwarf
+  habitable-zone planets (Luger & Barnes 2015). About 16% of random systems now carry some oxygen.
 - **Planet type as an output:** the catalog's `SI` for Mars is solar's own label (NASA calls Mars
   terrestrial). Derive type from mass, density and volatiles, and grade the exam on physics only.
 - **Neptune's retrograde captive** comes out in 18% of from-scratch Neptunes (edge). One example

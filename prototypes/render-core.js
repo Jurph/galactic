@@ -177,7 +177,7 @@ const CONSTANTS = (window.GALAXY && window.GALAXY.constants) || { water_freeze_k
 const MATERIAL_COLOR = { silicate: 'mRock', hematite: 'mRust', metal: 'mIron', water_ice: 'mIce', sulfur: 'mSulfur', carbon: 'mCarbon', tholins: 'mTholin' };
 // Cloud type → [palette key, texture contrast, latitudinal stretch]. Overcast decks are smooth and banded.
 const CLOUD_LOOK = { water: ['cWater', 1, 1], sulfuric_acid: ['cSulfuric', 0.25, 4], organic_haze: ['cHaze', 0.15, 3], dust: ['cDust', 1, 1], steam: ['cSteam', 0.4, 2], sulfur_dioxide: ['cSO2', 1, 1] };
-const RIM_COLOR = { N2_O2: 'mRayleigh', N2: 'mRayleigh', CO2_THIN: 'cDust', CO2_THICK: 'cSulfuric', N2_CH4: 'cHaze', H2O: 'cSteam', SO2: 'cSO2' };
+const RIM_COLOR = { N2_O2: 'mRayleigh', N2: 'mRayleigh', O2: 'mRayleigh', CO2_THIN: 'cDust', CO2_THICK: 'cSulfuric', N2_CH4: 'cHaze', H2O: 'cSteam', SO2: 'cSO2' };
 const GIANT_COLOR = { I: 'gClassI', II: 'gClassII', III: 'gClassIII', IV: 'gClassIV', V: 'gClassV' };
 const PROFILE_SLOTS = 40; // packed into vec4[10]
 
