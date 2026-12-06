@@ -168,3 +168,14 @@ doc; volume and page are given where confirmed, otherwise title and venue.
 - **Sumi, T., Koshimoto, N., Bennett, D. P., et al. (2023).** Free-floating Planet Mass Function from
   MOA-II 9 yr Survey toward the Galactic Bulge. *AJ* 166, 108. Used in: `bombardment.py` (rogue
   planets per star).
+
+## Data sources and tools
+
+- **Williams, D. R. (NASA Goddard / NSSDCA).** Planetary Fact Sheet. NASA web document. Used in:
+  `exam.py` (textbook mean surface temperatures, moon system masses).
+- **NASA Exoplanet Archive** (NASA Exoplanet Science Institute, Caltech/IPAC). Used in: `procgen.py`
+  (occurrence notes inherited from solar).
+- **Helland, T. (2012).** How to Convert Temperature (K) to RGB: Algorithm and Sample Code. Blog post.
+  Used in: `stars.py`, `render-core.js` (blackbody colour fit for stars and hot giants).
+- **gifenc 1.0.3** (DesLauriers, M.; MIT licence, vendored with its licence in `prototypes/vendor/`).
+  Used in: `planet-sandbox-v2.html` (GIF export).

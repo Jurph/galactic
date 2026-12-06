@@ -181,8 +181,3 @@ model, each replacing a knob with a derived field: planetshine (already a model 
 should go), terminator width, cloud amount, atmosphere rim strength, hematite pigment strength, limb
 darkening (from stellar temperature), ring opacity, basin fill fading (now basin age), and exposure
 (should follow insolation, with the knob as display compression only).
-
-## Prototype cleanup
-
-- After the v1 critique: delete `prototypes/planet-sandbox.html`, `prototypes/make_buffet.py` and
-  `prototypes/buffet.js` (v1 reads solar directly); v2 reads the galactic model.
