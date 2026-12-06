@@ -3,7 +3,8 @@
 This document walks the generator in execution order, from a star's position in the galaxy to the last
 crater on its outermost moon. Every step names the function that performs it, gives the formula and
 constants as the code uses them, and cites the numbered [bibliography](bibliography.md) as `[n]`. Where a
-value, distribution or mechanism has no source yet, the step carries `[TODO - find source for …]`; where a
+value, distribution or mechanism has no source yet, the step carries `[TODO - find source for …]`, listed
+as open questions in [SCIENCE-TODO.md](SCIENCE-TODO.md); where a
 value is a deliberate tuning knob, it says "design choice". The value-dependency graph for the whole
 cascade is in [`generation-graph.graphml`](generation-graph.graphml) (open it in yEd and apply
 *Layout → Hierarchic*).

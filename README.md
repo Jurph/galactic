@@ -13,7 +13,8 @@ coordinates, so the same star always has the same planets. Systems you open are 
 - **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)
 - **The dependency graph between generated values** (open in [yEd](https://www.yworks.com/products/yed)):
   [`generation-graph.graphml`](generation-graph.graphml)
-- **Open work and design notes:** [`TODO.md`](TODO.md)
+- **Open feature work and design notes:** [`TODO.md`](TODO.md)
+- **Generation steps still looking for a scientific source:** [`SCIENCE-TODO.md`](SCIENCE-TODO.md)
 
 ## The views
 

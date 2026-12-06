@@ -1,5 +1,8 @@
 # TODO
 
+Feature work and engineering. Open questions about the scientific basis of a generation step (which
+observation or source should set a value) live in [SCIENCE-TODO.md](SCIENCE-TODO.md).
+
 ## Rings
 
 Modeled in `history.py` and drawn in sandbox v2: rings fall out of events (stripped mantle of a lost
@@ -10,8 +13,6 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
 - **Gaps**: done for resonances with the planet's own moons (Mimas 2:1 → Cassini Division). Moons
   embedded in the rings (Pan's Encke Gap) are not generated, and small shepherd moons are not modeled.
-- **Ring age vs brightness**: ancient rings come out dark (Cassini's young-ring argument); a 2024–25
-  counter-argument says rings resist pollution. Revisit `POLLUTION_TIMESCALE_MYR` if that wins.
 
 ## Encounter model follow-ups
 
@@ -22,21 +23,12 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
   Moon stripping needs massive wanderers (stars, ~20 rogue planets per star); at field densities that
   comes out ~10⁻⁶ per planet, so near encounters effectively never happen. Embryo giant impacts stay a
   separate population (runaway growth, not the size law).
-- **Triton is now a ~1–2% draw.** The size law makes Pluto-class bodies ~3% of 400+ km vagrants
-  (Nesvorný & Vokrouhlický 2016 imply an even steeper top end), so captures heavy enough to wreck
-  Neptune's native moons are rare. The Sol exam's Triton case is an expected failure. If the
-  literature supports capture efficiency rising with mass (binary exchange), that would be the
-  physics to add, not a Sol-tuned rate.
-- The reservoir follows disk surface density, M★^0.3/√L at a given insolation-equivalent distance,
-  and ends at a disk edge of 50 AU·M★^0.7. Both exponents are uncertain (Andrews 2020). They are what
-  stop O/B planets, which sit hundreds to thousands of AU out with enormous Hill spheres, from
-  logging thousands of captures. The underlying oddity is procgen placing those planets far beyond
-  any disk at all.
+- The reservoir's stellar-mass scaling and 50 AU·M★^0.7 disk edge stop O/B planets, which sit hundreds
+  to thousands of AU out with enormous Hill spheres, from logging thousands of captures. The
+  underlying oddity is procgen placing those planets far beyond any disk at all.
 - The birth cluster (stellar densities 100–1000× the field for the first ~100 Myr; Adams 2010) is
   not modelled; it would raise early comet stirring and close stellar passes.
 - Small irregular moons (Jupiter has ~90) are not generated, only major captures (~200 km and up).
-- Saturn's mid-sized moons and Phobos/Deimos are `unknown` in the catalog because their origins are
-  contested; the JAXA MMX Phobos sample should settle Mars's.
 - **Galactic sky follow-ups:** the starfield and nebula follow the system's position, but the sky has
   no Milky Way band yet. It needs a seeded orientation of the galactic plane relative to each
   system's ecliptic, and a band whose brightness and width follow `stellar_density` and height.
@@ -67,10 +59,9 @@ Implemented in `surface.py` / `GiantAtmosphere` and the shared `render-core.js` 
 - Model-driven cloud colours, unequal bands, isolated latitude belts, equatorial turbulence,
   and up to four elliptical vortices with sheared trails. Both viewers use the same fields.
 - Rotation/radius and a sampled wind scale constrain band spacing; heat and irradiation inform
-  circulation. Individual weather patterns and RGB colours are explicitly phenomenological,
-  not a fluid simulation or a prediction of an exoplanet's spectrum.
+  circulation. Individual weather patterns and RGB colours are drawn from priors.
 - Methane-rich atmospheres suppress rusty chromophore colours; cold does not automatically
-  mean featureless. Existing giant controls are relative art adjustments, not physical inputs.
+  mean featureless. Existing giant controls are relative art adjustments.
 - Weather uses an independent deterministic stream, leaving existing planets, moons and
   encounter histories unchanged. References and uncertainty limits are in `bibliography.md`.
 - Visual examples: **PG-B f** (strong band/belt structure), **Jupiter** (vortices),
@@ -296,12 +287,6 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   273 K, ~198 K below the triple point, ~110 K airless (`climate.ice_line_k`). Earth 13.6%;
   Mars 1.7% from its polar layered deposits. Seasonal CO2 frost renders on the winter hemisphere
   at the epoch's season.
-- **Neptune's retrograde captive** comes out in 18% of from-scratch Neptunes (edge). One example
-  doesn't pin the rate; revisit if more systems with captured large moons turn up.
-- **Ganymede and Callisto albedo:** procgen makes all icy moons bright (0.6–0.75); real ones darken
-  with dust and radiation (0.43, 0.22). Needs an age/exposure darkening rule.
-- **Moon "mean surface temperature":** the textbook values mix definitions (dayside vs global mean),
-  so Luna/Europa/Callisto temperature misses are partly the yardstick, not the model.
 
 ## Physics follow-ups
 
@@ -309,7 +294,6 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   the parent are absent.
 - Heliocentric longitude is fixed at epoch; orbital motion over time (seasons advancing) is not
   animated.
-- Moon atmospheres follow solar's chance roll gated by Jeans escape; procgen Titans are rare.
 - Same physics yields the same view parameters, but GPUs may differ by a pixel; pixel-identical
   views need baked renders.
 
