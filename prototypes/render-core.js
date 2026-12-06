@@ -989,3 +989,38 @@ function addSystem(sys) {
 }
 ((window.GALAXY && window.GALAXY.systems) || []).forEach(addSystem);
 
+// ============================================================================
+// Names: given and derived names (galactic.names) shown over the permanent generated names.
+// `b.name` stays the identity for lookups, URLs and seeds; `bodyLabel(b)` is what people read.
+// ============================================================================
+function applyNames(systemName, names) {
+  for (const b of allBodies) if (b.system === systemName) {
+    const n = names[b.name];
+    b.display_name = n ? n.name : b.name; b.name_source = n ? n.source : 'default';
+  }
+}
+// Fetch a system's names from the local server; a no-op when the page is opened as a file.
+async function loadNames(systemName) {
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
+  const response = await fetch('/api/names/' + encodeURIComponent(systemName));
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || response.statusText);
+  applyNames(systemName, data.names);
+  return data;
+}
+// Give a body a name (empty clears it). reset: 'none' keeps names below it, 'all' clears them.
+async function saveName(systemName, bodyName, name, reset = 'none') {
+  const response = await fetch('/api/names/' + encodeURIComponent(systemName), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: bodyName, name, reset_descendants: reset }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || response.statusText);
+  applyNames(systemName, data.names);
+  return data;
+}
+function bodyLabel(b) { return b ? b.display_name || b.name : ''; }
+function nameOf(systemName, bodyName) {
+  return bodyLabel(allBodies.find(b => b.system === systemName && b.name === bodyName)) || bodyName;
+}
+

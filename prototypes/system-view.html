@@ -116,7 +116,9 @@ function systemExtent() {  // farthest apoapsis, so eccentric Plutos stay on scr
   return Math.max(0.05, ...planets.map(reach), ...belts.map(reach));
 }
 // "Showcase-1350 b" → "b": the system's own prefix is noise on its map (catalog names like Earth stay whole).
+// Given and derived names (galactic.names) are shown whole.
 function shortName(b) {
+  if (b.name_source && b.name_source !== 'default') return bodyLabel(b);
   const prefix = system.name.replace(/ System$/, '') + ' ';
   return b.name.startsWith(prefix) ? b.name.slice(prefix.length) : b.name;
 }
@@ -136,7 +138,9 @@ function updateBrowserLinks(b = null) {
   document.getElementById('browserCardLink').href = href;
   history.replaceState(null, '', location.pathname + '?' + viewParams(b));
 }
-function loadSystem(name) {
+async function loadSystem(name) {
+  try { await loadNames(name); }
+  catch (error) { document.getElementById('err').textContent = `Cannot load names: ${error.message}`; }
   system = systems.find(s => s.name === name) || systems[0];
   const flat = allBodies.filter(b => b.system === system.name);
   star = flat.find(b => b.kind === 'star');
@@ -321,15 +325,15 @@ const num = (v, d = 2) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-2 && v !== 0)
 
 function cardLines(b) {
   if (b.kind === 'star') {
-    return [`> ${b.name.toUpperCase()}`, '', pad('CLASS', `${b.spectral_class}-TYPE STAR`), pad('SURFACE', `${Math.round(b.temperature_k)} K`),
+    return [`> ${bodyLabel(b).toUpperCase()}`, '', pad('CLASS', `${b.spectral_class}-TYPE STAR`), pad('SURFACE', `${Math.round(b.temperature_k)} K`),
       pad('LUMINOSITY', `${num(b.luminosity_solar)} SOL`), pad('MASS', `${num(b.mass_kg / 1.989e30)} SOL`), pad('RADIUS', `${num(b.radius_km / 695700)} SOL`),
       pad('SYSTEM AGE', `${num(system.age_years / 1e9, 1)} GYR`), pad('PLANETS', `${planets.length}${belts.length ? ` + ${belts.length} BELT` : ''}`)];
   }
   const day = b.spin.tidal_lock !== 'none' ? `LOCKED TO ${b.spin.tidal_lock === 'star' ? 'STAR' : 'PARENT'}`
     : `${num(Math.abs(b.spin.rotation_period_hours), 1)} H${b.spin.rotation_period_hours < 0 ? ' (RETROGRADE)' : ''}`;
-  const year = b.kind === 'moon' ? `${num(b.orbit.period_days, 1)} D AROUND ${b.parent.toUpperCase()}` : b.orbit.period_days > 730 ? `${num(b.orbit.period_days / 365.25, 1)} YR` : `${num(b.orbit.period_days, 1)} D`;
+  const year = b.kind === 'moon' ? `${num(b.orbit.period_days, 1)} D AROUND ${nameOf(system.name, b.parent).toUpperCase()}` : b.orbit.period_days > 730 ? `${num(b.orbit.period_days / 365.25, 1)} YR` : `${num(b.orbit.period_days, 1)} D`;
   const t = b.climate.surface_temperature_k;
-  const lines = [`> ${b.name.toUpperCase()}`, '',
+  const lines = [`> ${bodyLabel(b).toUpperCase()}`, '',
     pad('CLASS', b.kind === 'moon' ? (MOON_NAMES[b.type_code] || b.type_code) : (TYPE_NAMES[b.type_code] || b.type_code)),
     pad('MASS', `${num(b.mass_kg / 5.972e24, 3)} EARTH`), pad('RADIUS', `${Math.round(b.radius_km)} KM`),
     pad('GRAVITY', `${num(b.surface_gravity_m_s2 / 9.81)} G`), pad('DAY', day), pad(b.kind === 'moon' ? 'ORBIT' : 'YEAR', year),
@@ -472,7 +476,7 @@ whenProgramReady(async () => {
       document.getElementById('status').replaceChildren(back);
     }
     resize();
-    loadSystem(name);
+    await loadSystem(name);
     sel.value = name;
     if (requestedBody) {
       const body = allBodies.find(b => b.system === name && b.name === requestedBody);

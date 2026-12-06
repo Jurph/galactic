@@ -210,18 +210,28 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
   observed galaxy demographics.
 - **Oxygenic life** is a design knob (0.5); expose it per galaxy, perhaps in `GalaxySpec`.
 
-### Readable names — separate naming work
+### Readable names: procedural naming engine
 
-- Keep `GX …` as the stable internal identifier for seeds, atlas keys and URLs, not the primary
-  display name. Add a deterministic proper name without changing the generated physics.
+Done: given names (`galactic.names`, atlas `names` table, "Name this system / body" in the System
+Browser). `GX …` stays the identifier for seeds, atlas keys and URLs; given names sit on top, derived
+ordinal names (Angeline I, Angeline IV II) follow renames, and user names win over procedural ones.
+Next, an engine that writes `procedural` names through `name_body`:
+
 - Explore separate Nordic-root and Frankish-root sound families, then regionally consistent
   naming conventions; don't just concatenate arbitrary syllables or claim invented words are
   authentic historical names. Choose source lexicons with explicit provenance/licensing.
-- Stars get pronounceable names; planets can retain useful ordinal designations beneath their
-  named star, with proper planetary names where warranted. Preserve real catalog names.
-- Decide collision handling and name-version stability before shipping: a naming-table update
-  must not silently rename visited systems or break links. Search should accept names and IDs.
-- Treat this as its own branch/design pass, not a physics or navigation patch.
+- Stars get pronounceable names; planets keep the derived ordinals beneath their named star, with
+  proper planetary names where warranted. Real catalog names stay.
+- Collision handling: decide whether two systems may share a name, and how search shows duplicates.
+- Name-version stability: an engine or lexicon update must not silently rename visited systems.
+  Store engine names when a system is first named and never recompute them on read.
+- Given names are keyed by generated designation. Planet letters are stable (count and spacing come
+  from their own random stream), but a physics change that reshapes a moon system can move a moon
+  name onto a different moon or orphan it; `GET /api/names/<system>` lists orphans. Re-attaching
+  them (by orbit and mass) is open.
+- Search: Planet Finder and the galaxy chart show given names; Planet Finder doesn't search by them yet.
+- Names live only in the local atlas; add export/import so they survive a new atlas or another machine.
+- The System View's system dropdown and the Sandbox still list generated designations.
 
 ### Clickable galaxy draft
 

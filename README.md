@@ -31,6 +31,26 @@ examples only.
 
 Every page links to the others with the current system and body carried along.
 
+### Naming systems and worlds
+
+With the server running, the System Browser's brief has **Name this system** (on the star) and
+**Name this body** (on any planet, belt or moon). Names are stored in the atlas, in a `names` table
+that rebuilds and regeneration never touch, and every view shows them.
+
+- A body's generated designation (`GX 824+0+0-0 c`, or `Earth`) never changes; links and searches keep
+  working, and the brief shows it beside a given name.
+- Unnamed bodies take their names from above: name a star *Angeline* and its planets read *Angeline I,
+  II, …* in orbital order (belts: *Angeline Belt*), their moons *Angeline IV I, …*. Name the fourth
+  planet *Phlogiston* and its unnamed moons become *Phlogiston I, …*. Real catalog names stay.
+- A name you give stays put when you rename anything above it. To clear names below a body as you
+  rename it, tick **Also clear names already given to its moons** (or planets and moons).
+- **Use default name** removes a given name; saving an empty name does the same.
+
+The same rules serve a future procedural naming engine through `galactic.names.name_body` (source
+`procedural`): it can never replace a name a person gave unless told to overwrite. The HTTP API is
+`GET /api/names/<system>` and `POST /api/names/<system>` with `{"body", "name", "reset_descendants":
+"none" | "procedural" | "all", "source", "overwrite"}`.
+
 ## Install and run
 
 You need **Python 3.11 or newer** and **[uv](https://docs.astral.sh/uv/)**, a fast Python project

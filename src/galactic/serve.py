@@ -27,10 +27,12 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import asdict
+from functools import lru_cache
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import names as naming
 from .atlas import PRESETS, Atlas, nearby_sectors, summarize, default_path, _build
 from .catalog import load_catalog
 from .find import star_by_code
@@ -49,6 +51,12 @@ BADGE_LABELS = {
     "triton": "captured retrograde moon",
     "oxygen-desert": "abiotic oxygen",
 }
+
+
+@lru_cache(maxsize=1)
+def _catalog() -> dict[str, dict]:
+    """Catalog systems (Sol, TRAPPIST-1, …) as payloads, by system name. Callers copy before handing out."""
+    return {system.name: asdict(system) for system in load_catalog()}
 
 
 class GalaxyServer:
@@ -115,7 +123,10 @@ class GalaxyServer:
                              "teff": round(star.temperature_k), "lum": star.luminosity_solar, "mass": r.mass_solar,
                              "age": r.age_gyr, "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
         with self._atlas() as atlas:
+            given = atlas.star_names([row["code"] for row in rows])
             for row in rows:
+                if row["code"] in given:
+                    row["name"] = given[row["code"]]
                 summary = atlas.summary(row["code"])
                 if summary is not None:
                     row["explored"] = True
@@ -126,7 +137,7 @@ class GalaxyServer:
     def system(self, code):
         self._last_request = time.monotonic()
         if code == "Sol":
-            return asdict(next(s for s in load_catalog() if s.name == "Sol System"))
+            return deepcopy(_catalog()["Sol System"])
         with self._db_lock, self._atlas() as atlas:
             cached = atlas.model(code)
             if cached is not None and not atlas.is_stale(code):
@@ -174,6 +185,11 @@ class GalaxyServer:
                     WHERE {where}
                     ORDER BY (s.x-?)*(s.x-?)+(s.y-?)*(s.y-?)+(s.z-?)*(s.z-?), b.system_code, b.name
                     LIMIT 250""", [*args, sun[0], sun[0], sun[1], sun[1], sun[2], sun[2]]).fetchall()
+            shown = {}  # display names, only for systems someone has named
+            for code in {row[0] for row in rows}:
+                given = atlas.given_names(code)
+                if given:
+                    shown[code] = naming.resolve(atlas.model(code), given)
         result = []
         for row in rows:
             result.append(dict(zip(("system_code", "name", "kind", "parent", "type_code", "atmosphere",
@@ -182,7 +198,35 @@ class GalaxyServer:
             result[-1]["biosphere"] = bool(result[-1]["biosphere"])
             result[-1]["distance_pc"] = math.dist((row[12], row[13], row[14]), sun)
             result[-1].pop("x"); result[-1].pop("y"); result[-1].pop("z")
+            names = shown.get(row[0], {})
+            result[-1]["display_name"] = names.get(row[1], {}).get("name", row[1])
+            result[-1]["system_display_name"] = names.get(row[11], {}).get("name", row[11])
         return {"bodies": result, "total": total}
+
+    def _named_system(self, key):
+        """Canonical names key and model payload: catalog systems by name ('Sol' is short for
+        'Sol System'), everything else by star code."""
+        key = "Sol System" if key == "Sol" else key
+        catalog = _catalog()
+        return key, (deepcopy(catalog[key]) if key in catalog else self.system(key))
+
+    def names(self, key):
+        key, system = self._named_system(key)
+        with self._atlas() as atlas:
+            return naming.state(atlas.given_names(key), system, key)
+
+    def set_name(self, key, payload):
+        key, system = self._named_system(key)
+        body = payload.get("body")
+        if not isinstance(body, str):
+            raise ValueError("body must be the body's generated name")
+        overwrite = payload.get("overwrite", False)
+        if not isinstance(overwrite, bool):
+            raise ValueError("overwrite must be true or false")
+        with self._db_lock, self._atlas() as atlas:
+            return naming.name_body(atlas, key, system, body, payload.get("name"),
+                                    source=payload.get("source", "user"), overwrite=overwrite,
+                                    reset_descendants=payload.get("reset_descendants", "none"))
 
     def systems(self):
         with self._atlas() as atlas:
@@ -436,6 +480,8 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
                     body = server.discoveries(q.get("preset", "interesting"), self._point(q), float(q.get("r", 30)))
                 elif url.path.startswith("/api/system/"):
                     body = server.system(unquote(url.path[len("/api/system/"):]))
+                elif url.path.startswith("/api/names/"):
+                    body = server.names(unquote(url.path[len("/api/names/"):]))
                 elif url.path == "/api/systems":
                     body = server.systems()
                 elif url.path == "/api/bodies":
@@ -468,7 +514,7 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             url = urlparse(self.path)
-            if url.path not in ("/api/discover", "/api/focus"):
+            if url.path not in ("/api/discover", "/api/focus") and not url.path.startswith("/api/names/"):
                 return self._json({"error": "unknown endpoint"}, 404)
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -492,6 +538,8 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
                     ):
                         raise ValueError("after must contain a finite nonnegative distance_pc and code")
                     body = {"id": server.submit_discover(preset, radius, center, after)}
+                elif url.path.startswith("/api/names/"):
+                    body = server.set_name(unquote(url.path[len("/api/names/"):]), payload)
                 else:
                     body = {"queued": server.focus(self._point(payload))}
             except (KeyError, ValueError, TypeError, json.JSONDecodeError) as error:

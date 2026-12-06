@@ -260,3 +260,22 @@ def test_refresher_waits_for_idle_then_refreshes(monkeypatch, isolated_atlas, te
     finally:
         server.stop()
         _close(server)
+
+
+def test_given_names_reach_every_listing(isolated_atlas):
+    record = _record()
+    server = GalaxyServer(1, no_refresh=True)
+    try:
+        model = server.system(record.code)
+        star = model["star"]["name"]
+        server.set_name(record.code, {"body": star, "name": "Angeline"})
+        assert server.systems()["systems"][0]["display_name"] == "Angeline"
+        planets = [row for row in server.bodies()["bodies"] if row["kind"] == "planet"]
+        assert planets and all(row["display_name"].startswith("Angeline ") for row in planets)
+        assert {row["system_display_name"] for row in planets} == {"Angeline"}
+        server.set_name("Sol", {"body": "Earth", "name": "Terra"})
+        assert server.names("Sol System")["names"]["Earth"] == {"name": "Terra", "source": "user"}
+        with pytest.raises(ValueError):
+            server.set_name(record.code, {"body": star, "name": "Angeline", "reset_descendants": "everything"})
+    finally:
+        _close(server)

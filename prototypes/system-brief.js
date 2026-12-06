@@ -92,12 +92,14 @@ function systemBrief(b, system) {
   const airless = b.atmosphere.kind === 'NONE' || !(b.atmosphere.surface_pressure_bar > 0);
   const air = AIR_NAMES[b.atmosphere.kind] || b.atmosphere.kind;
   const parent = b.parent && system?.planets?.find(p => p.name === b.parent);
-  const lockedName = b.spin.tidal_lock === 'star' ? (b.starObj?.name || system?.star?.name || 'the star') : b.parent;
+  const starName = nameOf(b.system, b.starObj?.name || system?.star?.name) || 'the star';
+  const parentName = b.parent ? nameOf(b.system, b.parent) : null;
+  const lockedName = b.spin.tidal_lock === 'star' ? starName : parentName;
   let html = briefSection(bodyType(b), [
     ['Life', s?.biosphere ? 'Biosphere' : c.ocean_fraction > 0.01 ? 'Liquid surface water, no biosphere' : 'No biosphere'],
     ['Landing', b.type_code === 'AB' ? 'Scattered small bodies' : b.giant ? 'No solid landing surface' :
       c.melt_fraction > 0.05 ? `Molten surface, ${percent(c.melt_fraction)} lava` : 'Solid surface'],
-    b.parent ? ['Parent planet', b.parent] : null,
+    b.parent ? ['Parent planet', parentName] : null,
   ]);
   html += briefSection('Environment', [
     ['Atmosphere', b.giant ? air : airless ? 'None' : `${air} · ${+b.atmosphere.surface_pressure_bar.toPrecision(2)} bar`],
@@ -129,7 +131,7 @@ function systemBrief(b, system) {
     ['Radius', km(b.radius_km)],
     ['Gravity', `${briefNumber(b.surface_gravity_m_s2)} m/s² (${earthRatio(b.surface_gravity_m_s2 / STANDARD_GRAVITY)}g)`],
     ['Escape speed', `${briefNumber(b.escape_velocity_km_s)} km/s`],
-    ['Orbit', `${briefNumber(b.heliocentric_distance_au)} AU from ${b.starObj.name}${b.parent ? ` · ${km(b.orbit.semi_major_axis_km)} from ${b.parent}` : ''}`],
+    ['Orbit', `${briefNumber(b.heliocentric_distance_au)} AU from ${starName}${b.parent ? ` · ${km(b.orbit.semi_major_axis_km)} from ${parentName}` : ''}`],
   ]);
   if (s) html += briefSection('Surface survey', [
     ['Materials', Object.entries(s.materials).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k.replaceAll('_', ' ')} ${percent(v)}`).join(' · ')],

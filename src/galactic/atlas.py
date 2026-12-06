@@ -114,6 +114,11 @@ CREATE TABLE IF NOT EXISTS bodies (
 CREATE INDEX IF NOT EXISTS bodies_gravity ON bodies(gravity_g);
 CREATE INDEX IF NOT EXISTS bodies_atmosphere ON bodies(atmosphere);
 CREATE INDEX IF NOT EXISTS bodies_water ON bodies(ocean_fraction, ice_fraction);
+-- Given names (galactic.names). Never written by generation or rebuilds; rows outlive model changes.
+CREATE TABLE IF NOT EXISTS names (
+    system_code TEXT NOT NULL, body TEXT NOT NULL, name TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('user', 'procedural')), updated_at TEXT NOT NULL,
+    PRIMARY KEY (system_code, body));
 """
 
 
@@ -252,10 +257,11 @@ class Atlas:
         """
         rows = []
         sun = sun_position_pc(self.spec)
-        for code, name, spectral_class, age_years, metallicity_dex, x, y, z, bodies_json in self.db.execute(
-            """SELECT code, COALESCE(name, json_extract(model, '$.name')), star_class,
-                      COALESCE(age_years, json_extract(model, '$.age_years')), metallicity_dex, x, y, z, bodies
-               FROM systems WHERE model IS NOT NULL ORDER BY code"""
+        for code, name, display_name, spectral_class, age_years, metallicity_dex, x, y, z, bodies_json in self.db.execute(
+            """SELECT s.code, COALESCE(s.name, json_extract(s.model, '$.name')), n.name, s.star_class,
+                      COALESCE(s.age_years, json_extract(s.model, '$.age_years')), s.metallicity_dex, s.x, s.y, s.z, s.bodies
+               FROM systems s LEFT JOIN names n ON n.system_code = s.code AND n.body = s.code
+               WHERE s.model IS NOT NULL ORDER BY s.code"""
         ):
             bodies = [BodySummary(**body) for body in json.loads(bodies_json or "[]")]
             counted = [body for body in bodies if body.type_code != "AB"]
@@ -266,7 +272,7 @@ class Atlas:
             captured_moons = any(body.kind == "moon" and body.origin == "captured" for body in counted)
             molten_worlds = any(body.melt_fraction > 0.05 for body in counted)
             rows.append({
-                "code": code, "name": name, "spectral_class": spectral_class,
+                "code": code, "name": name, "display_name": display_name or name, "spectral_class": spectral_class,
                 "planet_count": sum(body.kind == "planet" for body in counted),
                 "total_bodies": len(counted), "variety": len({body.type_code for body in counted}),
                 "habitable_worlds": habitable, "asteroid_belt": asteroid_belt,
@@ -326,6 +332,28 @@ class Atlas:
         self.db.executemany("INSERT INTO feature_counts VALUES (?, ?)", counts.items())
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('baseline_bodies', ?)", (str(total),))
         self.db.commit()
+
+    def given_names(self, system_code: str) -> dict[str, tuple[str, str]]:
+        """Given names in one system: generated body name -> (name, source)."""
+        return {body: (name, source) for body, name, source in self.db.execute(
+            "SELECT body, name, source FROM names WHERE system_code = ?", (system_code,))}
+
+    def put_name(self, system_code: str, body: str, name: str, source: str) -> None:
+        self.db.execute("INSERT OR REPLACE INTO names VALUES (?, ?, ?, ?, datetime('now'))",
+                        (system_code, body, name, source))
+
+    def clear_name(self, system_code: str, body: str) -> None:
+        self.db.execute("DELETE FROM names WHERE system_code = ? AND body = ?", (system_code, body))
+
+    def star_names(self, codes: list[str]) -> dict[str, str]:
+        """Given names of the stars (procgen star name = system code) among `codes`."""
+        out = {}
+        for start in range(0, len(codes), 500):
+            chunk = codes[start:start + 500]
+            out.update(self.db.execute(
+                f"SELECT system_code, name FROM names WHERE body = system_code AND system_code IN ({','.join('?' * len(chunk))})",
+                chunk).fetchall())
+        return out
 
 
 @dataclass(frozen=True, slots=True)

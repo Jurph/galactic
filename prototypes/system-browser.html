@@ -51,6 +51,11 @@
   #brief section:first-of-type td:last-child { color:var(--acc); }
   #brief .history { padding-left:22px; }
   #brief .history li { margin-bottom:10px; line-height:1.5; }
+  .namebar { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:4px; }
+  .namebar h3 { margin:0 !important; color:#fff; } .namebar .meta { color:var(--dim); }
+  .nameform { border:1px solid var(--line); padding:6px 8px; margin:4px 0 10px; }
+  .nameform input[type=text] { width:100%; padding:3px 5px; }
+  .nameform .buttons { display:flex; gap:6px; margin-top:6px; }
   #worlds { display:flex; gap:8px; overflow-x:auto; padding:12px 0 6px; }
   .world { flex:0 0 132px; cursor:pointer; border:1px solid var(--line); background:#05060a; text-align:left; padding:0; }
   .world[aria-pressed="true"] { border-color:var(--acc); }
@@ -129,7 +134,7 @@ const RESULT_LIMIT = 250;
 const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
-let library = [], current = null, bodies = [], selected = 0, cards = [], tileQueue = [];
+let library = [], current = null, currentSystem = null, bodies = [], selected = 0, cards = [], tileQueue = [];
 let mode = 'systems', finderSerial = 0, finder = { gravity: true, value: 1, tolerance: 15, atmosphere: '', water: '' };
 let selectionSerial = 0, simHours = 0, lastFrame = performance.now();
 
@@ -198,7 +203,8 @@ function saveFilters() {
 function limit(value) { return value === '' ? null : +value; }
 function matches(s) {
   const text = filters.search.trim().toLowerCase();
-  if (text && !key(s).toLowerCase().includes(text) && !(s.name || '').toLowerCase().includes(text)) return false;
+  if (text && !key(s).toLowerCase().includes(text) && !(s.name || '').toLowerCase().includes(text)
+      && !(s.display_name || '').toLowerCase().includes(text)) return false;
   if (!filters.sources.has(s.source) || !filters.classes.has(starClass(s))) return false;
   if ([...filters.features].some(f => !s[f])) return false;
   const maxDistance = limit(filters.maxDistance), minPlanets = limit(filters.minPlanets);
@@ -212,7 +218,7 @@ function matches(s) {
 const SORTS = {
   variety: s => [-s.variety], habitable: s => [-s.habitable_worlds], total: s => [-s.total_bodies], planets: s => [-s.planet_count],
   distance: s => [s.distance_pc ?? Infinity], young: s => [s.age_years ?? Infinity], old: s => [-(s.age_years ?? -Infinity)],
-  metal: s => [-(s.metallicity_dex ?? -Infinity)], name: () => [], class: s => [STAR_CLASSES.indexOf(starClass(s))],
+  metal: s => [-(s.metallicity_dex ?? -Infinity)], name: s => [s.display_name || s.name || key(s)], class: s => [STAR_CLASSES.indexOf(starClass(s))],
 };
 function compare(a, b) {
   const aa = [...SORTS[filters.sort](a), key(a)], bb = [...SORTS[filters.sort](b), key(b)];
@@ -236,7 +242,7 @@ function renderFinder() {
       const item = document.createElement('li'), button = document.createElement('button');
       const water = b.ocean_fraction > .01 ? (b.ice_fraction > .01 ? 'liquid water + ice' : 'liquid water') : b.ice_fraction > .01 ? 'ice' : 'dry';
       const where = b.distance_pc != null ? ` · ${b.distance_pc.toFixed(1)} pc` : '';
-      button.innerHTML = `${briefEscape(b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${where}`)}</span>`;
+      button.innerHTML = `${briefEscape(b.display_name || b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${where}`)}</span>`;
       const entry = library.find(s => key(s) === b.system_code || s.name === b.system_name) || { code: b.system_code, name: b.system_name, source: 'generated' };
       button.onclick = () => openSystem(entry, b.name);
       item.appendChild(button); list.appendChild(item);
@@ -267,7 +273,7 @@ function renderResults() {
   const list = $('results'); list.replaceChildren();
   for (const s of listed.slice(0, RESULT_LIMIT)) {
     const item = document.createElement('li'), button = document.createElement('button');
-    button.innerHTML = `${briefEscape(s.name || s.code)}<br><span class="meta">${briefEscape(describe(s))}</span>`;
+    button.innerHTML = `${briefEscape(s.display_name || s.name || s.code)}<br><span class="meta">${briefEscape(describe(s))}</span>`;
     button.setAttribute('aria-current', current && key(s) === key(current) ? 'true' : 'false');
     button.onclick = () => openSystem(s); item.appendChild(button); list.appendChild(item);
   }
@@ -331,17 +337,33 @@ async function openSystem(entry, bodyName = null) {
   }
   if (serial !== selectionSerial) return;
   $('err').textContent = ''; $('status').textContent = '';
+  try { await loadNames(system.name); }
+  catch (error) { $('err').textContent = `Cannot load names: ${error.message}`; }
+  if (serial !== selectionSerial) return;
   if (entry.total_bodies == null) {  // a star entered from the galaxy chart before it was in the atlas
     entry = { ...catalogFacts(system), code: entry.code, source: 'generated', distance_pc: null };
     library = library.filter(s => key(s) !== entry.code).concat(entry);
   }
-  current = entry;
+  current = entry; currentSystem = system;
   bodies = allBodies.filter(b => b.system === system.name);
   const named = bodies.findIndex(b => b.name === bodyName);
-  $('systemName').textContent = system.name;
   $('systemSummary').textContent = describe(entry);
-  buildWorlds(); selectBody(named >= 0 ? named : bodies.length > 1 ? 1 : 0); renderResults();
+  buildWorlds(); refreshLabels(); selectBody(named >= 0 ? named : bodies.length > 1 ? 1 : 0);
   tileQueue = bodies.map((_, i) => i);
+}
+// The system is called by its star's given or derived name, else its own (catalog or code) name.
+function systemLabel() {
+  const star = bodies.find(b => b.kind === 'star');
+  return star && star.name_source !== 'default' ? bodyLabel(star) : currentSystem.name;
+}
+function refreshLabels() {
+  $('systemName').textContent = systemLabel();
+  cards.forEach(({ card }, i) => {
+    card.setAttribute('aria-label', `Select ${bodyLabel(bodies[i])}`);
+    card.querySelector('.cap b').textContent = bodyLabel(bodies[i]);
+  });
+  current.display_name = systemLabel();
+  renderResults();
 }
 function worldTag(b) {
   if (b.kind === 'star') return `${b.spectral_class} star`;
@@ -358,11 +380,11 @@ function buildWorlds() {
   bodies.forEach((b, i) => {
     const card = document.createElement('button');
     card.className = 'world' + (b.kind === 'moon' ? ' moon' : '');
-    card.setAttribute('aria-label', `Select ${b.name}`);
+    card.setAttribute('aria-label', `Select ${bodyLabel(b)}`);
     const canvas = document.createElement('canvas'), cap = document.createElement('div');
     cap.className = 'cap';
     const temp = b.kind === 'star' ? `${Math.round(b.temperature_k)} K` : `${Math.round(b.climate.surface_temperature_k - 273.15)}°C`;
-    cap.innerHTML = `<b>${briefEscape(b.name)}</b><br>${briefEscape(worldTag(b))}<br>${briefEscape(temp)}`;
+    cap.innerHTML = `<b>${briefEscape(bodyLabel(b))}</b><br>${briefEscape(worldTag(b))}<br>${briefEscape(temp)}`;
     card.append(canvas, cap);
     card.onclick = () => selectBody(i);
     root.appendChild(card); cards.push({ card, canvas, ctx: canvas.getContext('2d') });
@@ -372,13 +394,45 @@ function selectBody(i) {
   selected = i;
   cards.forEach((c, j) => c.card.setAttribute('aria-pressed', j === i ? 'true' : 'false'));
   const b = bodies[i]; if (!b) return;
-  $('brief').innerHTML = `<h3>${briefEscape(b.name)}</h3>${systemBrief(b, systems.find(s => s.name === b.system))}`;
+  $('brief').innerHTML = `${nameBar(b)}${systemBrief(b, systems.find(s => s.name === b.system))}`;
+  bindNaming(b);
   const params = new URLSearchParams();
   if (current.code) params.set('code', current.code); else params.set('system', current.name);
   params.set('body', b.name);
   $('viewSystem').href = 'system-view.html?' + params;
   $('openSandbox').href = 'planet-sandbox-v2.html?' + params;
   history.replaceState(null, '', location.pathname + '?' + params);
+}
+
+// ---------------------------------------------------------------------------- naming
+function belowLabel(b) {
+  if (b.kind === 'star') return bodies.length > 1 ? 'Also clear names already given to its planets and moons' : null;
+  return bodies.some(m => m.parent === b.name) ? 'Also clear names already given to its moons' : null;
+}
+function nameBar(b) {
+  const designation = bodyLabel(b) !== b.name ? `<span class="meta">${briefEscape(b.name)}</span>` : '';
+  const button = isHttp ? `<button type="button" id="nameButton">${b.kind === 'star' ? 'Name this system' : 'Name this body'}</button>` : '';
+  const below = belowLabel(b), given = b.name_source === 'user' || b.name_source === 'procedural';
+  return `<div class="namebar"><h3>${briefEscape(bodyLabel(b))}</h3>${designation}${button}</div>` +
+    `<form id="nameForm" class="nameform" hidden><label for="nameInput">${b.kind === 'star' ? 'System name' : 'Name'}</label>` +
+    `<input id="nameInput" type="text" maxlength="64" autocomplete="off" value="${briefEscape(given ? b.display_name : '')}" placeholder="${briefEscape(bodyLabel(b))}">` +
+    (below ? `<label><input id="nameReset" type="checkbox"> ${briefEscape(below)}</label>` : '') +
+    `<div class="buttons"><button type="submit">Save</button>${given ? '<button type="button" id="nameDefault">Use default name</button>' : ''}` +
+    `<button type="button" id="nameCancel">Cancel</button></div></form>`;
+}
+function bindNaming(b) {
+  const form = $('nameForm'); if (!form || !$('nameButton')) return;
+  $('nameButton').onclick = () => { form.hidden = false; $('nameButton').hidden = true; $('nameInput').focus(); $('nameInput').select(); };
+  $('nameCancel').onclick = () => { form.hidden = true; $('nameButton').hidden = false; };
+  const save = async name => {
+    try {
+      await saveName(b.system, b.name, name, $('nameReset')?.checked ? 'all' : 'none');
+      $('err').textContent = '';
+      refreshLabels(); selectBody(selected);
+    } catch (error) { $('err').textContent = `Cannot save the name: ${error.message}`; }
+  };
+  form.onsubmit = ev => { ev.preventDefault(); save($('nameInput').value); };
+  if ($('nameDefault')) $('nameDefault').onclick = () => save('');
 }
 document.addEventListener('keydown', ev => {
   if (ev.target.closest('input, select, textarea, [role=separator]') || !bodies.length) return;

@@ -127,7 +127,8 @@ function showCard(){
  const card=$('card');card.replaceChildren();$('recenter').disabled=!selected;
  if(!selected){card.textContent='Select a star to inspect it.';return;}
  const star=selected,title=document.createElement('h2'),text=document.createElement('div');
- title.textContent=star.code;card.append(title);
+ title.textContent=star.name||star.code;card.append(title);
+ if(star.name){const code=document.createElement('div');code.textContent=star.code;code.style.color='var(--dim, #7c859c)';card.append(code);}
  text.textContent=star.code==='Sol'?'Catalog Sun · G star\nOpen the measured Solar System.':
   `${star.class||'Discovered system'}${star.teff?' · '+star.teff+' K':''}\n`
   +(Number.isFinite(star.age)?`${star.age.toFixed(2)} Gyr · ${star.mass.toFixed(2)} M☉\n`:'')
