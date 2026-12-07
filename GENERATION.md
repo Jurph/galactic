@@ -63,7 +63,7 @@ A row whose version differs from the running code is regenerated on request (`se
 | bulge scale length h_b / weight | 0.6 kpc / 45.8 (derived) | [2]; weight solved so bulge/disk stellar mass = 0.202, McMillan's best fit: bulge 9.23×10⁹ M☉, thin + thick discs 2πΣ₀R_d² = 4.57×10¹⁰ M☉ [98]. Bulge and disk are assumed to share a mean star mass, so mass ratio = count ratio |
 | arms: count, pitch | 4, 12° | [2] |
 | arms: width, reference radius, phase | 0.4 kpc, 4 kpc, 20° | `[TODO - find source for spiral-arm width, reference radius and phase]` |
-| gas ring radius | 5 kpc | `[TODO - find source for the 5 kpc molecular ring radius]` |
+| gas ring radius | 5 kpc | Rounded proxy for the inner CO-traced H₂ enhancement: Marasco et al. find genuine peaks at 4.5 and 6.4 kpc (Fig. 10) [109]. Not a measured single ring centroid or contrast. |
 | disk extent | 31 kpc | exponential with no cut-off to 20 kpc [99]; disk stars detected beyond 26 kpc (99.7%) and 31 kpc (95.4%) [100]; generation stops at the farthest detection |
 | solar radius, height | 27,000 ly = 8.28 kpc; 65 ly = 19.9 pc | [2] |
 | local main-sequence density | 0.1 stars pc⁻³ | [9] |
@@ -351,8 +351,9 @@ frost-albedo range]`.
 
 4.8 **Orbit.** Period from Kepler's third law `P = 2π√(a³/GM★)` [53]. Eccentricity Rayleigh with
 σ = 0.05, capped at 0.6 [27]; inclination `|N(0, 2°)|` [28]; mean longitude at epoch, longitude of
-periapsis and ascending node each `U(0°, 360°)`. The 0.6 cap is `[TODO - find source for the 0.6
-eccentricity cap]`.
+periapsis and ascending node each `U(0°, 360°)`. The cap is procedural, not physical: the discovery
+RV fit for HD 80606 b gave `e = 0.927` [112]. `[TODO - find a selection-corrected high-eccentricity
+tail applicable to the generated host and orbit populations]`.
 
 4.9 **Tidal state.**
 
@@ -485,15 +486,21 @@ sphere (`sin`/`cos` bands, linear interpolation inside steps); fractions below 0
 `[TODO - find source for the 25 K night floor]`.
 
 6.4.4 Water: boiling point `1/(1/373.15 − ln(P/1.01325)/4895)` K [87]; ocean fraction =
-`water × area(273.15 K < T < T_boil)`. Ice: stable below 273.15 K above the triple point, 198 K for thin
-atmospheres, 110 K airless (cold traps [41, 42, 43]); the water inventory fills the coldest stable area,
-solved for the ice-line temperature by bisection. `[TODO - find source for the 198 K and 110 K
-ice-stability thresholds]`. Phase: liquid+ice, liquid, ice or vapor.
+`water × area(273.15 K < T < T_boil)`. For ice, the water inventory fills the coldest part of the
+annual profile below 273.15 K above the triple point, 198 K in thin atmospheres [41, 42], or 110 K
+on airless bodies [43, 110]; solve the ice line by bisection. The airless number is a lunar
+cold-trap anchor: Hayne et al. require the **maximum** temperature to stay below 110 K, whereas this
+generator uses its annual profile. The threshold alone does not predict ice-bearing area.
+`[TODO - find support for the 198 K thin-atmosphere threshold and model airless ice survival with
+time-dependent temperatures]`. Phase: liquid+ice, liquid, ice or vapor.
 
 6.4.5 CO₂ frost (CO₂ atmospheres): frost point `1/(1/194.7 − ln(P/1.01325)/3031)` K [87]; seasonal cap =
 coldest-season area below it.
 
-6.4.6 Rock melt: area above a 1150 K basalt solidus. `[TODO - find source for the 1150 K solidus]`.
+6.4.6 Rock melt: annual-profile area above 1150 K. This is a procedural melt threshold, not a
+measured universal basalt solidus. Terrestrial mantle melting calculations depend on pressure,
+water content, and mineralogy [111]. `[TODO - choose a crust composition and pressure-dependent
+solidus model for the generated worlds]`.
 
 6.4.7 Sky: cloud regime by atmosphere: thin CO₂ dust 0.12±0.08, thick CO₂ sulfuric acid 1, N₂/O₂ water
 0.55±0.15, N₂ water 0.35±0.15 (none without ocean), N₂/CH₄ organic haze 1, steam 1, SO₂ 0.1±0.05;
@@ -502,8 +509,12 @@ regime table and coverages]`.
 
 6.5 **Solids: tides and resurfacing.**
 
-6.5.1 Tidal heating relative to Io (moons): `(M_p/M_Jup)^2.5·(R/R_Io)^5·(a_Io/a)^7.5` [53];
-`[TODO - find source for the exponent set at fixed forced eccentricity]`.
+6.5.1 Tidal heating relative to Io (moons): `(M_p/M_Jup)^2.5·(R/R_Io)^5·(a_Io/a)^7.5`. For a
+synchronously rotating satellite with small eccentricity and negligible obliquity, Wisdom [108],
+Eq. (1), gives power `P = (21/2)(k₂/Q)·G·M_p²·n·R⁵·e²/a⁶`. Substituting
+`n ≈ √(G·M_p/a³)` yields the exponents in the generator if `e` and `k₂/Q` are held equal to Io's
+in the ratio. The code omits those factors, so this is a **relative power proxy**, not a
+prediction of an individual moon's tidal power or heat flux.
 
 6.5.2 Resurfacing `= clamp(max(tidal (×50 if icy), 2·melt, 0.6·min(1, ocean/0.1), internal), 0, 1)`
 with internal `= 1 − clamp(1.3 − 0.35·log₁₀(M/M_Moon), 0, 1)`: larger bodies stay active longer [29, 30].
@@ -670,9 +681,12 @@ Rings are catalog values for Saturn (with Cassini Division and Encke Gap), Jupit
 Moon draws roll a fresh parent history and satellite plan and build the planned moon nearest the real
 orbit.
 
-10.2 Each draw is scored against NASA fact-sheet values [81] on mass, radius, density, albedo,
-atmosphere kind, pressure, surface temperature and largest live basin; planets also on rotation, tilt,
-major-moon count, largest-moon share, moon/planet mass ratio, massive rings and retrograde majors.
+10.2 Each draw is scored on mass, radius, density, albedo, atmosphere kind, pressure, surface
+temperature and largest live basin; planets also on rotation, tilt, major-moon count, largest-moon
+share, moon/planet mass ratio, massive rings and retrograde majors. Planet temperature references
+come from NASA fact sheets [81]; moon temperatures are approximate yardsticks, not a homogeneous set
+of area- and time-averaged measurements. The generator compares its nominal climate temperature
+(`surface_temperature_k`, §6.4), not an arithmetic mean over mapped surface temperatures.
 
 10.3 Numeric grades are the real value's percentile in the ensemble: ok within 5–95%, edge within
 1–99%, else miss. Categorical grades: ok if ≥ 25% of draws match, edge ≥ 5%. "Likeness" counts

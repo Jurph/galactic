@@ -96,7 +96,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - unsupported: «requested age-dose ratio unresolved. Ganymede ~.43, Callisto .20–.22 are anchors» (0.0, best 10.1016/j.icarus.2005.05.010)
 
 - **Eccentricity >.6 [4.8]** → `body.orbit.eccentricity` (30 downstream)
-  - unsupported: «Remove hard cap» (1.2, best Kipping 2013)
+  - Observed counterexample to a universal ceiling: HD 80606 b, `e = 0.927` (Naef et al. 2001, bibliography [112]). This does not determine tail prevalence.
   - partial: «mixture 80–90% Rayleigh σ=.03–.08 plus 10–20% broad Beta(1.2,3), truncated .95, yielding rare >.6» (1.7, best Eylen & Albrecht 2015)
 
 - **Small-body density scatter [4.4.3]** → `body.density` (28 downstream)
@@ -171,7 +171,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - partial: «Cloud winds 50–450 m/s (Solar System ~10–450)» (1.9, best Sromovsky et al. 2015)
 
 - **Crust solidus [6.4.6]** → `climate.melt_fraction` (4 downstream)
-  - partial: «Composition/pressure range: dry peridotite 1400–1500 K, hydrous 1000–1200 K, generic silicate 1100–1500 K; expose water/pressure» (1.8, best Herzberg et al. 2000)
+  - Katz et al. [111] show why a single threshold is not universal; a mantle-peridotite law is not a substitute for choosing the generator's crust composition and pressure.
 
 - **Arm width/locus [1.1]** → `galaxy.arm_proximity` (3 downstream)
   - partial: «Logarithmic arms, pitch 12°–14° (candidate 12.8°±2°)» (1.9, best Reid et al. 2014)
@@ -183,20 +183,19 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - partial: «Io <~1 Ma surface ages» (2.0, best Kleer et al. 2017)
 
 - **Global-mean Moon/Europa/Callisto temperatures [10.2]** → `exam.body` (3 downstream)
-  - partial: «Yardstick estimates: Moon ~197 K (±15), Europa ~102 K (±10), Callisto ~134 K (±15). Label `global_mean_surface`, not equilibrium or dayside» (1.7, best Ashkenazy 2019)
+  - Choose a matched model/observation statistic before replacing values. Nominal climate, spatial/temporal mean, and mission brightness temperatures are not interchangeable.
 
 - **Molecular ring contrast [1.1]** → `galaxy.gas_density` (2 downstream)
-  - unsupported: «Broad peak at 4–6 kpc» (1.2, best Nakanishi & Sofue 2015)
-  - unsupported: «radius 5.0±0.8 kpc, sigma 0.8–1.5 kpc» (1.3, best Nakanishi & Sofue 2015)
+  - Marasco et al. [109] find CO-traced H₂ peaks at 4.5 and 6.4 kpc. The 5 kpc location is a rounded proxy; the radial width and a consistent tracer contrast remain open.
   - unsupported: «molecular peak 2–4× solar-radius value (nominal 3×)» (1.0, best Nakanishi & Sofue 2015)
 
 - **Gas arm/interarm [1.2.3]** → `galaxy.gas_density` (2 downstream)
   - unsupported: «Total gas contrast 1.3–2.5 (nominal 1.7)» (1.1, best Eden et al. 2013)
   - unsupported: «molecular/CO 2–4 (nominal 2.5)» (1.2, best Dobbs & Baba 2014)
 
-- **Tidal heating [6.5.1]** → `moon.tidal_heating` (2 downstream)
-  - unsupported: «Constant-Q formula `P=(21/2)(k2/Q)(G Mp²R⁵ne²/a⁶)`, hence conditional `Mp^2.5 R^5 a^-7.5 e²`» (1.3, best Lainey et al. 2009)
-  - partial: «broad k₂/Q (1–2 dex), not fixed scaling alone. Io ~80–160 TW, Europa ~5–20 TW» (1.8, best Lainey et al. 2009)
+- **Tidal dissipation calibration [6.5.1]** → `moon.tidal_heating` (2 downstream)
+  - Wisdom [108], Eq. (1), fixes the exponents under low-e synchronous conditions. The distributions
+    of forcing eccentricity and effective `k₂/Q`, and their coupling to heat flux and resurfacing, remain open.
 
 - **Ring darkening/composition [7.3]** → `rings.age` (2 downstream)
   - unsupported: «age remains contested» (1.4, best Iess et al. 2019)
@@ -251,7 +250,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - unsupported: «counts depend observing window» (0.0, best 10.1038/s41550-020-1165-0)
 
 - **Ice-bearing area [6.4.4]** → `climate.ice_line_k` (0 downstream)
-  - partial: «use material-specific vapor-pressure/transport curves, not 198/110-K cutoffs» (1.7, best Schörghofer 2007)
+  - Hayne et al. [110] apply 110 K to maximum lunar temperature, not the model's annual profile. Time-dependent airless ice loss and the 198 K thin-atmosphere cutoff remain open.
 
 - **Cloud cover [6.4.7]** → `sky.cloud_coverage` (0 downstream)
   - partial: «Temperate N₂/O₂ water clouds .40–.75 (Earth ~.55–.70)» (1.8, best Yang et al. 2013)

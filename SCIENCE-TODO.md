@@ -15,8 +15,8 @@ Solar System anchor; record which it is when citing.
 - We generate spiral arms 0.4 kpc wide, anchored at 4 kpc with a 20° phase. We need to know *What is
   the true observed ratio of arm width to galactocentric radius, and where do the Milky Way's arms
   actually sit?* [1.1]
-- We generate a molecular gas ring at 5 kpc. We need to know *What is the true observed ratio of gas
-  density in the ring to gas density at the Sun?* [1.1]
+- The ring's location has a CO-traced H₂ anchor, but the gas proxy is not a fitted density profile.
+  What is the observed ring-to-solar-circle contrast for a consistent tracer and density measure? [1.1]
 - We generate the bulge with a 600 pc vertical scale height. We need to know *What is the true observed
   ratio of the bulge's vertical to radial scale?* [1.2.1]
 - We generate gas as a 2 kpc-wide ring plus a 0.6-weighted 7 kpc exponential, with a 0.3/0.7
@@ -70,8 +70,8 @@ Solar System anchor; record which it is when citing.
 - We generate icy moons bright (albedo 0.6–0.75) regardless of age; Ganymede (0.43) and Callisto
   (0.22) are darker. We need to know *What is the true observed ratio of icy-moon albedo darkening to
   surface age and radiation dose?* [4.7.2; Sol exam]
-- We generate eccentricity capped at 0.6. We need to know *What is the true observed ratio of planets
-  with eccentricity above 0.6 to all planets?* [4.8]
+- RV measurements include planets above the generator's eccentricity cap of 0.6. What is the
+  selection-corrected fraction above 0.6 by host and orbit population? [4.8]
 - We generate star-locking at fixed 0.05/0.15/0.5 AU thresholds, the same for every star mass. We need
   to know *What is the true observed ratio of tidally locked planets by distance and star mass?*
   [4.9.1]
@@ -128,18 +128,16 @@ Solar System anchor; record which it is when citing.
   day-night temperature contrast to surface pressure?* [6.4.2]
 - We generate a 25 K night-side temperature floor. We need to know *What is the true observed minimum
   night-side temperature, relative to equilibrium temperature?* [6.4.3]
-- We generate ice stability below 198 K under thin atmospheres and 110 K on airless bodies. We need to
-  know *What is the true observed ratio of ice-bearing to ice-free surface area at those
-  temperatures?* [6.4.4]
-- We generate surface rock melt above a 1150 K solidus. We need to know *What is the true observed
-  solidus temperature of planetary crusts?* [6.4.6]
+- The airless 110 K cutoff is anchored to lunar cold traps, but the generator uses annual
+  temperatures rather than peak temperatures. Is the thin-atmosphere 198 K cutoff justified, and
+  how should ice survival and available area follow from a temperature history? [6.4.4]
+- The 1150 K melt threshold is not a universal basalt solidus. Which crust compositions and
+  pressures should define the modeled solidus? [6.4.6]
 - We generate cloud types and coverages from a per-atmosphere table (e.g. N₂/O₂ water clouds 55 ± 15%).
   We need to know *What is the true observed ratio of cloud cover to atmosphere type?* [6.4.7]
 
 ## Tides, resurfacing, impacts and surface (§6.5–6.8)
 
-- We generate tidal heating scaling as (M_p)^2.5·R^5·a^−7.5 relative to Io. We need to know *What is the
-  true observed ratio of tidal heating to parent mass, moon size and orbit?* [6.5.1]
 - We generate resurfacing from fixed coefficients on melt, oceans, mass and icy tidal response. We need
   to know *What is the true observed ratio of resurfacing rate to body mass, melt and tidal heating?*
   [6.5.2]
@@ -181,6 +179,6 @@ Solar System anchor; record which it is when citing.
 - We label the origins of Saturn's mid-sized moons and of Phobos and Deimos `unknown` in the catalog,
   because the literature contests them. We need to know *What are the true origins of Saturn's
   mid-sized moons, and of Phobos and Deimos?* The JAXA MMX Phobos sample should settle Mars's. [9.5]
-- We grade moon temperatures against textbook "mean surface temperature" values that mix dayside and
-  global means, so the Moon, Europa and Callisto misses are partly the yardstick. We need to know *What
-  are the true observed global-mean surface temperatures of the Moon, Europa and Callisto?* [10.2]
+- The Sol exam compares nominal climate temperatures to heterogeneous moon references. What
+  temperature statistic and matching observations should the exam use for Luna, Europa and
+  Callisto? [10.2]

@@ -290,3 +290,18 @@ otherwise title and venue.
 - **[107] Mignon, L., Delfosse, X., Meunier, N., et al. (2025).** Radial velocity homogeneous analysis of
   M dwarfs observed with HARPS. II. Detection limits and planetary occurrence statistics. *A&A* 700,
   A146. [DOI](https://doi.org/10.1051/0004-6361/202451142). Used in: `population.py` (Table 3).
+- **[108] Wisdom, J. (2008).** Tidal dissipation at arbitrary eccentricity and obliquity.
+  *Icarus* 193, 637–640. [DOI](https://doi.org/10.1016/j.icarus.2007.09.002). Used in:
+  `GENERATION.md` (Eq. 1: synchronous, low-eccentricity satellite heating).
+- **[109] Marasco, A., Fraternali, F., van der Hulst, J. M. & Oosterloo, T. (2017).** Distribution and
+  kinematics of atomic and molecular gas inside the solar circle. *A&A* 607, A106.
+  [DOI](https://doi.org/10.1051/0004-6361/201731054). Used in: `GENERATION.md` (CO-traced H₂ peaks).
+- **[110] Hayne, P. O., Aharonson, O. & Schörghofer, N. (2021).** Micro cold traps on the Moon.
+  *Nature Astronomy* 5, 169–175. [DOI](https://doi.org/10.1038/s41550-020-1198-9). Used in:
+  `GENERATION.md` (110 K lunar maximum-temperature criterion).
+- **[111] Katz, R. F., Spiegelman, M. & Langmuir, C. H. (2003).** A new parameterization of hydrous
+  mantle melting. *Geochemistry, Geophysics, Geosystems* 4.
+  [DOI](https://doi.org/10.1029/2002GC000433). Used in: `GENERATION.md` (limitations of a fixed solidus).
+- **[112] Naef, D., Latham, D. W., Mayor, M., et al. (2001).** HD 80606 b, a planet on an extremely
+  elongated orbit. *A&A* 375, L27–L30. [DOI](https://doi.org/10.1051/0004-6361:20010853). Used in:
+  `GENERATION.md` (observed eccentricity above the procedural cap).

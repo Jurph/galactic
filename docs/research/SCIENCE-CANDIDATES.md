@@ -116,6 +116,20 @@ This is a **skeptical review queue**, not an approved bibliography, generator ch
 
 Do not turn a candidate range into a claim that the requested observed ratio has been measured. In particular, transit/RV samples conflate intrinsic occurrence with detection completeness; Solar-System examples calibrate physics but are not population frequencies; and any source described above as a proposal, model, or counterargument remains unaccepted until independently reviewed and explicitly approved.
 
+## Primary-source checks adopted in GENERATION.md
+
+- **§1.1:** [Marasco et al., Fig. 10](https://doi.org/10.1051/0004-6361/201731054) find CO-traced
+  H₂ peaks at 4.5 and 6.4 kpc. The 5 kpc component is a proxy, not evidence for the candidate 3× contrast.
+- **§4.8:** [Naef et al.](https://doi.org/10.1051/0004-6361:20010853) report `e = 0.927` for HD 80606 b.
+  Reject a universal ceiling, but do not use a single system to choose the generator's tail.
+- **§6.4.4:** [Hayne et al.](https://doi.org/10.1038/s41550-020-1198-9) use **maximum** temperature below
+  110 K for lunar cold traps. This does not validate a general annual-mean threshold.
+- **§6.4.6:** [Katz et al.](https://doi.org/10.1029/2002GC000433) model hydrous mantle melting as a function
+  of pressure, temperature, water and modal clinopyroxene; they do not calibrate a 1150 K surface threshold.
+- **§6.5.1:** [Wisdom, Eq. (1)](https://doi.org/10.1016/j.icarus.2007.09.002) directly supports the
+  existing exponents at fixed eccentricity and `k₂/Q` in the low-e synchronous limit. It does not
+  validate Io's dissipation factors for other moons.
+
 ## Literature-review verdicts (2026-12-06)
 
 Each row was reviewed against Crossref-verified sources by independent reviewers and a System One judge. Verdicts: **A** un-answerable with modern science; **B** the cited sources (with corrected DOIs) are already the best available; **C** an additional source helps and is listed in the row under “Added in review”.
