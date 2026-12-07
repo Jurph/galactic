@@ -12,15 +12,11 @@ Solar System anchor; record which it is when citing.
 
 ## Galaxy (§1)
 
-- We generate the galactic bulge with a weight of 40 relative to the disk. We need to know *What is
-  the true observed ratio of bulge stars to disk stars, normalized at the solar radius?* [1.1]
 - We generate spiral arms 0.4 kpc wide, anchored at 4 kpc with a 20° phase. We need to know *What is
   the true observed ratio of arm width to galactocentric radius, and where do the Milky Way's arms
   actually sit?* [1.1]
 - We generate a molecular gas ring at 5 kpc. We need to know *What is the true observed ratio of gas
   density in the ring to gas density at the Sun?* [1.1]
-- We generate a stellar disk that ends sharply at 20 kpc. We need to know *What is the true observed
-  ratio of stars beyond the disk truncation to stars inside it?* [1.1]
 - We generate the bulge with a 600 pc vertical scale height. We need to know *What is the true observed
   ratio of the bulge's vertical to radial scale?* [1.2.1]
 - We generate gas as a 2 kpc-wide ring plus a 0.6-weighted 7 kpc exponential, with a 0.3/0.7
@@ -32,8 +28,6 @@ Solar System anchor; record which it is when citing.
 
 ## Stars (§2)
 
-- We generate stellar masses up to a 120 M☉ cutoff. We need to know *What is the true observed ratio
-  of stars above 100 M☉ to those of 10–100 M☉?* [2.3.3]
 - We generate star ages uniformly over 10 Gyr, which assumes a constant star-formation rate. We need to
   know *What is the true observed ratio of disk stars by age bin (the Milky Way's star-formation
   history)?* [2.3.4]
@@ -46,8 +40,6 @@ Solar System anchor; record which it is when citing.
   the true observed ratio of systems by planet count, for each spectral class?* [3.2]
 - We generate the innermost planet at 0.05–0.4 AU × √L. We need to know *What is the true observed
   ratio of innermost-planet distance to the dust-sublimation radius?* [3.3]
-- We generate each next orbit at 1.4–2.2× the previous one. We need to know *What is the true observed
-  ratio of adjacent planets' semi-major axes in multi-planet systems?* [3.4]
 
 ## Planet draws (§4)
 

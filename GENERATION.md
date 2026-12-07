@@ -60,11 +60,11 @@ A row whose version differs from the running code is regenerated on request (`se
 | disk scale length h_R | 2.6 kpc | [2] |
 | thin-disk scale height h_z | 300 pc | [2] |
 | gas scale height | 100 pc | [2] |
-| bulge scale length h_b / weight | 0.6 kpc / 40 | [2]; weight is `[TODO - find source for the bulge-to-disk normalization weight 40]` |
+| bulge scale length h_b / weight | 0.6 kpc / 45.8 (derived) | [2]; weight solved so bulge/disk stellar mass = 0.202, McMillan's best fit: bulge 9.23×10⁹ M☉, thin + thick discs 2πΣ₀R_d² = 4.57×10¹⁰ M☉ [98]. Bulge and disk are assumed to share a mean star mass, so mass ratio = count ratio |
 | arms: count, pitch | 4, 12° | [2] |
 | arms: width, reference radius, phase | 0.4 kpc, 4 kpc, 20° | `[TODO - find source for spiral-arm width, reference radius and phase]` |
 | gas ring radius | 5 kpc | `[TODO - find source for the 5 kpc molecular ring radius]` |
-| disk edge | 20 kpc | `[TODO - find source for the 20 kpc stellar disk truncation]` |
+| disk extent | 31 kpc | exponential with no cut-off to 20 kpc [99]; disk stars detected beyond 26 kpc (99.7%) and 31 kpc (95.4%) [100]; generation stops at the farthest detection |
 | solar radius, height | 27,000 ly = 8.28 kpc; 65 ly = 19.9 pc | [2] |
 | local main-sequence density | 0.1 stars pc⁻³ | [9] |
 | radial metallicity gradient | −0.06 dex kpc⁻¹ | [10] |
@@ -74,7 +74,9 @@ A row whose version differs from the running code is regenerated on request (`se
 1.2 **Density profiles** (`setting_at(R, azimuth, z)`; R in kpc, z in pc).
 
 1.2.1 Disk: `D = exp(−R/h_R)·exp(−|z|/h_z)`. Bulge: `B = weight·exp(−R/h_b)·exp(−|z|/600 pc)`. Stellar
-profile = `D + B·exp(−R_sun/h_R)`, which ties the bulge weight to the solar-neighbourhood disk [2]. The
+profile = `D + B·exp(−R_sun/h_R)`, which ties the bulge weight to the solar-neighbourhood disk [2].
+Integrated over all space the bulge/disk ratio is `weight·exp(−R_sun/h_R)·h_b²·z_b/(h_R²·h_z)`;
+`GalaxySpec` inverts that for the weight from `bulge_to_disk_mass`. The
 600 pc bulge height is `[TODO - find source for the 600 pc bulge vertical scale]`.
 
 1.2.2 Arm proximity: logarithmic spirals. Arm angle at R is `ln(max(R, 0.5)/R_ref)/tan(pitch) + phase`;
@@ -120,9 +122,11 @@ means ≤ 30, otherwise `max(0, round(N(mean, √mean)))`.
 
 2.3.2 Metallicity: `[Fe/H] = −0.06·(R − R_sun) + N(0, 0.2)` dex [10, 11].
 
-2.3.3 Mass: Kroupa broken power law [6]: slope α = 1.3 on 0.08–0.5 M☉ and α = 2.3 on 0.5–120 M☉,
-continuous at 0.5 M☉, sampled by inverting the piecewise cumulative distribution. The 120 M☉ upper limit
-is `[TODO - find source for the 120 M☉ IMF upper cutoff]`.
+2.3.3 Mass: Kroupa broken power law [6]: slope α = 1.3 on 0.08–0.5 M☉ and α = 2.3 on 0.5–300 M☉,
+continuous at 0.5 M☉, sampled by inverting the piecewise cumulative distribution. The 300 M☉ upper limit
+is the highest measured initial mass: ≥250 M☉ for R136a1 [95], up to ≈300 M☉ for the R136a stars [96].
+In practice the limit only sets the normalization: above ~14 M☉ the main-sequence lifetime (§2.4.6) is
+shorter than the 10 Myr minimum age (§2.3.4), so every such star is recorded as a remnant.
 
 2.3.4 Age: `U(0.01, 10)` Gyr, a constant star-formation history over the disk age [2]. The constant rate
 is `[TODO - find source for a flat disk star-formation history]`.
@@ -158,8 +162,12 @@ planet multiplicity distributions by spectral class]`.
 that sets dust sublimation [5]; the 0.05–0.4 AU range is `[TODO - find source for the inner-planet
 distance range]`.
 
-3.4 **Spacing.** After each planet, distance × `U(1.4, 2.2)`: a geometric ladder like Kepler multis'
-period ratios [28]; the exact range is `[TODO - find source for the 1.4–2.2 spacing ratio range]`.
+3.4 **Spacing.** After each planet, the next goes out by a dimensionless spacing
+`D = 2(a₂ − a₁)/(a₂ + a₁)` drawn log-normal, `log₁₀ D ~ N(−0.39, 0.18)`: EPOS's best fit to Kepler DR25
+multi-planet systems, peaking at a period ratio near 1.8 [97]. Then `a₂ = a₁(2 + D)/(2 − D)`; draws with
+`D ≥ 2` (no finite orbit, ~1 in 16,000) are redrawn (`next_semi_major_axis`). Solar System pairs sit
+within about 1σ (Venus–Earth D = 0.32, Jupiter–Saturn 0.59, Uranus–Neptune 0.44). The fit covers Kepler
+periods; wider orbits use it unchanged. Catalog planets with unknown distances use the same draw (§9).
 
 3.5 **Insolation-equivalent distance.** `d_eq = a/√L` AU: the distance at which a planet around the Sun
 would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer

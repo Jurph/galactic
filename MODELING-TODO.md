@@ -8,17 +8,12 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 
 | Priority | Downstream values | Items |
 |---|---|---|
-| Critical | ≥ 100 | 20 |
+| Critical | ≥ 100 | 12 |
 | High | 50–99 | 8 |
 | Medium | 10–49 | 45 |
 | Low | < 10 | 49 |
 
 ## Critical
-
-- **>100-M☉ / 10–100-M☉ [2.3.3]** → `star.mass` (142 downstream)
-  - partial: «With slope α≈2.3 and 110–150-M☉ maximum, model ratio ~0.5–2%» (1.6, best Kroupa 2001)
-  - partial: «retain 120 M☉ only as conservative default» (2.0, best Schneider et al. 2018)
-  - partial: «population range 100–150 (rare 150–200)» (1.9, best Schneider et al. 2018)
 
 - **WDs with surviving planets [2.4.6]** → `system.planet_count` (132 downstream)
   - partial: «do not use zero. Population prior 1–10% (nominal 3%), while detectable close transiting giants ≪1%» (2.1, best Robert et al. 2024)
@@ -26,17 +21,6 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 
 - **Planet count by spectral class [3.2]** → `system.planet_count` (132 downstream)
   - partial: «Replace uniform integer with zero-inflated/NB: conditional detectable small-planet means M 2.5–4, K/G 2–3, F 1.5–2.5» (2.1, best Yang et al. 2020)
-
-- **Adjacent semimajor-axis ratio [3.4]** → `system.spacing_draw` (132 downstream)
-  - partial: «corresponding `a₂/a₁≈1.31–1.84`. Candidate lognormal period ratio centered 1.8, or `a` 1.3–2.0 with 5–15% resonance mixture» (1.6, best Fabrycky et al. 2014)
-
-- **Bulge/disk at solar radius [1.1]** → `galaxy.sector_density` (131 downstream)
-  - partial: «Integrated stellar B/D ~0.3–0.45, but local `rho_bulge/rho_disk ~10^-3–10^-2`» (1.9, best Bland‐Hawthorn & Gerhard 2016)
-  - unsupported: «candidate integrated weight 0.35 (0.25 dex scatter), not 40» (1.4, best Dehnen & Binney 1998)
-
-- **Stars beyond 20-kpc truncation [1.1]** → `galaxy.sector_density` (131 downstream)
-  - partial: «Broken exponential: break 13–16 kpc, outer scale 1–2 kpc, tail 25–30 kpc» (1.8, best López-Corredoira et al. 2018)
-  - unsupported: «beyond 20 kpc ~0.5–3% of stars inside 20 kpc» (1.0, best Robin et al. 2022)
 
 - **Innermost orbit / dust rim [3.3]** → `body.orbit.semi_major_axis` (131 downstream)
   - unsupported: «candidate `a1/R_sub` log-uniform 1–10 (median ~3), with M-dwarf truncation/evaporation floor» (1.5, best Monnier & Millan-Gabet 2002)

@@ -260,3 +260,13 @@ otherwise title and venue.
 - **[96] Shenar, T., Sana, H., Crowther, P. A., et al. (2023).** Constraints on the multiplicity of the
   most massive stars known: R136 a1, a2, a3, and c. *A&A* 679, A36. Used in: `stars.py` (initial masses up
   to ≈300 M☉; IMF upper limit).
+- **[97] Mulders, G. D., Pascucci, I., Apai, D. & Ciesla, F. J. (2018).** The Exoplanet Population
+  Observation Simulator. I. The Inner Edges of Planetary Systems. *AJ* 156, 24. Used in: `generate.py`
+  (adjacent-planet spacing: log₁₀ D ~ N(−0.39, 0.18), Table 2).
+- **[98] McMillan, P. J. (2017).** The mass distribution and gravitational potential of the Milky Way.
+  *MNRAS* 465, 76. Used in: `galaxy.py` (bulge and disc stellar masses, best-fitting model).
+- **[99] Chrobáková, Ž., Nagy, R. & López-Corredoira, M. (2020).** Structure of the outer Galactic disc
+  with Gaia DR2. *A&A* 637, A96. Used in: `galaxy.py` (exponential disc to 20 kpc with no cut-off).
+- **[100] López-Corredoira, M., Allende Prieto, C., Garzón, F., et al. (2018).** Disk stars in the Milky
+  Way detected beyond 25 kpc from its center. *A&A* 612, L8. Used in: `galaxy.py` (disk stars beyond
+  26 kpc at 99.7% and 31 kpc at 95.4% confidence; generation extent).

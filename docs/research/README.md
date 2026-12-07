@@ -10,6 +10,10 @@ and its entry removed from [SCIENCE-TODO.md](../../SCIENCE-TODO.md) or [MODELING
 | [SCIENCE-CANDIDATES.md](SCIENCE-CANDIDATES.md) | One candidate answer per SCIENCE-TODO question, with its evidence and citations, plus an A/B/C literature-review verdict per row | Every DOI checked against Crossref on 2026-12-06; ⚠ marks citations whose intended paper could not be found |
 | [citation-support.md](citation-support.md) | Every claim in SCIENCE-CANDIDATES.md scored 0–4 against each source it cites, with method and limits | Scores are a judge model's expected level, used as thresholds; source of [MODELING-TODO.md](../../MODELING-TODO.md) |
 | `research-candidates-*.md` | First-pass drafts by section, merged into SCIENCE-CANDIDATES.md | Superseded; citations **not verified**. Many DOIs in them are wrong; use the corrected list instead |
+| [sources-occurrence-rates.md](sources-occurrence-rates.md) | Occurrence-rate grids by host type, radius valley, inner edge, outer regime | 7 DOIs resolve; 31/34 quotes string-match the source text, the other 3 confirmed by number search except Bryson's 0.5–2.5 R⊕ model range (text shows "≤2.5 R⊕" only) |
+| [sources-mass-radius.md](sources-mass-radius.md) | Mass–radius relations and type classification | 7 DOIs resolve (Parc 2024 DOI added); 39/41 quotes match, the other 2 confirmed by number search |
+| [sources-incidence-multiplicity.md](sources-incidence-multiplicity.md) | Host incidence, multiplicity, cold giants, remnant planets | 5 DOIs resolve (Fulton 2021 DOI added); 29/30 quotes match, the last a paraphrase of a confirmed cut (>400 d) |
+| [sources-orbit-spacing.md](sources-orbit-spacing.md) | Sampleable adjacent-planet spacing models | Adopted EPOS (see its top section); one wrong DOI corrected (Steffen & Hwang is `stv104`); equation quotes checked by hand |
 
 ## Rules for adding here
 

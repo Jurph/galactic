@@ -6,43 +6,37 @@ that no source states and that must be derived or modeled live in [MODELING-TODO
 
 ## Critical science fixes
 
-The six largest-cascade items in [MODELING-TODO.md](MODELING-TODO.md) (Critical: 100+ generated values
-downstream), collapsed into five changes. Each replaces an assumed number with one derived in code from
-a published measurement. **Done when**, for each: the change is tested; its GENERATION.md step cites the
-source (new numbers in [bibliography.md](bibliography.md)) and drops its `[TODO - find source …]` marker;
-its SCIENCE-TODO.md entry and MODELING-TODO.md items are deleted; README.md is updated wherever it
-describes the old behaviour; and the atlas/catalog regressions (`galactic.exam`, Sol exam) are re-run and
-any shifted yardsticks noted in reports/sol-exam.md.
+The largest-cascade items in [MODELING-TODO.md](MODELING-TODO.md) (Critical: 100+ generated values
+downstream). Each replaces an assumed number with one derived in code from a published measurement.
+**Done when**, for each: the change is tested; its GENERATION.md step cites the source (new numbers in
+[bibliography.md](bibliography.md)) and drops its `[TODO - find source …]` marker; its SCIENCE-TODO.md
+entry and MODELING-TODO.md items are deleted; README.md is updated wherever it describes the old
+behaviour; and the Sol exam is re-run and any shifted yardsticks noted in reports/sol-exam.md. Done so
+far: IMF upper limit (§2.3.3), orbit spacing (§3.4), galaxy bulge weight and disk extent (§1.1).
 
-- **Planet population from occurrence rates** ([4.1.1], [4.2]; GENERATION §4.1–4.2;
-  `procgen.PLANET_TYPE_WEIGHTS_BY_DISTANCE`, `generate.generate_planet` mass draw). Stop drawing type from
-  fixed per-zone weights and mass log-uniformly within the type. Instead draw radius and orbital period
-  from a published, completeness-corrected occurrence grid that depends on the host star (candidates:
-  Mulders et al. 2015, Bryson et al. 2021 for instellation, Hardegree-Ullman et al. 2019 for mid-M;
-  pick the grid and record its range), derive mass from radius with Chen & Kipping 2017's Forecaster
-  relation and its scatter, then classify type from radius/mass. Occurrence's inner drop (inside ~10 d,
-  scaling with M★^1/3, Mulders 2015) also bears on [3.3]. Giants beyond the grid's period range need the
-  outer-giant draw in the next item.
-- **Who has planets, and how many** ([3.2], [2.4.6]; GENERATION §3.2; `generate.generate_system_around`).
-  Replace `randint(1, 6)` / `randint(3, 9)` (every star has planets) with two draws: whether the star has
-  Kepler-like planets, by T_eff, then multiplicity — ~75% and ~2.8 below 5000 K, ~35% and ~1.8 above
-  6500 K (Yang, Xie & Zhou 2020). Add outer giants as a separate draw from a giant-occurrence source
-  (Johnson et al. 2010 vs. stellar mass and metallicity; full text in `..\solar\bibliography`). Decide
-  remnant hosts ([2.4.6]) here: currently zero planets, with no source behind zero.
-- **Orbit spacing from observed period ratios** ([3.4]; GENERATION §3.4; `generate.generate_system_around`
-  spacing and the `catalog.py` fallback). Replace distance × `U(1.4, 2.2)` (period ratios 1.66–3.26) with
-  period ratios drawn from Steffen & Hwang 2015's debiased adjacent-pair distribution (excess near 2.2,
-  resonance features, power law −1.26 ± 0.05 beyond ~2.5), converted with a ∝ P^(2/3).
-- **Galaxy density profile fitted, not tuned** ([1.1]; GENERATION §1; `galaxy.MILKY_WAY.bulge_weight`,
-  `disk_edge_kpc`, `stars.py` empty-beyond-edge rule). Fit `bulge_weight` in code so that integrating
-  `stellar_profile` reproduces a published bulge and disk stellar mass (McMillan 2017's mass model; extract
-  the numbers from its full text). Replace the hard 20 kpc edge with a measured outer break and scale
-  length (Chrobáková et al. 2020, López-Corredoira et al. 2018: disk stars beyond 25 kpc); the
-  `draw_setting` radius clamp follows.
-- **Upper end of the IMF** ([2.3.3]; GENERATION §2.3.3; `stars.KROUPA_HIGH`, `procgen.STAR_TYPE_MASS_RANGES`).
-  Raise the 120 M☉ cutoff to a limit consistent with observed 165–320 M☉ stars in R136 (Crowther et al.
-  2010) and a universal upper end (Jung et al. 2023); keep the Kroupa 2001 field slope. Check what consumes
-  star mass above 120 M☉ (lifetimes, remnants, luminosity tables) before raising it.
+Source research for the two below, with verified DOIs and quotes, is in `docs/research/`
+(`sources-occurrence-rates.md`, `sources-mass-radius.md`, `sources-incidence-multiplicity.md`).
+
+- **Planet population from occurrence rates** ([4.1.1], [4.2], [3.3]; GENERATION §3.3, §4.1–4.2;
+  `procgen.PLANET_TYPE_WEIGHTS_BY_DISTANCE`, `generate.generate_planet` mass draw, the `U(0.05, 0.4)·√L`
+  inner edge). Draw radius and period from completeness-corrected Kepler DR25 grids by host type: Hsu,
+  Ford & Terrien 2020 for M/late-K (0.5–4 R⊕, 0.5–256 d), Kunimoto & Matthews 2020 for FGK
+  (0.5–16 R⊕, 0.78–400 d); Bryson et al. 2021 for the low-instellation tail. Inner edge from Mulders et
+  al. 2015 (occurrence drops inside ~10 d, cut ∝ M★^⅓). Mass from radius with Parc et al. 2024's PlanetS
+  relations (rocky / volatile-rich / giant, 20%-water line at 650 K), Kanodia et al. 2019 (MRExo) below
+  4000 K, Chen & Kipping 2017 outside their coverage. Type follows from (R, M, flux); the radius valley
+  moves with host mass (Berger et al. 2020: 1.67 → 2.05 R⊕). Grids stop at ~400 d: outer planets come
+  from the next item.
+- **Who has planets, and how many** ([3.2], [2.4.6]; GENERATION §3.2, §2.4.6;
+  `generate.generate_system_around`). Two draws for Kepler-like planets: host incidence then
+  multiplicity, by T_eff (Yang, Xie & Zhou 2020: ~75% and ~2.8 below 5000 K, ~35% and ~1.8 above
+  6500 K; He, Ford & Ragozzine 2019's clustered model as the pattern). A separate cold-giant draw from
+  Fulton et al. 2021 (California Legacy Survey: occurrence vs a, stellar mass and [Fe/H], 0.3–1.5 M☉;
+  uncertain beyond 10 au); M-dwarf outer planets from Suzuki et al. 2016 (MOA-II microlensing). Remnant
+  hosts: Robert et al. 2024 bounds only short-period transiting systems around polluted white dwarfs;
+  the all-separation survival fraction is unmeasured, so record the chosen prior as a model choice.
+  Gaps the research names: no incidence for "any planet" outside survey domains, no [Fe/H] slope for
+  small planets, no completeness-corrected small planets beyond ~400 d.
 
 ## Rings
 

@@ -7,7 +7,8 @@ built when something asks (generate.generate_system_around).
 
 * Counts: the local main-sequence density (~0.1 pc⁻³ at the Sun) times the galaxy's density profile.
 * Masses: Kroupa (2001) initial mass function, dN/dM ∝ M^-1.3 below 0.5 M☉ and M^-2.3 above, from the
-  hydrogen-burning limit (0.08 M☉) to 120 M☉.
+  hydrogen-burning limit (0.08 M☉) to 300 M☉, the highest initial masses measured (R136, Brands et al. 2022;
+  Shenar et al. 2023).
 * Ages: uniform over the disk's star-forming history (a constant star formation rate).
 * Metallicity: the disk's radial gradient plus local scatter.
 * Main-sequence properties from mass: luminosity from the piecewise mass–luminosity relation (Duric 2004),
@@ -30,7 +31,8 @@ M_SUN_KG = 1.989e30
 R_SUN_KM = 695_700.0
 SUN_TEFF_K = 5772.0
 SECTOR_PC = 10.0
-KROUPA_BREAK, KROUPA_LOW, KROUPA_HIGH = 0.5, 0.08, 120.0
+KROUPA_BREAK, KROUPA_LOW = 0.5, 0.08
+KROUPA_HIGH = 300.0  # initial masses up to ≈300 M☉ in R136 [95, 96]
 KROUPA_ALPHA_LOW, KROUPA_ALPHA_HIGH = 1.3, 2.3
 CLASS_FLOOR_K = (("O", 30000.0), ("B", 10000.0), ("A", 7500.0), ("F", 6000.0), ("G", 5200.0), ("K", 3700.0))
 

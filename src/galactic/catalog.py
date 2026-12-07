@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from .generate import (
-    build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet, NO_ATMOSPHERE,
+    build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet, next_semi_major_axis,
+    NO_ATMOSPHERE,
 )
 from .galaxy import setting_from_catalog
 from .orbits import AU_KM
@@ -165,7 +166,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
         for star_node in system.findall("star"):
             star = _star(star_node)
             planets = []
-            # Unknown orbits: same spacing draw as generate_system (inner edge ∝ √L, geometric steps).
+            # Unknown orbits: same draw as generate_system (inner edge ∝ √L, then EPOS spacing).
             spacing = SeededRandom(seed, f"catalog/{star.name}/orbits")
             fallback_distance = spacing.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
             for planet_node in star_node.findall("planet"):
@@ -174,7 +175,6 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                 distance = _float(planet_node, "orbital_distance_au")
                 if distance is None:
                     distance = fallback_distance
-                fallback_distance = distance * spacing.uniform(1.4, 2.2)
                 teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                         _float(planet_node, "albedo") or 0.3)
                 known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq) | _orbit_elements(name)
@@ -183,6 +183,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                                          stellar_density=density, history=CATALOG_HISTORY.get(name, ()))
                 if _float(planet_node, "orbital_distance_au") is None:
                     planet = replace(planet, estimated=planet.estimated + ("orbital_distance_au",))
+                fallback_distance = next_semi_major_axis(spacing, distance)
                 moons = []
                 for moon_node in planet_node.findall("moon"):
                     moon_name = moon_node.findtext("name") or "?"

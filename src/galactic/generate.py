@@ -55,6 +55,18 @@ SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Me
 VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface frost
 WATER_FREEZING_K = 273.15
 DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
+# Adjacent planets: dimensionless spacing D = 2(a₂ − a₁)/(a₂ + a₁) is log-normal, log₁₀ D ~ N(−0.39, 0.18):
+# EPOS's fit to Kepler DR25 multis (Mulders et al. 2018 [97], Table 2), peaking at period ratio ~1.8.
+SPACING_LOG10_D, SPACING_SIGMA_DEX = -0.39, 0.18
+
+
+def next_semi_major_axis(rng: SeededRandom, inner_au: float) -> float:
+    """The next planet out: D drawn from EPOS's log-normal, kept below 2 (the infinite-orbit limit)."""
+    while True:
+        log_d = rng.gauss(SPACING_LOG10_D, SPACING_SIGMA_DEX)
+        if log_d < math.log10(2):
+            spacing = 10**log_d
+            return inner_au * (2 + spacing) / (2 - spacing)
 
 
 def classified_planet_type(drawn_type: str, mass_kg: float) -> str:
@@ -484,18 +496,20 @@ def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
 
 def generate_system_around(seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting,
                            metallicity_dex: float = 0.0) -> StarSystem:
-    """Planets for a given star: count and spacing drawn, each planet through the cascade."""
+    """Planets for a given star: count drawn, each planet through the cascade, the next placed by EPOS's
+    spacing draw (`next_semi_major_axis`)."""
     rng = SeededRandom(seed, f"{name}/planets")
     count = rng.randint(1, 6) if star.spectral_class == "M" else rng.randint(3, 9)
-    # Inner edge scales with dust sublimation (∝ √L); spacing is roughly geometric (Titius–Bode-like).
+    # Inner edge scales with dust sublimation (∝ √L).
     distance = rng.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
     planets = []
     for index in range(count):
         planet_rng = SeededRandom(seed, f"{name}/{index}")
-        planets.append(generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}",
-                                       age_years=age_years, stellar_density=galaxy.stellar_density,
-                                       metallicity_dex=metallicity_dex))
-        distance *= rng.uniform(1.4, 2.2)
+        planet = generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}",
+                                 age_years=age_years, stellar_density=galaxy.stellar_density,
+                                 metallicity_dex=metallicity_dex)
+        planets.append(planet)
+        distance = next_semi_major_axis(rng, distance)
     return StarSystem(name=name, seed=seed, age_years=age_years, star=star, planets=tuple(planets), galaxy=galaxy,
                       metallicity_dex=metallicity_dex)
 
