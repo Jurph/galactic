@@ -95,9 +95,9 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - unsupported: «dose/contamination latent variables» (0.0, best 10.1016/j.icarus.2005.05.010)
   - unsupported: «requested age-dose ratio unresolved. Ganymede ~.43, Callisto .20–.22 are anchors» (0.0, best 10.1016/j.icarus.2005.05.010)
 
-- **Eccentricity >.6 [4.8]** → `body.orbit.eccentricity` (30 downstream)
-  - Observed counterexample to a universal ceiling: HD 80606 b, `e = 0.927` (Naef et al. 2001, bibliography [112]). This does not determine tail prevalence.
-  - partial: «mixture 80–90% Rayleigh σ=.03–.08 plus 10–20% broad Beta(1.2,3), truncated .95, yielding rare >.6» (1.7, best Eylen & Albrecht 2015)
+- **Eccentricity outside the fitted domains and joint architecture [4.8]** → `body.orbit.eccentricity` (30 downstream)
+  - Kepler size marginals [113] and the detected-RV mixture [114] are implemented. Joint eccentricity,
+    spacing and inclination, inner M dwarfs, and completeness correction of the RV tail remain open.
 
 - **Small-body density scatter [4.4.3]** → `body.density` (28 downstream)
   - unsupported: «Family lognormal σlnρ: compact asteroids .15–.30; porous/comet .3–.6; differentiated .05–.15; icy .15–.30» (1.4, best Carry 2012)

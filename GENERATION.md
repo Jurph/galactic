@@ -349,11 +349,24 @@ than 60 K `U(0.6, 0.85)`; airless non-icy surfaces darken ×U(0.4, 0.6) (space w
 and ranges are `[TODO - find source for settle_albedo thresholds, space-weathering factor and
 frost-albedo range]`.
 
-4.8 **Orbit.** Period from Kepler's third law `P = 2π√(a³/GM★)` [53]. Eccentricity Rayleigh with
-σ = 0.05, capped at 0.6 [27]; inclination `|N(0, 2°)|` [28]; mean longitude at epoch, longitude of
-periapsis and ascending node each `U(0°, 360°)`. The cap is procedural, not physical: the discovery
-RV fit for HD 80606 b gave `e = 0.927` [112]. `[TODO - find a selection-corrected high-eccentricity
-tail applicable to the generated host and orbit populations]`.
+4.8 **Orbit.** Period from Kepler's third law `P = 2π√(a³/GM★)` [53]. Inclination is `|N(0, 2°)|`
+[28]; mean longitude at epoch, longitude of periapsis and ascending node each `U(0°, 360°)`.
+
+- **Kepler inner population:** Gilbert et al.'s selection-aware marginal Beta fits [113], Table 3.
+  Apply only to 1–100 d, 0.5–16 R⊕ planets around hosts with 4700–6500 K, 0.7–1.4 R☉ and `log g > 4`
+  (cgs). For successive size bins divided at 1 R⊕, the period-dependent valley
+  `1.8·(P/10 d)^−0.11` R⊕, 4 R⊕, and 8 R⊕, use `(α, β)` of `(3.94, 75.08)`, `(1.40, 33.36)`,
+  `(0.54, 7.35)`, `(0.56, 3.33)`, and `(0.58, 2.62)`. This is a size marginal, not an
+  intrinsic-multiplicity model.
+- **Cold RV population:** Stevenson's detected-sample mixture [114], Eq. (18), Table 2: 70% exponential
+  with rate 3.39 and 30% Rayleigh with σ = 0.111, each normalized on `0 ≤ e < 1` before mixing.
+  Use it as an RV-based prior, not a completeness-corrected tail frequency.
+- For these two fits, condition the distribution further on `a(1−e) > R★ + R_p`; do not reject
+  overlapping radial ranges of neighboring planets. This does not guarantee dynamical stability.
+  Climate still uses the semi-major axis as its reference distance; the Hill radius uses periapsis.
+- Other draws, including inner M dwarfs, missing catalog values and the Sol exam, retain the old
+  Rayleigh σ = 0.05 capped at 0.6 [27]. Known catalog eccentricities take precedence. The old cap is
+  not physical (HD 80606 b has `e = 0.927` [112]).
 
 4.9 **Tidal state.**
 

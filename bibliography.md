@@ -305,3 +305,9 @@ otherwise title and venue.
 - **[112] Naef, D., Latham, D. W., Mayor, M., et al. (2001).** HD 80606 b, a planet on an extremely
   elongated orbit. *A&A* 375, L27–L30. [DOI](https://doi.org/10.1051/0004-6361:20010853). Used in:
   `GENERATION.md` (observed eccentricity above the procedural cap).
+- **[113] Gilbert, G. J., Petigura, E. A. & Entrican, P. M. (2025).** Planets larger than Neptune have
+  elevated eccentricities. *PNAS* 122, e2405295122. [DOI](https://doi.org/10.1073/pnas.2405295122).
+  Used in: `population.py` (Table 3 size-conditioned Beta fits).
+- **[114] Stevenson, A. T., Haswell, C. A., Faria, J. P., et al. (2025).** RV-exoplanet eccentricities:
+  Good, Beta, and Best. *MNRAS* 539, 727–754. [DOI](https://doi.org/10.1093/mnras/staf502).
+  Used in: `population.py` (Eq. 18 and Table 2 detected-RV mixture).

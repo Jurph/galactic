@@ -36,7 +36,7 @@ from .orbits import (
     subsolar_latitude_deg, terminator_width_deg, tidally_despun,
 )
 from .procgen import SeededRandom
-from .stars import StarRecord, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature
+from .stars import R_SUN_KM, StarRecord, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature
 from .surface import (
     ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, resurfacing_rate, tidal_heating_relative_to_io,
 )
@@ -257,11 +257,25 @@ def assemble(
     )
 
 
+def _system_eccentricity(rng: SeededRandom, star: Star, radius_km: float, period_days: float,
+                         distance_au: float, *, rv: bool) -> float:
+    # At periapsis the centers must be farther apart than the sum of the radii.
+    limit = 1 - (star.radius_km + radius_km) / (distance_au * AU_KM)
+    if rv:
+        return population.rv_eccentricity(rng, limit)
+    radius_earth = radius_km / R_EARTH_KM
+    if (1 <= period_days <= 100 and 0.5 <= radius_earth <= 16
+            and 4700 <= star.temperature_k <= 6500 and 0.7 <= star.radius_km / R_SUN_KM <= 1.4
+            and 100 * G * star.mass_kg / (1000 * star.radius_km)**2 > 1e4):  # log g > 4 in cgs
+        return population.kepler_eccentricity(rng, radius_earth, period_days, limit)
+    return rayleigh(rng, 0.05, 0.6)
+
+
 def generate_planet(
     rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float,
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
-    mass_prior_kg: float | None = None,
+    mass_prior_kg: float | None = None, system_eccentricity: bool = False,
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
@@ -319,11 +333,12 @@ def generate_planet(
     orbit = Orbit(
         semi_major_axis_km=distance_au * AU_KM,
         period_days=inputs.pick("orbital_period_days", lambda: period),
-        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.05, 0.6)),
+        eccentricity=inputs.pick("eccentricity", lambda: _system_eccentricity(
+            rng, star, radius, period, distance_au, rv=mass_prior_kg is not None)
+            if system_eccentricity and not inputs.is_catalog else rayleigh(rng, 0.05, 0.6)),
         inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 2))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
-        # Orientation is free: periapses and nodes scatter around the circle (eccentricities are Rayleigh
-        # σ ≈ 0.05 and mutual inclinations ~1–2° in multi-planet systems: Van Eylen 2019, Fabrycky 2014).
+        # Orientation is free; the eccentricity fits do not provide an apsidal model.
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
@@ -543,7 +558,8 @@ def generate_system_around(seed: int, name: str, star: Star, *, age_years: float
         inner = _inner_orbits(spacing, star, inner_count)
     planets = [
         generate_planet(SeededRandom(seed, f"{name}/{index}"), star, distance, f"{name} {PLANET_LETTERS[index]}",
-                        age_years=age_years, stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex)
+                        age_years=age_years, stellar_density=galaxy.stellar_density,
+                        metallicity_dex=metallicity_dex, system_eccentricity=inner_count is not None)
         for index, distance in enumerate(inner)
     ]
     outer_rng = SeededRandom(seed, f"{name}/cold-giants")
@@ -560,7 +576,7 @@ def generate_system_around(seed: int, name: str, star: Star, *, age_years: float
         planets.append(generate_planet(
             SeededRandom(seed, f"{name}/{index}"), star, distance, f"{name} {PLANET_LETTERS[index]}",
             age_years=age_years, stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
-            planet_type=None if cool_grid else "GG", mass_prior_kg=mass * M_EARTH))
+            planet_type=None if cool_grid else "GG", mass_prior_kg=mass * M_EARTH, system_eccentricity=True))
     return StarSystem(name=name, seed=seed, age_years=age_years, star=star, planets=tuple(planets), galaxy=galaxy,
                       metallicity_dex=metallicity_dex)
 

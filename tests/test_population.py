@@ -4,7 +4,7 @@ import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet, generate_system_around
-from galactic.population import cold_m_dwarfs, draw, inner_planet_count
+from galactic.population import cold_m_dwarfs, draw, inner_planet_count, kepler_eccentricity, rv_eccentricity
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -38,11 +38,12 @@ def test_survey_period_domain(temperature, first, last, max_radius):
 def test_catalog_measurements_win_inside_survey_domain():
     star = main_sequence_star('Sol', 1.0)
     body = generate_planet(SeededRandom(0, 'catalog'), star, 0.1, 'Catalog b', age_years=1e9,
-                           known={'mass_kg': 0.08 * M_EARTH, 'radius_km': 0.4 * R_EARTH_KM},
+                           known={'mass_kg': 0.08 * M_EARTH, 'radius_km': 0.4 * R_EARTH_KM, 'eccentricity': 0.927},
                            with_moons=False)
     assert (body.mass_kg, body.radius_km) == (0.08 * M_EARTH, 0.4 * R_EARTH_KM)
     assert 'mass_kg' not in body.estimated
     assert 'radius_km' not in body.estimated
+    assert body.orbit.eccentricity == 0.927 and 'eccentricity' not in body.estimated
 
 
 def test_incidence_and_positive_multiplicity_decline_for_hot_hosts():
@@ -60,13 +61,15 @@ def test_incidence_and_positive_multiplicity_decline_for_hot_hosts():
 def test_cold_giants_can_exist_without_an_inner_system():
     star = main_sequence_star('Sol', 1.0)
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
-    empty = cold_only = False
+    empty = cold_only = broad_tail = False
     for seed in range(64):
         bodies = generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
         empty |= not bodies
         cold = [p for p in bodies if p.heliocentric_distance_au >= 2.0]
         cold_only |= bool(cold) and len(cold) == len(bodies)
+        broad_tail |= any(p.orbit.eccentricity > 0.3 for p in cold)
         for p in bodies:
+            assert p.orbit.semi_major_axis_km * (1 - p.orbit.eccentricity) > star.radius_km + p.radius_km
             if p.heliocentric_distance_au >= 2.0:
                 assert p.type_code == 'GG'
                 assert 30 <= p.mass_kg / M_EARTH <= 6000
@@ -74,9 +77,9 @@ def test_cold_giants_can_exist_without_an_inner_system():
             else:
                 assert 0.78 <= p.orbit.period_days < 400
         assert list(bodies) == sorted(bodies, key=lambda p: p.heliocentric_distance_au)
-        if empty and cold_only:
+        if empty and cold_only and broad_tail:
             break
-    assert empty and cold_only
+    assert empty and cold_only and broad_tail
 
 
 @pytest.mark.parametrize(("host_mass", "expected"), [(0.35, (0.089, 0, 0)), (0.45, (0.118, 0.012, 0.06))])
@@ -121,3 +124,37 @@ def test_a_cold_m_dwarf_planet_is_realized_outside_the_inner_system():
                 assert p.radius_km > 0 and p.source == "procgen"
                 return
     pytest.fail("No cold planet generated around the M dwarf")
+
+
+@pytest.mark.parametrize(("radius", "mean"), [(0.8, 0.050), (1.3, 0.040), (2.5, 0.068),
+                                               (5.0, 0.144), (10.0, 0.181)])
+def test_kepler_eccentricity_changes_with_size(radius: float, mean: float):
+    rng = SeededRandom(76, "Kepler")
+    samples = [kepler_eccentricity(rng, radius, 10, 1) for _ in range(4000)]
+    assert sum(samples) / len(samples) == pytest.approx(mean, abs=0.01)
+
+
+def test_tightly_conditioned_kepler_draw_has_no_cap_pileup():
+    rng = SeededRandom(76, "Tight")
+    samples = [kepler_eccentricity(rng, 0.8, 10, 0.002) for _ in range(2000)]
+    assert all(0 <= e < 0.002 for e in samples)
+    assert sum(samples) / len(samples) == pytest.approx(0.00159, abs=0.00005)
+
+
+@pytest.mark.parametrize(("cap", "threshold", "fraction"), [(1.0, 0.6, 0.070), (0.45, 0.2, 0.31)])
+def test_rv_mixture_tail_is_conditioned_on_the_impact_limit(cap: float, threshold: float, fraction: float):
+    rng = SeededRandom(76, "RV")
+    samples = [rv_eccentricity(rng, cap) for _ in range(10_000)]
+    assert all(0 <= e < cap for e in samples)
+    assert sum(e > threshold for e in samples) / len(samples) == pytest.approx(fraction, abs=0.015)
+
+
+@pytest.mark.parametrize(("host_mass", "distance_au"), [(0.4, 0.04), (1.0, 1.0)])
+def test_uncovered_inner_orbits_keep_the_previous_draw(host_mass: float, distance_au: float):
+    star = main_sequence_star("Uncovered", host_mass)
+
+    def planet(system_eccentricity: bool):
+        return generate_planet(SeededRandom(17, "Uncovered b"), star, distance_au, "Uncovered b",
+                               age_years=1e9, with_moons=False, system_eccentricity=system_eccentricity)
+
+    assert planet(True) == planet(False)

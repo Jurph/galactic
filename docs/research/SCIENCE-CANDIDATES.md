@@ -122,6 +122,13 @@ Do not turn a candidate range into a claim that the requested observed ratio has
   H₂ peaks at 4.5 and 6.4 kpc. The 5 kpc component is a proxy, not evidence for the candidate 3× contrast.
 - **§4.8:** [Naef et al.](https://doi.org/10.1051/0004-6361:20010853) report `e = 0.927` for HD 80606 b.
   Reject a universal ceiling, but do not use a single system to choose the generator's tail.
+  Adopted: [Gilbert et al. (2025), Table 3](https://doi.org/10.1073/pnas.2405295122) for Kepler-like
+  planets in the solar-type sample and [Stevenson et al. (2025), Eq. 18 and Table 2](https://doi.org/10.1093/mnras/staf502)
+  for cold planets from RV rates. The latter fits detected planets, not corrected intrinsic occurrence.
+  [He et al. (2020)](https://arxiv.org/abs/2007.14473) generate eccentricity jointly with masses,
+  spacings and inclinations; their multiplicity trend alone is not a sampling law.
+  [Sagear & Ballard (2023)](https://doi.org/10.1073/pnas.2217398120) split M dwarfs by **observed**
+  transit multiplicity, not intrinsic count; those fits were not applied to generated M dwarfs.
 - **§6.4.4:** [Hayne et al.](https://doi.org/10.1038/s41550-020-1198-9) use **maximum** temperature below
   110 K for lunar cold traps. This does not validate a general annual-mean threshold.
 - **§6.4.6:** [Katz et al.](https://doi.org/10.1029/2002GC000433) model hydrous mantle melting as a function

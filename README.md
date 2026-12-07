@@ -12,6 +12,8 @@ Some generated stars have no modeled planets. For Kepler-like hosts, generation 
 have an inner system and how many planets it contains, then uses host-specific grids for sizes.
 Cold planets are drawn separately from radial-velocity rates: HARPS for M-dwarf hosts and the California
 Legacy Survey for F/G/K giants. Neither survey measures all planets at all separations.
+Generated eccentricities depend on size for Kepler-like planets inside the calibrated domain; cold
+RV planets use a broader fit. Neither draw enforces long-term stability between planets.
 
 - **How generation works, step by step, with references:** [`GENERATION.md`](GENERATION.md)
 - **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)

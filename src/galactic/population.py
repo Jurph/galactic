@@ -191,3 +191,43 @@ def draw(rng: SeededRandom, *, temperature_k: float, period_days: float, insolat
         return DrawnPlanet("TE" if mass < 2.0 else "SE", mass, radius)
     mass = VOLATILE_COEFF * radius**VOLATILE_EXPONENT * math.exp(rng.gauss(0, VOLATILE_EXPONENT * VOLATILE_SIGMA_R))
     return DrawnPlanet("IG", mass, radius)
+
+
+def kepler_eccentricity(rng: SeededRandom, radius_earth: float, period_days: float, limit: float) -> float:
+    """Gilbert et al. (2025), Table 3 Beta fits conditioned on size and a non-impacting orbit."""
+    valley = 1.8 * (period_days / 10.0)**-0.11
+    if radius_earth < 1.0:
+        alpha, beta = 3.94, 75.08
+    elif radius_earth < valley:
+        alpha, beta = 1.40, 33.36
+    elif radius_earth < 4.0:
+        alpha, beta = 0.54, 7.35
+    elif radius_earth < 8.0:
+        alpha, beta = 0.56, 3.33
+    else:
+        alpha, beta = 0.58, 2.62
+
+    if limit >= alpha / (alpha + beta):
+        while (eccentricity := rng.betavariate(alpha, beta)) >= limit:
+            pass
+    else:
+        # Tight truncation: use the e^(alpha-1) factor as the proposal rather than
+        # rejecting almost every unrestricted Beta draw. All the fitted beta values exceed 1.
+        while True:
+            eccentricity = limit * rng.uniform(0, 1)**(1 / alpha)
+            if rng.uniform(0, 1) < (1 - eccentricity)**(beta - 1):
+                break
+    return eccentricity
+
+
+def rv_eccentricity(rng: SeededRandom, limit: float) -> float:
+    """Stevenson et al. (2025), Eq. 18 and Table 2, conditioned on e below the impact limit."""
+    rate, sigma = 3.39, 0.111
+    exponential = 0.70 / -math.expm1(-rate)
+    rayleigh = 0.30 / -math.expm1(-0.5 / sigma**2)
+    e_weight = exponential * -math.expm1(-rate * limit)
+    r_weight = rayleigh * -math.expm1(-0.5 * (limit / sigma)**2)
+    pick = rng.uniform(0, e_weight + r_weight)
+    if pick < e_weight:
+        return -math.log1p(-pick / exponential) / rate
+    return sigma * math.sqrt(-2 * math.log1p(-(pick - e_weight) / rayleigh))

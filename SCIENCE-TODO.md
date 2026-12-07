@@ -70,8 +70,8 @@ Solar System anchor; record which it is when citing.
 - We generate icy moons bright (albedo 0.6–0.75) regardless of age; Ganymede (0.43) and Callisto
   (0.22) are darker. We need to know *What is the true observed ratio of icy-moon albedo darkening to
   surface age and radiation dose?* [4.7.2; Sol exam]
-- RV measurements include planets above the generator's eccentricity cap of 0.6. What is the
-  selection-corrected fraction above 0.6 by host and orbit population? [4.8]
+- Eccentricity uses Kepler size fits and a cold RV prior where applicable. What are the intrinsic
+  distributions outside those domains, and how do eccentricities couple to system architecture? [4.8]
 - We generate star-locking at fixed 0.05/0.15/0.5 AU thresholds, the same for every star mass. We need
   to know *What is the true observed ratio of tidally locked planets by distance and star mass?*
   [4.9.1]
