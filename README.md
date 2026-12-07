@@ -10,8 +10,8 @@ The galaxy is the Milky Way at full size: about 10¹¹ stars, each generated on 
 coordinates, so the same star always has the same planets. Systems you open are cached locally.
 Some generated stars have no modeled planets. For Kepler-like hosts, generation draws whether they
 have an inner system and how many planets it contains, then uses host-specific grids for sizes.
-Cold giants around F/G/K stars are drawn separately from radial-velocity rates. Neither survey
-measures all planets at all separations.
+Cold planets are drawn separately from radial-velocity rates: HARPS for M-dwarf hosts and the California
+Legacy Survey for F/G/K giants. Neither survey measures all planets at all separations.
 
 - **How generation works, step by step, with references:** [`GENERATION.md`](GENERATION.md)
 - **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)

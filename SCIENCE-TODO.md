@@ -43,7 +43,7 @@ Solar System anchor; record which it is when citing.
 
 ## Planet draws (§4)
 
-- Apart from F/G/K cold giants, most out-of-grid planets are not modeled for Kepler-like hosts.
+- Beyond the F/G/K and M-dwarf radial-velocity components, out-of-grid planets are not modeled for Kepler-like hosts.
   What are their observed type and mass distributions by host and insolation? [4.1.1, 4.2]
 - We generate composition (iron, ice, sulfur, water, carbon, haze) uniformly within per-type ranges. We
   need to know *What is the true observed ratio of iron, ice, volatiles and carbon in each planet

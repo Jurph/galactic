@@ -266,9 +266,10 @@ def generate_planet(
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
     period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
-    survey = (population.draw(rng, temperature_k=star.temperature_k, period_days=period,
-                              insolation_earth=d_eq**-2)
-              if not inputs.is_catalog and planet_type is None and mass_prior_kg is None else None)
+    survey = None
+    if not inputs.is_catalog and planet_type is None:
+        survey = (population.draw(rng, temperature_k=star.temperature_k, period_days=period, insolation_earth=d_eq**-2)
+                  if mass_prior_kg is None else population.cold_body(rng, mass_prior_kg / M_EARTH))
     ptype = (survey.type_code if survey is not None else
              inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
                  rng, d_eq, star.spectral_class, metallicity_dex)))
@@ -545,13 +546,21 @@ def generate_system_around(seed: int, name: str, star: Star, *, age_years: float
                         age_years=age_years, stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex)
         for index, distance in enumerate(inner)
     ]
-    for distance, mass in population.cold_giants(SeededRandom(seed, f"{name}/cold-giants"),
-                                                 star.temperature_k, star.mass_kg / M_SUN):
+    outer_rng = SeededRandom(seed, f"{name}/cold-giants")
+    mass_solar = star.mass_kg / M_SUN
+    cool_grid = inner_count is not None and population.host_grid(star.temperature_k) == "M"
+    if cool_grid:
+        _, period_floor = population.period_bounds(star.temperature_k)
+        outer = iter(population.cold_m_dwarfs(
+            outer_rng, mass_solar, period_floor, orbital_period_days(AU_KM, star.mass_kg)))
+    else:
+        outer = population.cold_giants(outer_rng, star.temperature_k, mass_solar)
+    for distance, mass in outer:
         index = len(planets)
         planets.append(generate_planet(
             SeededRandom(seed, f"{name}/{index}"), star, distance, f"{name} {PLANET_LETTERS[index]}",
             age_years=age_years, stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
-            planet_type="GG", mass_prior_kg=mass * M_EARTH))
+            planet_type=None if cool_grid else "GG", mass_prior_kg=mass * M_EARTH))
     return StarSystem(name=name, seed=seed, age_years=age_years, star=star, planets=tuple(planets), galaxy=galaxy,
                       metallicity_dex=metallicity_dex)
 

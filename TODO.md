@@ -24,11 +24,11 @@ Source research for the two below, with verified DOIs and quotes, is in `docs/re
   replace the inner-edge prior using Mulders et al. 2015, and replace the out-of-grid type and mass
   fallback. Assess MRExo as a host-conditioned alternative for cool dwarfs (Kanodia et al. 2019).
 - **Extend incidence beyond the calibrated populations** ([3.2], [2.4.6]; GENERATION §3.2, §2.4.6).
-  Yang now supplies the inner count; Fulton supplies independent pooled F/G/K cold-giant rates.
-  Still unresolved: incidence outside the Kepler host and period ranges, the cold population around
-  M dwarfs (Suzuki et al. 2016 measures projected separations and mass ratios, not host fractions),
-  joint stellar-mass/metallicity dependence for cold giants, and remnant survivors (Robert et al.
-  2024 bounds transiting systems around polluted white dwarfs, not all survivors).
+  Yang supplies the inner count; Fulton supplies pooled F/G/K giant rates; Mignon supplies cold M-dwarf
+  rates in cells with HARPS detections. Still unresolved: cold low-mass planets outside those cells
+  (Suzuki measures projected separations and mass ratios), other unsurveyed hosts, joint stellar-mass/
+  metallicity dependence for cold giants, and remnant survivors (Robert et al. bounds transiting systems
+  around polluted white dwarfs, not all survivors).
 
 ## Rings
 

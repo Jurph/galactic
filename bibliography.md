@@ -227,7 +227,7 @@ otherwise title and venue.
 
 - **[85] Chen, J. & Kipping, D. (2017).** Probabilistic Forecasting of the Masses and Radii of Other Worlds.
   *ApJ* 834, 17. Used in: `GENERATION.md` (the 2 M⊕ terrestrial/super-Earth boundary in
-  `generate.classified_planet_type`); `population.py` (radius dispersion as a mass scatter proxy).
+  `generate.classified_planet_type`); `population.py` (intrinsic dispersion and cold M-dwarf radius forecasts).
 - **[86] Wisdom, J., Dbouk, R., Militzer, B., et al. (2022).** Loss of a satellite could explain Saturn's
   obliquity and young rings. *Science* 377, 1285. Used in: `GENERATION.md` (moon destabilization events
   in `history.py`).
@@ -287,3 +287,6 @@ otherwise title and venue.
 - **[106] Fulton, B. J., Rosenthal, L. J., Hirsch, L. A., et al. (2021).** California Legacy Survey.
   II. Occurrence of Giant Planets beyond the Ice Line. *ApJS* 255, 14.
   [DOI](https://doi.org/10.3847/1538-4365/abfcc1). Used in: `population.py` (cold giant occurrence).
+- **[107] Mignon, L., Delfosse, X., Meunier, N., et al. (2025).** Radial velocity homogeneous analysis of
+  M dwarfs observed with HARPS. II. Detection limits and planetary occurrence statistics. *A&A* 700,
+  A146. [DOI](https://doi.org/10.1051/0004-6361/202451142). Used in: `population.py` (Table 3).

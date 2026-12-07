@@ -48,6 +48,12 @@ VALLEY_R0_RE, VALLEY_FLUX_INDEX, VALLEY_F0 = 1.86, 0.057, 100.0
 INNER_MAX_COUNT = 10
 # Fulton et al. (2021), §IV.2: planets/star integrated over two cold RV bands.
 COLD_RV_BANDS = ((2.0, 8.0, 0.141), (8.0, 32.0, 0.089))
+# Mignon et al. (2025), Table 3: period bounds in days, m sin i in Earth masses, planets/star.
+# Only bins with detections; upper-limit bins are not estimates of occurrence.
+_M_DWARF_RV_LOW = ((100.0, 1000.0, 3.2, 100.0, 0.15),)
+_M_DWARF_RV_HIGH = ((100.0, 1000.0, 3.2, 100.0, 0.20),
+                    (100.0, 1000.0, 100.0, 3162.0, 0.02),
+                    (1000.0, 10000.0, 100.0, 3162.0, 0.06))
 
 
 def _multiplicity_weights(mean: float) -> tuple[float, ...]:
@@ -84,6 +90,23 @@ def cold_giants(rng: SeededRandom, temperature_k: float, mass_solar: float) -> I
                        math.exp(rng.uniform(math.log(30), math.log(6000))))
 
 
+def cold_m_dwarfs(rng: SeededRandom, mass_solar: float, period_floor_days: float,
+                  period_at_au_days: float) -> list[tuple[float, float]]:
+    """Draw sorted (AU, Earth masses) outside the host's inner grid from the HARPS bins."""
+    if not 0.10 <= mass_solar <= 0.75:
+        return []
+    bins = _M_DWARF_RV_LOW if mass_solar <= 0.35 else _M_DWARF_RV_HIGH
+    worlds = []
+    for first, last, low_mass, high_mass, rate in bins:
+        low = max(period_floor_days, first)
+        if low < last and rng.uniform(0, 1) < rate * math.log(last / low) / math.log(last / first):
+            period = math.exp(rng.uniform(math.log(low), math.log(last)))
+            mass = math.exp(rng.uniform(math.log(low_mass), math.log(high_mass)))
+            worlds.append(((period / period_at_au_days)**(2 / 3), mass))
+    worlds.sort()
+    return worlds
+
+
 @dataclass(frozen=True, slots=True)
 class Bin:
     radius_min_re: float
@@ -96,6 +119,18 @@ class DrawnPlanet:
     type_code: str
     mass_earth: float
     radius_earth: float
+
+
+def cold_body(rng: SeededRandom, mass_earth: float) -> DrawnPlanet:
+    """Forecast type and radius for the HARPS mass domain (Chen & Kipping 2017, Table 1)."""
+    terran_end, neptune_end = 2.04, 0.414 * M_JUPITER_EARTH
+    neptune_norm = 1.008 * terran_end**(0.2790 - 0.589)
+    if mass_earth < neptune_end:
+        radius = neptune_norm * mass_earth**0.589 * math.exp(rng.gauss(0, VOLATILE_SIGMA_R))
+        return DrawnPlanet("IG", mass_earth, radius)
+    radius = neptune_norm * neptune_end**0.589 * (mass_earth / neptune_end)**-0.044
+    radius *= math.exp(rng.gauss(0, 0.0737))
+    return DrawnPlanet("GG", mass_earth, radius)
 
 
 @lru_cache(maxsize=1)

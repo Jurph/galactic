@@ -168,9 +168,22 @@ preserve Fulton et al.'s pooled mean planets per star [106] under a one-per-band
 direct host fractions. Draw uniformly in ln(a) within each band and in ln(M) from 30–6000 M⊕,
 using RV minimum mass as a true-mass proxy and the fallback giant radius (§4.4.1). The outer band is
 less complete. Published mass and metallicity trends are separate marginals, not a joint correction;
-neither is applied. Cold planets on M dwarfs, other out-of-grid planets for calibrated hosts, and
-remnant survivors are not modeled by these draws. An empty system means neither modeled component
-drew a planet, not an estimate that the star has none.
+neither is applied.
+
+Cool-grid hosts (3000 ≤ T_eff < 3900 K) use Mignon et al.'s HARPS bins [107] inside the surveyed
+host range of 0.10–0.75 M☉. At or below 0.35 M☉, apply the 100–1000 d rate of 0.15 planets/star
+for `m sin i` of 3.2–100 M⊕. Above 0.35 M☉ use 0.20 in that cell plus 0.02 for 100–3162 M⊕
+at 100–1000 d and 0.06 for 100–3162 M⊕ at 1000–10000 d. Skip upper-limit-only cells.
+Clip each band to periods outside the inner radius grid (currently 256 d), scaling its rate by
+the retained logarithmic width. Draw at most one planet per cell, independently, log-uniformly
+in period and minimum mass. Convert period to orbit size with Kepler's law. This preserves mean
+counts rather than measuring host fractions, and uses minimum mass as a true-mass proxy.
+Forecast radius using Forecaster's Neptunian and Jovian relations and scatter [85], assigning
+IG/GG on either side of the fitted 0.414 M_J transition. HARPS may underestimate long-period
+rates. No cold Earth-mass population, upper-limit-only rate, or >10,000 d extrapolation is inferred.
+
+Other out-of-grid planets and remnant survivors remain unmodeled. An empty system means neither
+modeled component drew a planet, not that the surveys rule out all planets around that star.
 
 3.3 **Inner edge.** First semi-major axis `U(0.05, 0.4)·√L` AU: inner disks scale with the luminosity
 that sets dust sublimation [5]; the 0.05–0.4 AU range is `[TODO - find source for the inner-planet
@@ -243,8 +256,8 @@ proxy, not a fitted inverse posterior. For GG, sample Cumming et al.'s Doppler m
 (`dN ∝ M^−0.31 d ln M`, 0.3–10 Jupiter masses [14]) as a proxy for true mass, independently of
 radius. Its fit covers solar-type hosts and periods of 2–2000 d.
 
-For orbits outside the survey period ranges, catalog gaps, and explicitly typed draws, mass remains
-`logU` over the type range (Earth masses): SI 0.03–2, TE 0.3–5, SE 5–25, CT 5–50, IG 5–120,
+Except where a cold population supplies the mass (§3.2), out-of-grid and explicitly typed draws and
+catalog gaps use `logU` over the type range (Earth masses): SI 0.03–2, TE 0.3–5, SE 5–25, CT 5–50, IG 5–120,
 GG 50–5000, AB 10⁻⁴–10⁻². Ranges follow [24, 26];
 log-uniform is `[TODO - find source for log-uniform mass within each type]`.
 
@@ -263,8 +276,8 @@ log-uniform is `[TODO - find source for log-uniform mass within each type]`.
 Iron fractions bracket Mercury to Moon-like cores [25]; the table as a whole is `[TODO - find source for
 the per-type composition ranges]`.
 
-4.4 **Radius and density.** Survey draws retain the sampled radius and use `ρ = M/V`. For fallback
-and explicitly typed draws (or catalog gaps), use the following radius rules:
+4.4 **Radius and density.** Grid draws and cold M-dwarf draws retain their sampled or forecast radius
+and use `ρ = M/V`. For fallback and explicitly typed draws (or catalog gaps), use the following rules:
 
 4.4.1 Gas giants and ice giants: radius `U` over the type range (R⊕): IG 2.5–6, GG 8–15 [24, 26].
 Density follows as `M/V`.

@@ -4,7 +4,7 @@ import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet, generate_system_around
-from galactic.population import draw, inner_planet_count
+from galactic.population import cold_m_dwarfs, draw, inner_planet_count
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -77,3 +77,47 @@ def test_cold_giants_can_exist_without_an_inner_system():
         if empty and cold_only:
             break
     assert empty and cold_only
+
+
+@pytest.mark.parametrize(("host_mass", "expected"), [(0.35, (0.089, 0, 0)), (0.45, (0.118, 0.012, 0.06))])
+def test_harps_rates_only_cover_periods_beyond_the_inner_grid(host_mass, expected):
+    rng = SeededRandom(87, "HARPS")
+    samples = 12_000
+    counts = [0, 0, 0]
+    for _ in range(samples):
+        worlds = cold_m_dwarfs(rng, host_mass, 256, 500)
+        assert worlds == sorted(worlds)
+        for distance, mass in worlds:
+            period = 500 * distance**1.5
+            assert 256 <= period < 10_000
+            assert 3.2 <= mass < 3162
+            if period >= 1000:
+                assert mass >= 100
+                counts[2] += 1
+            else:
+                counts[int(mass >= 100)] += 1
+    for count, target in zip(counts, expected):
+        if target:
+            assert count / samples == pytest.approx(target, abs=0.008)
+        else:
+            assert count == 0
+    assert cold_m_dwarfs(rng, 0.09, 256, 500) == []
+    assert cold_m_dwarfs(rng, 0.76, 256, 500) == []
+    assert cold_m_dwarfs(rng, host_mass, 10_000, 500) == []
+
+
+def test_a_cold_m_dwarf_planet_is_realized_outside_the_inner_system():
+    star = main_sequence_star("M dwarf", 0.40)
+    setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
+    for seed in range(64):
+        bodies = generate_system_around(seed, "HARPS", star, age_years=1e9, galaxy=setting).planets
+        periods = [p.orbit.period_days for p in bodies]
+        assert periods == sorted(periods)
+        for p in bodies:
+            if p.orbit.period_days >= 256:
+                assert p.orbit.period_days < 10_000
+                assert p.type_code in {"IG", "GG"}
+                assert 3.2 <= p.mass_kg / M_EARTH < 3162
+                assert p.radius_km > 0 and p.source == "procgen"
+                return
+    pytest.fail("No cold planet generated around the M dwarf")

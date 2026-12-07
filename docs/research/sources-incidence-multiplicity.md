@@ -54,6 +54,20 @@ DOI [10.3847/1538-4365/abfcc1](https://doi.org/10.3847/1538-4365/abfcc1) (*ApJS*
 - Abstract: “We find significant planetary signals in 23 of the 1474 alert events.”
 - Abstract: “These results imply that cold Neptunes are likely to be the most common type of planets beyond the snow line.”
 
+### Adopted M-dwarf cold prior: Mignon et al. (2025)
+
+[A&A 700, A146](https://doi.org/10.1051/0004-6361/202451142), [open manuscript](https://arxiv.org/html/2502.06553v1#S5.T3).
+Section 2 gives 197 local M dwarfs (0.10–0.75 M☉). Table 3 splits at 0.35 M☉ and reports planets per
+100 stars; its four usable rates are summarized in GENERATION §3.2. Do not interpret periods
+with no detections as either measured zero or measured at their upper limits. Section 7 cautions
+that removing long-term trends may underestimate rates.
+
+[Clanton & Gaudi (2016)](https://doi.org/10.3847/0004-637X/819/2/125) fit a separable law in true mass
+and semi-major axis beyond about 2 AU by synthesizing microlensing, RV and imaging. Its outer cutoff
+and separation slope are weakly constrained. It is an alternative, not an independent draw to add
+over the same domain. Suzuki measures mass ratio and projected separation, so it cannot directly
+fill the unsampled HARPS cells.
+
 ### Robert et al. (2024)
 - Abstract: “Within a sample of 313 metal-polluted white dwarfs with available TESS light curves, two systems known to have irregular transits were blindly recovered … with no new detections, yielding a transit fraction of 0.8^{+0.6}_{−0.4} per cent.”
 - Abstract: “Planet detection sensitivities are determined using simulated transit injection and recovery for all light curves, producing upper limit occurrences over radii from dwarf to Kronian planets, with periods from 1 h to 27 d.”
