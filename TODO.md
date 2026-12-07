@@ -17,16 +17,12 @@ far: IMF upper limit (§2.3.3), orbit spacing (§3.4), galaxy bulge weight and d
 Source research for the two below, with verified DOIs and quotes, is in `docs/research/`
 (`sources-occurrence-rates.md`, `sources-mass-radius.md`, `sources-incidence-multiplicity.md`).
 
-- **Planet population from occurrence rates** ([4.1.1], [4.2], [3.3]; GENERATION §3.3, §4.1–4.2;
-  `procgen.PLANET_TYPE_WEIGHTS_BY_DISTANCE`, `generate.generate_planet` mass draw, the `U(0.05, 0.4)·√L`
-  inner edge). Draw radius and period from completeness-corrected Kepler DR25 grids by host type: Hsu,
-  Ford & Terrien 2020 for M/late-K (0.5–4 R⊕, 0.5–256 d), Kunimoto & Matthews 2020 for FGK
-  (0.5–16 R⊕, 0.78–400 d); Bryson et al. 2021 for the low-instellation tail. Inner edge from Mulders et
-  al. 2015 (occurrence drops inside ~10 d, cut ∝ M★^⅓). Mass from radius with Parc et al. 2024's PlanetS
-  relations (rocky / volatile-rich / giant, 20%-water line at 650 K), Kanodia et al. 2019 (MRExo) below
-  4000 K, Chen & Kipping 2017 outside their coverage. Type follows from (R, M, flux); the radius valley
-  moves with host mass (Berger et al. 2020: 1.67 → 2.05 R⊕). Grids stop at ~400 d: outer planets come
-  from the next item.
+- **Extend survey planet populations** ([4.1.1], [4.2], [3.3]; GENERATION §3.3, §4.1–4.2).
+  Hsu and Kunimoto & Matthews now set radii at already placed in-grid orbits, with Parc mass–radius
+  fits and a separate Doppler giant mass draw. Still unresolved: draw the period distribution rather
+  than condition on existing orbits, use Bryson et al. 2021 where applicable for low instellation,
+  replace the inner-edge prior using Mulders et al. 2015, and replace the out-of-grid type and mass
+  fallback. Assess MRExo as a host-conditioned alternative for cool dwarfs (Kanodia et al. 2019).
 - **Who has planets, and how many** ([3.2], [2.4.6]; GENERATION §3.2, §2.4.6;
   `generate.generate_system_around`). Two draws for Kepler-like planets: host incidence then
   multiplicity, by T_eff (Yang, Xie & Zhou 2020: ~75% and ~2.8 below 5000 K, ~35% and ~1.8 above

@@ -43,10 +43,10 @@ Solar System anchor; record which it is when citing.
 
 ## Planet draws (§4)
 
-- We generate planet types from fixed per-zone weights (e.g. TE .35, SE .45 at 0.5–1.5 AU). We need to
-  know *What is the true observed ratio of planet types within each insolation zone?* [4.1.1]
-- We generate mass log-uniformly within each type's range. We need to know *What is the true observed
-  ratio of planets per mass interval within each planet type?* [4.2]
+- Outside the Kepler grid periods we still draw types from fixed insolation-zone weights. We need to
+  know *What is the observed type distribution outside those periods, by host and insolation?* [4.1.1]
+- Outside the Kepler grid periods we still draw masses log-uniformly within each type. We need to know
+  *What is the observed mass distribution for these planets, by type?* [4.2]
 - We generate composition (iron, ice, sulfur, water, carbon, haze) uniformly within per-type ranges. We
   need to know *What is the true observed ratio of iron, ice, volatiles and carbon in each planet
   class?* [4.3]

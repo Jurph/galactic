@@ -43,9 +43,9 @@ otherwise title and venue.
 
 - **[14] Cumming, A., Butler, R. P., Marcy, G. W., et al. (2008).** The Keck Planet Search: Detectability and
   the Minimum Mass and Orbital Period Distribution of Extrasolar Planets. *PASP* 120, 531. Used in:
-  `procgen.py` (giant planet frequency).
+  `procgen.py` (giant planet frequency); `population.py` (Doppler minimum-mass distribution).
 - **[15] Howard, A. W., Marcy, G. W., Bryson, S. T., et al. (2012).** Planet Occurrence within 0.25 AU of
-  Solar-type Stars from Kepler. *ApJS* 201, 15. Used in: `procgen.py`.
+  Solar-type Stars from Kepler. *ApJS* 201, 15. Used in: `procgen.py`; `population.py` (giant size class).
 - **[16] Fressin, F., Torres, G., Charbonneau, D., et al. (2013).** The False Positive Rate of Kepler and the
   Occurrence of Planets. *ApJ* 766, 81. Used in: `procgen.py` (super-Earths most common).
 - **[17] Petigura, E. A., Howard, A. W. & Marcy, G. W. (2013).** Prevalence of Earth-size planets orbiting
@@ -227,7 +227,7 @@ otherwise title and venue.
 
 - **[85] Chen, J. & Kipping, D. (2017).** Probabilistic Forecasting of the Masses and Radii of Other Worlds.
   *ApJ* 834, 17. Used in: `GENERATION.md` (the 2 M⊕ terrestrial/super-Earth boundary in
-  `generate.classified_planet_type`).
+  `generate.classified_planet_type`); `population.py` (radius dispersion as a mass scatter proxy).
 - **[86] Wisdom, J., Dbouk, R., Militzer, B., et al. (2022).** Loss of a satellite could explain Saturn's
   obliquity and young rings. *Science* 377, 1285. Used in: `GENERATION.md` (moon destabilization events
   in `history.py`).
@@ -270,3 +270,14 @@ otherwise title and venue.
 - **[100] López-Corredoira, M., Allende Prieto, C., Garzón, F., et al. (2018).** Disk stars in the Milky
   Way detected beyond 25 kpc from its center. *A&A* 612, L8. Used in: `galaxy.py` (disk stars beyond
   26 kpc at 99.7% and 31 kpc at 95.4% confidence; generation extent).
+- **[101] Hsu, D. C., Ford, E. B. & Terrien, R. C. (2020).** Occurrence Rates of Planets Orbiting M Stars.
+  *MNRAS* 498, 2249. [DOI](https://doi.org/10.1093/mnras/staa2391). Used in: `population.py` (Table 2).
+- **[102] Kunimoto, M. & Matthews, J. M. (2020).** Searching the Entirety of Kepler Data. II. Occurrence
+  Rate Estimates for FGK Stars. *AJ* 159, 248. [DOI](https://doi.org/10.3847/1538-3881/ab88b0).
+  Used in: `population.py` (Table 8).
+- **[103] Parc, L., Bouchy, F., Venturini, J., et al. (2024).** From Super-Earths to Sub-Neptunes:
+  Observational constraints and connections to theoretical models. *A&A* 688, A59.
+  [DOI](https://doi.org/10.1051/0004-6361/202449911). Used in: `population.py` (rocky and volatile-rich fits).
+- **[104] Berger, T. A., Huber, D., Gaidos, E., et al. (2020).** The Gaia-Kepler Stellar Properties
+  Catalog. II. Planet Radius Demographics as a Function of Stellar Mass and Age. *AJ* 160, 108.
+  [DOI](https://doi.org/10.3847/1538-3881/aba18a). Used in: `population.py` (instellation-dependent valley).

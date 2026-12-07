@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+from . import population
 from . import procgen as pg
 from .atmospheres import solid_atmosphere_type
 from .bombardment import Target, bombard, embryo_impact
@@ -263,19 +264,28 @@ def generate_planet(
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
-    ptype = inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
-        rng, d_eq, star.spectral_class, metallicity_dex))
-    props = pg.PLANET_PROPERTIES_BY_TYPE[ptype]
+    period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
+    survey = (population.draw(rng, temperature_k=star.temperature_k, period_days=period,
+                              insolation_earth=d_eq**-2)
+              if not inputs.is_catalog and planet_type is None else None)
+    ptype = (survey.type_code if survey is not None else
+             inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
+                 rng, d_eq, star.spectral_class, metallicity_dex)))
     raw_composition = pg.generate_composition(rng, ptype)
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
-    mass = inputs.pick("mass_kg", lambda: log_uniform(rng, *props["mass_range_earth"]) * M_EARTH)
-    if ptype in GAS_TYPES:  # envelope-dominated: radius from the mass–radius table, density follows
-        radius = inputs.pick("radius_km", lambda: rng.uniform(*props["radius_range_earth"]) * R_EARTH_KM)
-    elif ptype in COMPRESSED_SOLID_TYPES:  # self-compressed rock: empirical mass–radius, density follows
-        radius = inputs.pick("radius_km", lambda: rocky_radius_km(rng, mass, composition.iron))
-    else:  # small bodies barely compress: density from composition, radius follows
-        density_raw = pg.calculate_density_from_composition(rng, raw_composition, ptype)
-        radius = inputs.pick("radius_km", lambda: radius_from_density_km(mass, density_raw))
+    if survey is not None:
+        mass = survey.mass_earth * M_EARTH
+        radius = survey.radius_earth * R_EARTH_KM
+    else:
+        props = pg.PLANET_PROPERTIES_BY_TYPE[ptype]
+        mass = inputs.pick("mass_kg", lambda: log_uniform(rng, *props["mass_range_earth"]) * M_EARTH)
+        if ptype in GAS_TYPES:
+            radius = inputs.pick("radius_km", lambda: rng.uniform(*props["radius_range_earth"]) * R_EARTH_KM)
+        elif ptype in COMPRESSED_SOLID_TYPES:
+            radius = inputs.pick("radius_km", lambda: rocky_radius_km(rng, mass, composition.iron))
+        else:
+            density_raw = pg.calculate_density_from_composition(rng, raw_composition, ptype)
+            radius = inputs.pick("radius_km", lambda: radius_from_density_km(mass, density_raw))
     density = inputs.pick("density_kg_m3", lambda: mass / (4 / 3 * math.pi * (radius * 1000) ** 3))
     first_albedo = pg.generate_albedo(rng, raw_composition, ptype, has_atmosphere=False)
     first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, first_albedo)
@@ -303,7 +313,6 @@ def generate_planet(
                              atmosphere, composition, equilibrium_temperature_k=first_teq)
 
     albedo = inputs.pick("albedo", draw_albedo)
-    period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
     orbit = Orbit(
         semi_major_axis_km=distance_au * AU_KM,
         period_days=inputs.pick("orbital_period_days", lambda: period),

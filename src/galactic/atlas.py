@@ -27,6 +27,7 @@ from pathlib import Path
 from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
 from .model import Body, StarSystem
+from .population import GRID_DIR, GRID_FILES
 from .stars import StarRecord, sector_stars, sectors_by_distance, sun_position_pc
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -192,9 +193,12 @@ def model_version() -> str:
     dependencies = (
         "generate.py", "procgen.py", "atmospheres.py", "bombardment.py", "climate.py",
         "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py",
+        "population.py",
     )
     for name in dependencies:
         digest.update((Path(__file__).parent / name).read_bytes())
+    for name in GRID_FILES:
+        digest.update((GRID_DIR / name).read_bytes())
     return digest.hexdigest()[:16]
 
 

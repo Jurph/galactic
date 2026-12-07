@@ -25,13 +25,13 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 - **Innermost orbit / dust rim [3.3]** → `body.orbit.semi_major_axis` (131 downstream)
   - unsupported: «candidate `a1/R_sub` log-uniform 1–10 (median ~3), with M-dwarf truncation/evaporation floor» (1.5, best Monnier & Millan-Gabet 2002)
 
-- **Types by insolation [4.1.1]** → `body.type_draw` (116 downstream)
+- **Fallback types by insolation outside the Kepler period grids [4.1.1]** → `body.type_draw` (116 downstream)
   - unsupported: «Fraction of planets by type (TE terrestrial, SE super-Earth, IG ice giant, GG gas giant) at orbital distance <0.1 AU: rocky/stripped .75–.95» (1.5, best Dressing & Charbonneau 2015)
   - unsupported: «Fraction of planets by type (TE terrestrial, SE super-Earth, IG ice giant, GG gas giant) at orbital distance 0.1–1 AU: TE+SE .70–.90» (1.4, best Fressin et al. 2013)
   - unsupported: «Fraction of planets by type (TE terrestrial, SE super-Earth, IG ice giant, GG gas giant) at orbital distance 1–3 AU: TE+SE .35–.60, IG .15–.35» (1.0, best Dressing & Charbonneau 2015)
   - unsupported: «Fraction of planets by type (TE terrestrial, SE super-Earth, IG ice giant, GG gas giant) at orbital distance beyond the snow line: IG+GG .35–.70» (1.0, best Fressin et al. 2013)
 
-- **Mass intervals [4.2]** → `body.mass` (105 downstream)
+- **Fallback mass intervals outside the Kepler period grids [4.2]** → `body.mass` (105 downstream)
   - unsupported: «candidate medians SI .5, TE 1, SE 6–8, IG 10–20 M⊕, GG 1 M_J» (1.3, best Chen & Kipping 2016)
   - partial: «scatter .4–.8 dex and brown-dwarf tail» (1.6, best Chen & Kipping 2016)
 

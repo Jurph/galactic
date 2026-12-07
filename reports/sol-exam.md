@@ -4,9 +4,9 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 
 | Body | Open book | Closed book | Misses (open book) |
 |---|---|---|---|
-| Mercury | 18% | 4% | — |
-| Venus | 45% | 18% | — |
-| Earth | 25% | 8% | — |
+| Mercury | 18% | 0% | — |
+| Venus | 45% | 10% | — |
+| Earth | 25% | 2% | — |
 | Mars | 12% | 0% | — |
 | Jupiter | 14% | 8% | — |
 | Saturn | 10% | 6% | — |
@@ -288,67 +288,67 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | largest_basin_frac | 0 | 0.21 – 1.28 | 0.01 | miss |
 | origin | captured | impact_debris 52%, native 47%, captured 1% | 0.01 | miss |
 
-## Mercury — closed book (likeness 4%)
+## Mercury — closed book (likeness 0%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
-| type | TE | SE 45%, TE 44%, IG 6% | 0.43 | ok |
-| mass_kg | 3.28e+23 | 4.46e+23 – 4.31e+26 | 0.03 | edge |
-| radius_km | 2.44e+03 | 3.2e+03 – 5.46e+04 | 0.00 | miss |
-| density_kg_m3 | 5.43e+03 | 1.18e+03 – 9.82e+03 | 0.35 | ok |
-| albedo | 0.088 | 0.0779 – 0.802 | 0.09 | ok |
-| atmosphere | NONE | CO2_THICK 64%, NONE 25%, H2_HE 12% | 0.25 | ok |
-| pressure_bar | 0 | 0 – 96.3 | 0.12 | ok |
-| surface_temp_k | 440 | 435 – 1.04e+03 | 0.23 | ok |
-| largest_basin_frac | 0.32 | 0 – 0.646 | 0.91 | ok |
-| rotation_h | 1.41e+03 | 14.5 – 5.5e+03 | 0.41 | ok |
-| axial_tilt_deg | 0.034 | 0.147 – 180 | 0.02 | edge |
-| major_moons | 0 | 0 – 3 | 0.37 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.16 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0101 | 0.16 | ok |
+| type | TE | IG 71%, TE 21%, GG 6% | 0.21 | edge |
+| mass_kg | 3.28e+23 | 8.10e+23 – 1.24e+27 | 0.00 | miss |
+| radius_km | 2.44e+03 | 3.7e+03 – 6.06e+04 | 0.00 | miss |
+| density_kg_m3 | 5.43e+03 | 654 – 5.71e+03 | 0.94 | ok |
+| albedo | 0.088 | 0.0752 – 0.712 | 0.08 | ok |
+| atmosphere | NONE | H2_HE 77%, NONE 18%, CO2_THICK 5% | 0.18 | edge |
+| pressure_bar | 0 | 0 – 50.9 | 0.09 | ok |
+| surface_temp_k | 440 | 436 – 883 | 0.14 | ok |
+| largest_basin_frac | 0.32 | 0 – 0.523 | 0.91 | ok |
+| rotation_h | 1.41e+03 | 13.3 – 4.8e+03 | 0.84 | ok |
+| axial_tilt_deg | 0.034 | 0.447 – 179 | 0.00 | miss |
+| major_moons | 0 | 0 – 4 | 0.09 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.07 | ok |
+| moon_mass_ratio | 0 | 0 – 2.90e-04 | 0.07 | ok |
+| massive_rings | False | False 94%, True 6% | 0.94 | ok |
+| retrograde_major_moon | False | False 100% | 1.00 | ok |
+
+## Venus — closed book (likeness 10%)
+
+| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
+|---|---|---|---|---|
+| type | TE | TE 66%, IG 29%, GG 4% | 0.66 | ok |
+| mass_kg | 4.87e+24 | 5.55e+23 – 2.31e+26 | 0.62 | ok |
+| radius_km | 6.05e+03 | 3.32e+03 – 4.94e+04 | 0.62 | ok |
+| density_kg_m3 | 5.24e+03 | 430 – 5.76e+03 | 0.88 | ok |
+| albedo | 0.76 | 0.061 – 0.797 | 0.89 | ok |
+| atmosphere | CO2_THICK | NONE 43%, H2_HE 32%, CO2_THICK 24% | 0.24 | edge |
+| pressure_bar | 92 | 0 – 91.9 | 0.95 | edge |
+| surface_temp_k | 737 | 318 – 746 | 0.94 | ok |
+| largest_basin_frac | 0 | 0 – 1.18 | 0.21 | ok |
+| rotation_h | 5.83e+03 | 13.9 – 1.42e+04 | 0.68 | ok |
+| axial_tilt_deg | 177 | 0.142 – 180 | 0.77 | ok |
+| major_moons | 0 | 0 – 4 | 0.18 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.15 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0197 | 0.15 | ok |
+| massive_rings | False | False 96%, True 4% | 0.95 | ok |
+| retrograde_major_moon | False | False 100% | 1.00 | ok |
+
+## Earth — closed book (likeness 2%)
+
+| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
+|---|---|---|---|---|
+| type | TE | TE 62%, IG 32%, GG 4% | 0.61 | ok |
+| mass_kg | 5.97e+24 | 6.37e+23 – 2.40e+26 | 0.58 | ok |
+| radius_km | 6.37e+03 | 3.4e+03 – 5.03e+04 | 0.59 | ok |
+| density_kg_m3 | 5.51e+03 | 411 – 6.04e+03 | 0.92 | ok |
+| albedo | 0.306 | 0.0747 – 0.582 | 0.41 | ok |
+| atmosphere | N2_O2 | H2_HE 38%, NONE 27%, N2_O2 21% | 0.21 | edge |
+| pressure_bar | 1.01 | 0 – 8.45 | 0.49 | ok |
+| surface_temp_k | 288 | 258 – 348 | 0.56 | ok |
+| largest_basin_frac | 0 | 0 – 0.672 | 0.29 | ok |
+| rotation_h | 23.9 | 7.64 – 69.5 | 0.64 | ok |
+| axial_tilt_deg | 23.4 | 2.27 – 138 | 0.46 | ok |
+| major_moons | 1 | 0 – 5 | 0.49 | ok |
+| largest_moon_share | 1 | 0 – 1 | 0.86 | ok |
+| moon_mass_ratio | 0.0123 | 0 – 0.0192 | 0.93 | ok |
 | massive_rings | False | False 98%, True 2% | 0.97 | ok |
-| retrograde_major_moon | False | False 100% | 1.00 | ok |
-
-## Venus — closed book (likeness 18%)
-
-| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
-|---|---|---|---|---|
-| type | TE | SE 57%, TE 31%, IG 8% | 0.31 | ok |
-| mass_kg | 4.87e+24 | 1.92e+24 – 4.21e+26 | 0.20 | ok |
-| radius_km | 6.05e+03 | 4.53e+03 – 3.06e+04 | 0.20 | ok |
-| density_kg_m3 | 5.24e+03 | 1.8e+03 – 9.98e+03 | 0.27 | ok |
-| albedo | 0.76 | 0.105 – 0.803 | 0.67 | ok |
-| atmosphere | CO2_THICK | CO2_THICK 82%, H2_HE 12%, NONE 7% | 0.81 | ok |
-| pressure_bar | 92 | 0 – 96.9 | 0.86 | ok |
-| surface_temp_k | 737 | 321 – 776 | 0.78 | ok |
-| largest_basin_frac | 0 | 0 – 0.226 | 0.41 | ok |
-| rotation_h | 5.83e+03 | 15.4 – 1.41e+04 | 0.55 | ok |
-| axial_tilt_deg | 177 | 0.0933 – 180 | 0.71 | ok |
-| major_moons | 0 | 0 – 4 | 0.24 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.08 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0193 | 0.08 | ok |
-| massive_rings | False | False 99%, True 1% | 0.99 | ok |
-| retrograde_major_moon | False | False 100% | 1.00 | ok |
-
-## Earth — closed book (likeness 8%)
-
-| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
-|---|---|---|---|---|
-| type | TE | SE 50%, TE 38%, IG 7% | 0.38 | ok |
-| mass_kg | 5.97e+24 | 1.18e+24 – 4.78e+26 | 0.26 | ok |
-| radius_km | 6.37e+03 | 4.08e+03 – 3.72e+04 | 0.25 | ok |
-| density_kg_m3 | 5.51e+03 | 1.37e+03 – 1.01e+04 | 0.35 | ok |
-| albedo | 0.306 | 0.132 – 0.506 | 0.31 | ok |
-| atmosphere | N2_O2 | N2_O2 39%, CO2_THIN 23%, H2_HE 16% | 0.39 | ok |
-| pressure_bar | 1.01 | 0 – 5.86 | 0.59 | ok |
-| surface_temp_k | 288 | 241 – 340 | 0.72 | ok |
-| largest_basin_frac | 0 | 0 – 0.298 | 0.42 | ok |
-| rotation_h | 23.9 | 6.56 – 100 | 0.55 | ok |
-| axial_tilt_deg | 23.4 | 3.53 – 128 | 0.34 | ok |
-| major_moons | 1 | 0 – 4 | 0.68 | ok |
-| largest_moon_share | 1 | 0 – 1 | 0.88 | ok |
-| moon_mass_ratio | 0.0123 | 0 – 0.0149 | 0.94 | ok |
-| massive_rings | False | False 98%, True 2% | 0.98 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
 ## Mars — closed book (likeness 0%)

@@ -180,10 +180,25 @@ between stars [32].
 Each planet has its own stream `SeededRandom(seed, name/index)`. Catalog planets pass `known` values that
 win over every draw below (§9); drawn values are listed in `Body.estimated`.
 
-4.1 **Drawn type** (`pg.generate_planet_type`). Types: SI silicate (Mercury-like), TE terrestrial,
-SE super-Earth, CT chthonian (stripped core), IG ice giant, GG gas giant, AB asteroid belt.
+4.1 **Survey radius and type** (`population.draw`). At an already placed orbit (§3), select the period
+band by Keplerian period and choose a radius bin in proportion to its published planets-per-star rate.
+Use Hsu, Ford & Terrien Table 2's Dirichlet-prior column below 3900 K (0.5–256 d, 0.5–4 R⊕) [101].
+Use the K/G/F columns from Kunimoto & Matthews Table 8 above that (0.78–400 d, 0.5–16 R⊕), with
+breaks at 5300 and 6000 K [102]. The M grid uses a color-selected dwarf sample; the 3900 K handoff and
+use of F rates above 7300 K are model choices. Bands include their lower edge and exclude their upper
+edge. Use published upper limits as weights where there is no median, and draw log-uniformly in radius
+within the chosen bin. These are conditional draws, not measurements of planet count or orbital
+architecture. The F/G/K columns do not include the separate pooled FGK reliability correction.
 
-4.1.1 Base weights by `d_eq` zone:
+Radii at or above 8 R⊕ are gas giants (GG), using Howard et al.'s giant size class [15]. Smaller
+planets below `R_gap = 1.86·(F/100 F⊕)^0.057` R⊕ are assigned the rocky relation (TE below 2 M⊕,
+SE otherwise); the rest use the volatile-rich relation and the IG physics class. Berger et al.'s
+valley [104] is a model boundary, not a composition measurement; Parc et al. find no clear valley
+around M dwarfs [103].
+
+4.1.1 **Fallback type** (`pg.generate_planet_type`). Outside the survey period ranges, and for catalog
+gaps without a supplied or explicit type, retain the weights below. SI = silicate (Mercury-like),
+CT = chthonian (stripped core), AB = asteroid belt.
 
 | d_eq (AU) | Weights |
 |---|---|
@@ -204,8 +219,16 @@ type weights]`.
 
 4.1.3 GG weight × `10^(2·[Fe/H])`: the planet–metallicity correlation [13].
 
-4.2 **Mass**: `logU` over the type range (Earth masses): SI 0.03–2, TE 0.3–5, SE 5–25, CT 5–50,
-IG 5–120, GG 50–5000, AB 10⁻⁴–10⁻². Ranges follow the mass–radius populations [24, 26];
+4.2 **Mass.** For a survey radius, use the central Parc et al. fits [103]: rocky `M = 0.98 R^3.57`,
+volatile-rich `M = 1.64 R^1.49` (Earth units). Draw Gaussian scatter in ln mass with width equal to
+the exponent times Forecaster's fractional radius scatter (0.0403 or 0.146 [85]); this is a scatter
+proxy, not a fitted inverse posterior. For GG, sample Cumming et al.'s Doppler minimum-mass law
+(`dN ∝ M^−0.31 d ln M`, 0.3–10 Jupiter masses [14]) as a proxy for true mass, independently of
+radius. Its fit covers solar-type hosts and periods of 2–2000 d.
+
+For orbits outside the survey period ranges, catalog gaps, and explicitly typed draws, mass remains
+`logU` over the type range (Earth masses): SI 0.03–2, TE 0.3–5, SE 5–25, CT 5–50, IG 5–120,
+GG 50–5000, AB 10⁻⁴–10⁻². Ranges follow [24, 26];
 log-uniform is `[TODO - find source for log-uniform mass within each type]`.
 
 4.3 **Composition** (`pg.generate_composition`), each field uniform over its type range:
@@ -223,7 +246,8 @@ log-uniform is `[TODO - find source for log-uniform mass within each type]`.
 Iron fractions bracket Mercury to Moon-like cores [25]; the table as a whole is `[TODO - find source for
 the per-type composition ranges]`.
 
-4.4 **Radius and density.**
+4.4 **Radius and density.** Survey draws retain the sampled radius and use `ρ = M/V`. For fallback
+and explicitly typed draws (or catalog gaps), use the following radius rules:
 
 4.4.1 Gas giants and ice giants: radius `U` over the type range (R⊕): IG 2.5–6, GG 8–15 [24, 26].
 Density follows as `M/V`.

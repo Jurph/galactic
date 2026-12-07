@@ -1,0 +1,112 @@
+"""Who a planet is, from what surveys found at its orbital period: radius from an occurrence grid, mass
+from radius, type from both.
+
+Inside the period range of a host's occurrence grid (GENERATION.md §4.1), a planet's radius bin is drawn in
+proportion to the measured occurrence at its period: Hsu, Ford & Terrien (2020) for M dwarfs, Kunimoto &
+Matthews (2020) for K, G and F dwarfs. Bins that hold only an upper limit count at that limit. The radius is
+log-uniform inside the bin. Then:
+
+* R ≥ 8 R⊕ uses Howard et al. (2012)'s giant size class. Instead of inverting a nearly flat giant
+  radius relation, use Cumming et al. (2008)'s minimum-mass distribution as a proxy for true mass:
+  dN ∝ M^−0.31 d ln M over 0.3–10 M_J.
+* Below the radius valley the planet is rocky, M = 0.98·R^3.57; between the valley and 8 R⊕ it is
+  volatile-rich, M = 1.64·R^1.49 (Parc et al. 2024). The valley moves with incident flux,
+  log R_gap = 0.057·log(F/100 F⊕) + log 1.86 (Berger et al. 2020).
+* Masses scatter log-normally with Forecaster's intrinsic radius dispersion turned into mass through the
+  power law's exponent (σ_lnM = b·σ_R; Terran 4.03%, Neptunian 14.6%; Chen & Kipping 2017).
+
+Outside a grid's period range the caller keeps its own per-zone draw (returns None).
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from .procgen import SeededRandom
+
+GRID_DIR = Path(__file__).with_name("occurrence")
+GRID_FILES = ("hsu-ford-terrien-2020-table2.csv", "kunimoto-matthews-2020-table8.csv")
+M_JUPITER_EARTH = 317.83
+
+# Host temperature → grid column. Kunimoto & Matthews: K 3900–5300 K, G 5300–6000 K, F 6000–7300 K; Hsu's
+# sample is J−Ks ≥ 0.779 (~K7 and later). Hosts beyond 7300 K or in the late M dwarfs use the nearest grid.
+GRID_FLOORS_K = (("F", 6000.0), ("G", 5300.0), ("K", 3900.0))
+
+GIANT_RADIUS_RE = 8.0
+GIANT_MASS_RANGE_MJ = (0.3, 10.0)
+GIANT_MASS_INDEX = -0.31  # dN ∝ M^α d ln M
+ROCKY_COEFF, ROCKY_EXPONENT, ROCKY_SIGMA_R = 0.98, 3.57, 0.0403
+VOLATILE_COEFF, VOLATILE_EXPONENT, VOLATILE_SIGMA_R = 1.64, 1.49, 0.146
+VALLEY_R0_RE, VALLEY_FLUX_INDEX, VALLEY_F0 = 1.86, 0.057, 100.0
+
+
+@dataclass(frozen=True, slots=True)
+class Bin:
+    radius_min_re: float
+    radius_max_re: float
+    rate: float  # planets per star; an upper limit where only a limit was measured
+
+
+@dataclass(frozen=True, slots=True)
+class DrawnPlanet:
+    type_code: str
+    mass_earth: float
+    radius_earth: float
+
+
+@lru_cache(maxsize=1)
+def grids() -> dict[str, tuple[tuple[float, float, float, tuple[Bin, ...]], ...]]:
+    """Group radius bins and precompute their total weight per host and period band."""
+    tables: dict[str, dict[tuple[float, float], list[Bin]]] = {}
+    for name in GRID_FILES:
+        with (GRID_DIR / name).open(encoding="utf-8") as handle:
+            rows = csv.DictReader(line for line in handle if not line.startswith("#"))
+            for row in rows:
+                bands = tables.setdefault(row["host"], {})
+                period = float(row["period_min_d"]), float(row["period_max_d"])
+                bands.setdefault(period, []).append(Bin(
+                    float(row["radius_min_re"]), float(row["radius_max_re"]), float(row["rate"])))
+    return {host: tuple((low, high, sum(b.rate for b in bins), tuple(bins))
+                        for (low, high), bins in bands.items())
+            for host, bands in tables.items()}
+
+
+def host_grid(temperature_k: float) -> str:
+    return next((host for host, floor in GRID_FLOORS_K if temperature_k >= floor), "M")
+
+
+def valley_radius_re(insolation_earth: float) -> float:
+    return VALLEY_R0_RE * (insolation_earth / VALLEY_F0) ** VALLEY_FLUX_INDEX
+
+
+def giant_mass_earth(rng: SeededRandom) -> float:
+    low, high = (m ** GIANT_MASS_INDEX for m in GIANT_MASS_RANGE_MJ)
+    return (low + rng.uniform(0, 1) * (high - low)) ** (1 / GIANT_MASS_INDEX) * M_JUPITER_EARTH
+
+
+def draw(rng: SeededRandom, *, temperature_k: float, period_days: float, insolation_earth: float) -> DrawnPlanet | None:
+    """A planet at this period around this host, or None where the host's grid does not reach."""
+    for low, high, total, column in grids()[host_grid(temperature_k)]:
+        if low <= period_days < high:
+            break
+    else:
+        return None
+    pick = rng.uniform(0, total)
+    chosen = column[-1]
+    for b in column:
+        pick -= b.rate
+        if pick < 0:
+            chosen = b
+            break
+    radius = math.exp(rng.uniform(math.log(chosen.radius_min_re), math.log(chosen.radius_max_re)))
+    if radius >= GIANT_RADIUS_RE:
+        return DrawnPlanet("GG", giant_mass_earth(rng), radius)
+    if radius < valley_radius_re(insolation_earth):
+        mass = ROCKY_COEFF * radius**ROCKY_EXPONENT * math.exp(rng.gauss(0, ROCKY_EXPONENT * ROCKY_SIGMA_R))
+        return DrawnPlanet("TE" if mass < 2.0 else "SE", mass, radius)
+    mass = VOLATILE_COEFF * radius**VOLATILE_EXPONENT * math.exp(rng.gauss(0, VOLATILE_EXPONENT * VOLATILE_SIGMA_R))
+    return DrawnPlanet("IG", mass, radius)

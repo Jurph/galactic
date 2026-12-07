@@ -8,6 +8,9 @@ pre-rendered space games: dithered, palette-limited, ray-traced per pixel.
 
 The galaxy is the Milky Way at full size: about 10¹¹ stars, each generated on demand from its
 coordinates, so the same star always has the same planets. Systems you open are cached locally.
+For procedural planets in the Kepler survey period ranges, host-specific occurrence grids set sizes
+and empirical mass–radius relations set masses. Planet counts and orbit placement are separate; orbits
+outside the grids still use the previous population model.
 
 - **How generation works, step by step, with references:** [`GENERATION.md`](GENERATION.md)
 - **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)
@@ -145,7 +148,8 @@ src/galactic/
   stars.py        the star layer: every star in a 10 pc sector, seeded by its coordinates
   galaxy.py       the Milky Way model: disk, bulge, arms, gas, metallicity, night-sky setting
   generate.py     the cascade: star → planets → physical properties → moons
-  procgen.py      planet populations and physical draws (inherited from the earlier `solar` project)
+  population.py   Kepler occurrence grids and mass draws for procedural planets
+  procgen.py      fallback planet populations and physical draws (inherited from `solar`)
   orbits.py       orbits, spin, axial tilt, tidal locking
   atmospheres.py  which atmospheres survive: escape, runaway greenhouse, oxygen
   climate.py      temperatures by latitude and season, oceans, ice caps, frost, clouds
