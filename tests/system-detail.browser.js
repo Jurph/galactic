@@ -11,5 +11,6 @@
   if (!term.textContent.includes('\n') || !term.textContent.includes('CLASS')) {
     throw Error('Open a populated detail card before running this check');
   }
+  if (!term.textContent.includes('AXIAL TILT')) throw Error('Body detail omits axial tilt');
   return { colour: style.color, whitespace: style.whiteSpace, position: style.position };
 })();

@@ -251,7 +251,7 @@ function interpret(b, K, hours, cloudHours = hours) {
   U.uProfileAxis = cl.profile_axis === 'latitude' ? 0 : 1;
   U.uFreeze = CONSTANTS.water_freeze_k; U.uLavaK = CONSTANTS.rock_solidus_k; U.uLavaGlow = K.lavaGlow;
   U.uIceLine = cl.ice_cover_fraction > 0 && cl.ice_line_k != null ? cl.ice_line_k : 0;
-  U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.water_boiling_point_k ? 1 : 0;
+  U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.ocean_fraction > 0 ? 1 : 0;
   U.uHasWater = b.composition.water_coverage > 0.01 ? 1 : 0;
   U.uSnowLand = U.uIceLine > 0 ? 1 : 0;
   U.uCo2Frost = cl.co2_frost_point_k || 0;

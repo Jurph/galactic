@@ -516,10 +516,10 @@ volcanic lifetime, mare-fill probability and ice-relaxation lifetime]`.
 
 6.7.1 Oxidizing if the atmosphere is CO₂, N₂/O₂, H₂O, SO₂ or O₂, or water cover > 0.01.
 
-6.7.2 Materials (normalized): water ice `min(1, 2.2·ice)` below 150 K; sulfur `3·sulfur + min(1,
-tidal)` (Io); carbon `2·(carbon + haze)` (tholins when cold); iron `0.8·iron` (hematite if oxidizing,
-else metal); silicate the remainder, at least 0.15. `[TODO - find source for surface-expression
-multipliers]`.
+6.7.2 Renderer surface-expression weights (normalized; not bulk abundance, areal coverage or dissolved
+concentration): water ice `min(1, 2.2·ice)` below 150 K; sulfur deposits `3·sulfur + min(1, tidal)`
+(Io); carbon `2·(carbon + haze)` (tholins when cold); iron `0.8·iron` (hematite if oxidizing, else
+metal); silicate the remainder, at least 0.15. `[TODO - find source for surface-expression multipliers]`.
 
 6.7.3 Basin fraction = water cover if > 0.01, else `U(0.1, 0.4)·(1 − ice)`; relief
 `clamp((9.81/g)^0.35, 0.5, 3)`; biosphere iff N₂/O₂ and ocean > 0.01 (design choice); max basin πR.
