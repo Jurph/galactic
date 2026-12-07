@@ -1,0 +1,488 @@
+# Real stars: build report
+
+- Sources downloaded 2026-12-07 by python -m galactic.realstars build
+- IAU Catalog of Star Names: 675 names (https://exopla.net/star-names/modern-iau-star-names/)
+- NASA Exoplanet Archive pscomppars: 6476 planets
+- CNS5 (GAVO cns5.main): 5908 objects
+- Gaia DR3 (gaia_source, astrophysical_parameters, hipparcos2_best_neighbour); Hipparcos new reduction and original catalogue, all from the ESA Gaia archive
+
+Stars: 10848; planets: 6455.
+
+| Field | Known for |
+|---|---|
+| IAU name | 660 (6%) |
+| within 25 pc (CNS5) | 5840 (54%) |
+| exoplanet host | 4848 (45%) |
+| temperature | 7915 (73%) |
+| metallicity | 7932 (73%) |
+| age | 4624 (43%) |
+| mass | 5445 (50%) |
+| spectral type | 9547 (88%) |
+
+Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS5 3020) 1, CNS5 (companion CNS5 4856) 1, CNS5 (companion HIP 71683) 1, Gaia DR3 9266, Gaia DR3 (companion Gaia DR3 1064092479891020800) 1, Gaia DR3 (companion Gaia DR3 1068982214258617856) 1, Gaia DR3 (companion Gaia DR3 1099288633074163328) 1, Gaia DR3 (companion Gaia DR3 1105454320624498688) 1, Gaia DR3 (companion Gaia DR3 116037376250217984) 1, Gaia DR3 (companion Gaia DR3 1188693088919917952) 1, Gaia DR3 (companion Gaia DR3 1209281444150517120) 1, Gaia DR3 (companion Gaia DR3 1227133699053734528) 1, Gaia DR3 (companion Gaia DR3 1237090738916392832) 1, Gaia DR3 (companion Gaia DR3 1310513342280949376) 1, Gaia DR3 (companion Gaia DR3 1328866562170960384) 1, Gaia DR3 (companion Gaia DR3 133359735269472768) 1, Gaia DR3 (companion Gaia DR3 1341903196663707904) 1, Gaia DR3 (companion Gaia DR3 1371764351925872384) 1, Gaia DR3 (companion Gaia DR3 1391241478857408768) 1, Gaia DR3 (companion Gaia DR3 141963104517995008) 1, Gaia DR3 (companion Gaia DR3 1431176943768691328) 1, Gaia DR3 (companion Gaia DR3 1477762319428998400) 1, Gaia DR3 (companion Gaia DR3 1545970149597276160) 1, Gaia DR3 (companion Gaia DR3 1563590510627624064) 1, Gaia DR3 (companion Gaia DR3 1572366022165982080) 1, Gaia DR3 (companion Gaia DR3 1618370619463553024) 1, Gaia DR3 (companion Gaia DR3 1701585301586364032) 1, Gaia DR3 (companion Gaia DR3 1724495516135399936) 1, Gaia DR3 (companion Gaia DR3 1736707482548494464) 1, Gaia DR3 (companion Gaia DR3 1750816656275568000) 1, Gaia DR3 (companion Gaia DR3 1809456596391861248) 1, Gaia DR3 (companion Gaia DR3 1923896725839633024) 1, Gaia DR3 (companion Gaia DR3 1932297578791925760) 1, Gaia DR3 (companion Gaia DR3 1941668716395829504) 1, Gaia DR3 (companion Gaia DR3 1996725077535282944) 1, Gaia DR3 (companion Gaia DR3 2028065934962125184) 1, Gaia DR3 (companion Gaia DR3 2035035258143206016) 1, Gaia DR3 (companion Gaia DR3 2061688931804621184) 1, Gaia DR3 (companion Gaia DR3 2093971520889176320) 1, Gaia DR3 (companion Gaia DR3 2109049433075668480) 1, Gaia DR3 (companion Gaia DR3 2132808608042844160) 1, Gaia DR3 (companion Gaia DR3 2146576761360909056) 1, Gaia DR3 (companion Gaia DR3 2146576761360909056) (companion Gaia DR3 2146576589564898688) 1, Gaia DR3 (companion Gaia DR3 2155540255030594560) 1, Gaia DR3 (companion Gaia DR3 2218502551448745088) 1, Gaia DR3 (companion Gaia DR3 2265589961537092480) 1, Gaia DR3 (companion Gaia DR3 2274076297221555968) 1, Gaia DR3 (companion Gaia DR3 2313836325604479616) 1, Gaia DR3 (companion Gaia DR3 2374036786248265984) 1, Gaia DR3 (companion Gaia DR3 2421080250237097344) 1, Gaia DR3 (companion Gaia DR3 244849046098305920) 1, Gaia DR3 (companion Gaia DR3 2475331597059676288) 1, Gaia DR3 (companion Gaia DR3 2608006916403629056) 1, Gaia DR3 (companion Gaia DR3 261243245503357056) 1, Gaia DR3 (companion Gaia DR3 2681122098893985408) 1, Gaia DR3 (companion Gaia DR3 2688566793341935360) 1, Gaia DR3 (companion Gaia DR3 2703757302393547392) 1, Gaia DR3 (companion Gaia DR3 2719475542667351552) 1, Gaia DR3 (companion Gaia DR3 2797745549200773120) 1, Gaia DR3 (companion Gaia DR3 2799992744809482112) 1, Gaia DR3 (companion Gaia DR3 2886405528302243584) 1, Gaia DR3 (companion Gaia DR3 2891185070986964608) 1, Gaia DR3 (companion Gaia DR3 2926756741750933120) 1, Gaia DR3 (companion Gaia DR3 2962658549474035584) 1, Gaia DR3 (companion Gaia DR3 2962658549474035584) (companion Gaia DR3 2962658549471532672) 1, Gaia DR3 (companion Gaia DR3 2966316109264051072) 1, Gaia DR3 (companion Gaia DR3 3080863574242572032) 1, Gaia DR3 (companion Gaia DR3 3101920046552857728) 1, Gaia DR3 (companion Gaia DR3 3181197137010596608) 1, Gaia DR3 (companion Gaia DR3 328181410322978816) 2, Gaia DR3 (companion Gaia DR3 3339705374677738880) 1, Gaia DR3 (companion Gaia DR3 3347284175182472832) 1, Gaia DR3 (companion Gaia DR3 3349805247975323392) 1, Gaia DR3 (companion Gaia DR3 3390818582171735040) 1, Gaia DR3 (companion Gaia DR3 3478127467639543296) 1, Gaia DR3 (companion Gaia DR3 348020242217448576) 1, Gaia DR3 (companion Gaia DR3 3489874340631095936) 1, Gaia DR3 (companion Gaia DR3 3526198184723289472) 1, Gaia DR3 (companion Gaia DR3 3526198184723289472) (companion CNS5 3190) 1, Gaia DR3 (companion Gaia DR3 3574523370032644992) 1, Gaia DR3 (companion Gaia DR3 3578493912677730048) 1, Gaia DR3 (companion Gaia DR3 3642410791343099008) 1, Gaia DR3 (companion Gaia DR3 3652910371473481344) 1, Gaia DR3 (companion Gaia DR3 3680612219043341824) 1, Gaia DR3 (companion Gaia DR3 3693536394118295808) 1, Gaia DR3 (companion Gaia DR3 3699797150759489792) 1, Gaia DR3 (companion Gaia DR3 3701290326205270784) 1, Gaia DR3 (companion Gaia DR3 3728979323235476352) 1, Gaia DR3 (companion Gaia DR3 3825820772648802816) 1, Gaia DR3 (companion Gaia DR3 3880785530720066176) 1, Gaia DR3 (companion Gaia DR3 3897324590782822528) 1, Gaia DR3 (companion Gaia DR3 3996306127914172928) 1, Gaia DR3 (companion Gaia DR3 4015042738059517568) 1, Gaia DR3 (companion Gaia DR3 4038724053950164096) 1, Gaia DR3 (companion Gaia DR3 4046709772499428608) 1, Gaia DR3 (companion Gaia DR3 4047622985588974848) 1, Gaia DR3 (companion Gaia DR3 4055585060376248832) 1, Gaia DR3 (companion Gaia DR3 4105057482987021184) 1, Gaia DR3 (companion Gaia DR3 4107011972287556992) 1, Gaia DR3 (companion Gaia DR3 416158523985440896) 1, Gaia DR3 (companion Gaia DR3 4166869660174943104) 1, Gaia DR3 (companion Gaia DR3 4232452642555465088) 1, Gaia DR3 (companion Gaia DR3 4271449399422291712) 1, Gaia DR3 (companion Gaia DR3 429297924157113856) 1, Gaia DR3 (companion Gaia DR3 4296708789289490816) 1, Gaia DR3 (companion Gaia DR3 4303294035005560704) 1, Gaia DR3 (companion Gaia DR3 438829835272390784) 1, Gaia DR3 (companion Gaia DR3 4471087175915093632) 1, Gaia DR3 (companion Gaia DR3 4501735989526817408) 1, Gaia DR3 (companion Gaia DR3 4516199240366268672) 1, Gaia DR3 (companion Gaia DR3 4561968271578549632) 1, Gaia DR3 (companion Gaia DR3 4575010266191725056) 1, Gaia DR3 (companion Gaia DR3 4594186745414679680) 1, Gaia DR3 (companion Gaia DR3 459661938487952000) 1, Gaia DR3 (companion Gaia DR3 462185901786308992) 1, Gaia DR3 (companion Gaia DR3 4634695708716644864) 1, Gaia DR3 (companion Gaia DR3 4651329704762754176) 1, Gaia DR3 (companion Gaia DR3 4654969496256092032) 1, Gaia DR3 (companion Gaia DR3 4676145235499604096) 1, Gaia DR3 (companion Gaia DR3 470826482637310848) 1, Gaia DR3 (companion Gaia DR3 4711216048652695680) 1, Gaia DR3 (companion Gaia DR3 4805866957374888448) 1, Gaia DR3 (companion Gaia DR3 4883809068925124224) 1, Gaia DR3 (companion Gaia DR3 4891703042724926080) 1, Gaia DR3 (companion Gaia DR3 495091570387568512) 1, Gaia DR3 (companion Gaia DR3 495091570387568512) (companion Gaia DR3 495091536024630656) 1, Gaia DR3 (companion Gaia DR3 4955395178633330304) 1, Gaia DR3 (companion Gaia DR3 496663940735093632) 1, Gaia DR3 (companion Gaia DR3 4986970575602213632) 1, Gaia DR3 (companion Gaia DR3 5022972468944971648) 1, Gaia DR3 (companion Gaia DR3 506105206568973184) 1, Gaia DR3 (companion Gaia DR3 5136466567425127168) 1, Gaia DR3 (companion Gaia DR3 5143341366956993408) 1, Gaia DR3 (companion Gaia DR3 5166527284047995008) 1, Gaia DR3 (companion Gaia DR3 518201792978858880) 1, Gaia DR3 (companion Gaia DR3 5192408069781824896) 1, Gaia DR3 (companion Gaia DR3 5220893151881737088) 1, Gaia DR3 (companion Gaia DR3 5223423952772029440) 1, Gaia DR3 (companion Gaia DR3 5254819442196925696) 1, Gaia DR3 (companion Gaia DR3 5260451999700465536) 1, Gaia DR3 (companion Gaia DR3 5274724279106403968) 1, Gaia DR3 (companion Gaia DR3 5381537023379295744) 1, Gaia DR3 (companion Gaia DR3 5424690587034891264) 1, Gaia DR3 (companion Gaia DR3 5458784415381054464) 1, Gaia DR3 (companion Gaia DR3 5534742080239458048) 1, Gaia DR3 (companion Gaia DR3 5565570359057262720) 1, Gaia DR3 (companion Gaia DR3 5604989633324007168) 1, Gaia DR3 (companion Gaia DR3 5661194163772723072) 1, Gaia DR3 (companion Gaia DR3 5677526343849451520) 1, Gaia DR3 (companion Gaia DR3 571488283984760960) 1, Gaia DR3 (companion Gaia DR3 5725122960972658048) 1, Gaia DR3 (companion Gaia DR3 5728413494331031168) 1, Gaia DR3 (companion Gaia DR3 5745027011945719808) 1, Gaia DR3 (companion Gaia DR3 577355999582711040) 1, Gaia DR3 (companion Gaia DR3 577478114092768384) 1, Gaia DR3 (companion Gaia DR3 5802998414627069696) 1, Gaia DR3 (companion Gaia DR3 5812455902560048896) 1, Gaia DR3 (companion Gaia DR3 583257314711142144) 1, Gaia DR3 (companion Gaia DR3 5888257093214433920) 1, Gaia DR3 (companion Gaia DR3 6000386835164904192) 1, Gaia DR3 (companion Gaia DR3 6005425828227821952) 1, Gaia DR3 (companion Gaia DR3 6018950572865687808) 1, Gaia DR3 (companion Gaia DR3 6035956895316486656) 1, Gaia DR3 (companion Gaia DR3 6062166950455776512) 1, Gaia DR3 (companion Gaia DR3 6113245033656232448) 1, Gaia DR3 (companion Gaia DR3 6168707015798163200) 1, Gaia DR3 (companion Gaia DR3 6228695236338166528) 1, Gaia DR3 (companion Gaia DR3 6232094067297707392) 1, Gaia DR3 (companion Gaia DR3 6322245224682035456) 1, Gaia DR3 (companion Gaia DR3 6364795328244240256) 1, Gaia DR3 (companion Gaia DR3 6387649708219253248) 1, Gaia DR3 (companion Gaia DR3 6408551802221816576) 1, Gaia DR3 (companion Gaia DR3 6427708902553822592) 1, Gaia DR3 (companion Gaia DR3 6450595924277607040) 1, Gaia DR3 (companion Gaia DR3 6476864837612387584) 1, Gaia DR3 (companion Gaia DR3 6558209044297239424) 1, Gaia DR3 (companion Gaia DR3 6608187792013441792) 1, Gaia DR3 (companion Gaia DR3 6628926642897199744) 1, Gaia DR3 (companion Gaia DR3 6637963425890391552) 1, Gaia DR3 (companion Gaia DR3 6644841042920381184) 1, Gaia DR3 (companion Gaia DR3 6704729998176610176) 1, Gaia DR3 (companion Gaia DR3 6716791228414290944) 1, Gaia DR3 (companion Gaia DR3 6716791228414290944) (companion Gaia DR3 6716791228418408192) 1, Gaia DR3 (companion Gaia DR3 6736067076020049024) 1, Gaia DR3 (companion Gaia DR3 6748796362632835968) 1, Gaia DR3 (companion Gaia DR3 6770968152052164608) 1, Gaia DR3 (companion Gaia DR3 6780546169633474944) 1, Gaia DR3 (companion Gaia DR3 6863536001631204608) 1, Gaia DR3 (companion Gaia DR3 725398127796012288) 1, Gaia DR3 (companion Gaia DR3 731881226310429056) 1, Gaia DR3 (companion Gaia DR3 732856080807636224) 1, Gaia DR3 (companion Gaia DR3 755921425282888960) 1, Gaia DR3 (companion Gaia DR3 764072689093638528) 1, Gaia DR3 (companion Gaia DR3 811947078931179264) 1, Gaia DR3 (companion Gaia DR3 824017070904063104) 1, Gaia DR3 (companion Gaia DR3 845832962146599040) 1, Gaia DR3 (companion Gaia DR3 847330222106968064) 1, Gaia DR3 (companion Gaia DR3 934346740559239296) 1, Gaia DR3 (companion HIP 10191) 1, Gaia DR3 (companion HIP 102766) 1, Gaia DR3 (companion HIP 103768) 1, Gaia DR3 (companion HIP 104217) 1, Gaia DR3 (companion HIP 107350) 1, Gaia DR3 (companion HIP 1092) 1, Gaia DR3 (companion HIP 109812) 1, Gaia DR3 (companion HIP 110640) 1, Gaia DR3 (companion HIP 112117) 1, Gaia DR3 (companion HIP 113244) 1, Gaia DR3 (companion HIP 114456) 1, Gaia DR3 (companion HIP 1292) 1, Gaia DR3 (companion HIP 13769) 1, Gaia DR3 (companion HIP 1475) 1, Gaia DR3 (companion HIP 15771) 1, Gaia DR3 (companion HIP 15799) 1, Gaia DR3 (companion HIP 15844) 1, Gaia DR3 (companion HIP 17749) 1, Gaia DR3 (companion HIP 18267) 1, Gaia DR3 (companion HIP 1860) 1, Gaia DR3 (companion HIP 22738) 1, Gaia DR3 (companion HIP 23418) 1, Gaia DR3 (companion HIP 23518) 1, Gaia DR3 (companion HIP 24783) 1, Gaia DR3 (companion HIP 24786) 1, Gaia DR3 (companion HIP 29271) 1, Gaia DR3 (companion HIP 29568) 1, Gaia DR3 (companion HIP 31293) 1, Gaia DR3 (companion HIP 31634) 1, Gaia DR3 (companion HIP 34069) 1, Gaia DR3 (companion HIP 3583) 1, Gaia DR3 (companion HIP 36627) 1, Gaia DR3 (companion HIP 37349) 1, Gaia DR3 (companion HIP 39826) 1, Gaia DR3 (companion HIP 3998) 1, Gaia DR3 (companion HIP 4022) 1, Gaia DR3 (companion HIP 43820) 1, Gaia DR3 (companion HIP 44295) 1, Gaia DR3 (companion HIP 44722) 1, Gaia DR3 (companion HIP 45343) 1, Gaia DR3 (companion HIP 45637) 1, Gaia DR3 (companion HIP 46626) 1, Gaia DR3 (companion HIP 47080) 1, Gaia DR3 (companion HIP 473) 1, Gaia DR3 (companion HIP 47395) 1, Gaia DR3 (companion HIP 48190) 1, Gaia DR3 (companion HIP 4927) 1, Gaia DR3 (companion HIP 49366) 1, Gaia DR3 (companion HIP 49544) 1, Gaia DR3 (companion HIP 49868) 1, Gaia DR3 (companion HIP 51248) 1, Gaia DR3 (companion HIP 52341) 1, Gaia DR3 (companion HIP 5286) 1, Gaia DR3 (companion HIP 54211) 1, Gaia DR3 (companion HIP 54922) 1, Gaia DR3 (companion HIP 54952) 1, Gaia DR3 (companion HIP 55846) 1, Gaia DR3 (companion HIP 5743) 1, Gaia DR3 (companion HIP 59514) 1, Gaia DR3 (companion HIP 60994) 1, Gaia DR3 (companion HIP 63942) 1, Gaia DR3 (companion HIP 64550) 1, Gaia DR3 (companion HIP 65343) 1, Gaia DR3 (companion HIP 65352) 1, Gaia DR3 (companion HIP 65714) 1, Gaia DR3 (companion HIP 66492) 1, Gaia DR3 (companion HIP 67308) 1, Gaia DR3 (companion HIP 70536) 1, Gaia DR3 (companion HIP 71898) 1, Gaia DR3 (companion HIP 72567) 1, Gaia DR3 (companion HIP 75722) 1, Gaia DR3 (companion HIP 76382) 1, Gaia DR3 (companion HIP 78734) 1, Gaia DR3 (companion HIP 79492) 1, Gaia DR3 (companion HIP 80018) 1, Gaia DR3 (companion HIP 80725) 1, Gaia DR3 (companion HIP 80925) 1, Gaia DR3 (companion HIP 81262) 1, Gaia DR3 (companion HIP 82926) 1, Gaia DR3 (companion HIP 83020) 1, Gaia DR3 (companion HIP 83454) 1, Gaia DR3 (companion HIP 83996) 1, Gaia DR3 (companion HIP 84720) 1, Gaia DR3 (companion HIP 84794) 1, Gaia DR3 (companion HIP 85042) 2, Gaia DR3 (companion HIP 86282) 1, Gaia DR3 (companion HIP 86620) 1, Gaia DR3 (companion HIP 87768) 1, Gaia DR3 (companion HIP 90959) 1, Gaia DR3 (companion HIP 91768) 1, Gaia DR3 (companion HIP 91973) 1, Gaia DR3 (companion HIP 9269) 1, Gaia DR3 (companion HIP 9275) 1, Gaia DR3 (companion HIP 94981) 1, Gaia DR3 (companion HIP 95071) 1, Gaia DR3 (companion HIP 96183) 1, Gaia DR3 (companion HIP 96901) 2, Gaia DR3 (companion HIP 97292) 1, Gaia DR3 (companion HIP 98677) 1, Gaia DR3 (low precision) 10, Hipparcos 154, Hipparcos (low precision) 31, NASA 408
+
+## Skipped (54)
+
+- Kepler-1984: no usable distance or position; skipped
+- Kepler-1910: no usable distance or position; skipped
+- Kepler-1813: no usable distance or position; skipped
+- PSR B1620-26: no usable distance or position; skipped
+- OGLE-2017-BLG-1140L: no usable distance or position; skipped
+- Kepler-1985: no usable distance or position; skipped
+- OGLE-2016-BLG-1227L: no usable distance or position; skipped
+- Kepler-1676: no usable distance or position; skipped
+- CFHTWIR-Oph 98 A: no usable distance or position; skipped
+- Kepler-1737: no usable distance or position; skipped
+- Kepler-1760: no usable distance or position; skipped
+- Kepler-1945: no usable distance or position; skipped
+- Kepler-1964: no usable distance or position; skipped
+- WISE J033605.05-014350.4: no usable distance or position; skipped
+- Luhman 16 A: no usable distance or position; skipped
+- M62H: no usable distance or position; skipped
+- CD-35 2722 B: no usable distance or position; skipped
+- MXB 1658-298: no usable distance or position; skipped
+- Red Rectangle: no usable distance or position; skipped
+- Garnet Star: no usable distance or position; skipped
+- Polis: no usable distance or position; skipped
+- Alula Australis: no usable distance or position; skipped
+- Butterfly Star: no usable distance or position; skipped
+- Flying Saucer: no usable distance or position; skipped
+- Necklace: no usable distance or position; skipped
+- Peony Star: no usable distance or position; skipped
+- Rosette Eye: no usable distance or position; skipped
+- Beehive Proplyd: no usable distance or position; skipped
+- Frosty Leo: no usable distance or position; skipped
+- Calvera: no usable distance or position; skipped
+- Holoea: no usable distance or position; skipped
+- Pistol Star: no usable distance or position; skipped
+- Geminga: no usable distance or position; skipped
+- planet Kepler-1984 b: host Kepler-1984 skipped
+- planet Kepler-1910 b: host Kepler-1910 skipped
+- planet HD 133131 A c: host HD 133131 A skipped
+- planet Kepler-1813 b: host Kepler-1813 skipped
+- planet HD 41004 B b: host HD 41004 B skipped
+- planet PSR B1620-26 b: host PSR B1620-26 skipped
+- planet HD 133131 A b: host HD 133131 A skipped
+- planet OGLE-2017-BLG-1140L b: host OGLE-2017-BLG-1140L skipped
+- planet Kepler-1985 b: host Kepler-1985 skipped
+- planet OGLE-2016-BLG-1227L b: host OGLE-2016-BLG-1227L skipped
+- planet Kepler-1676 b: host Kepler-1676 skipped
+- planet CFHTWIR-Oph 98 b: host CFHTWIR-Oph 98 A skipped
+- planet Kepler-1737 b: host Kepler-1737 skipped
+- planet Kepler-1760 b: host Kepler-1760 skipped
+- planet Kepler-1945 b: host Kepler-1945 skipped
+- planet Kepler-1964 b: host Kepler-1964 skipped
+- planet WISE J033605.05-014350.4 b: host WISE J033605.05-014350.4 skipped
+- planet Luhman 16 b: host Luhman 16 A skipped
+- planet M62H b: host M62H skipped
+- planet CD-35 2722 B b: host CD-35 2722 B skipped
+- planet MXB 1658-298 b: host MXB 1658-298 skipped
+
+## Conflicting values dropped or replaced (406)
+
+- Enduri Senggu: Gaia GSP-Spec temperature 3371 K contradicts spectral type F1IV; temperature dropped
+- GJ 12850: Gaia GSP-Spec temperature 3169 K contradicts spectral type G0; temperature dropped
+- GJ 53: Gaia GSP-Spec temperature 2933 K contradicts spectral type G5Vp; temperature dropped
+- GJ 3257: Gaia GSP-Spec temperature 3331 K contradicts spectral type G0; temperature dropped
+- Capella: spectral type M1: comp (Hipparcos) contradicts B−V 0.795; spectral type dropped
+- GJ 379: Gaia GSP-Spec temperature 3569 K contradicts spectral type G; temperature dropped
+- GJ 3108: Gaia GSP-Phot temperature 3673 K contradicts spectral type K0; temperature dropped
+- GJ 10840: spectral type M (Gaia ESP-HS) contradicts B−V 1.054; spectral type dropped
+- GJ 10936: Gaia GSP-Phot temperature 3513 K contradicts spectral type O; temperature dropped
+- GJ 323: Gaia GSP-Phot temperature 3689 K contradicts spectral type B; temperature dropped
+- GJ 1156: Gaia GSP-Spec temperature 4675 K contradicts spectral type M; temperature dropped
+- GJ 509: Gaia GSP-Phot temperature 3714 K contradicts spectral type G; temperature dropped
+- GJ 519: spectral type M9 (Hipparcos) contradicts B−V 1.391; spectral type dropped
+- Larawag: Gaia GSP-Phot temperature 3252 K contradicts spectral type K2IIIb; temperature dropped
+- GJ 692.1: Gaia GSP-Phot temperature 2933 K contradicts spectral type K0V; temperature dropped
+- Aljanah: Gaia GSP-Spec temperature 3269 K contradicts spectral type K0III; temperature dropped
+- GJ 666: spectral type M0V (Hipparcos) contradicts B−V 0.764; spectral type dropped
+- GJ 11469: Gaia GSP-Spec temperature 4750 K contradicts spectral type M; temperature dropped
+- GJ 10960: Gaia GSP-Spec temperature 3175 K contradicts spectral type G1/G2V; temperature dropped
+- GJ 4317: spectral type M (Hipparcos) contradicts B−V 1.05; spectral type dropped
+- GJ 13056: Gaia GSP-Phot temperature 3420 K contradicts spectral type G; temperature dropped
+- GJ 10827: Gaia GSP-Spec temperature 4725 K contradicts spectral type M; temperature dropped
+- GJ 186.1: Gaia GSP-Spec temperature 3222 K contradicts spectral type G5V; temperature dropped
+- GJ 10476: spectral type A5 (Hipparcos) contradicts B−V 1.439; spectral type dropped
+- Kepler-374: Gaia GSP-Phot temperature 5577 K contradicts spectral type F; temperature dropped
+- CoRoT-12: Gaia GSP-Phot temperature 5246 K contradicts spectral type F; temperature dropped
+- GQ Lup: Gaia GSP-Phot temperature 5848 K contradicts spectral type K7e V; temperature dropped
+- ROXs 42 B: Gaia GSP-Phot temperature 7894 K contradicts spectral type M0; temperature dropped
+- Kepler-259: Gaia GSP-Phot temperature 5384 K contradicts spectral type F; temperature dropped
+- Kepler-375: Gaia GSP-Phot temperature 5403 K contradicts spectral type F; temperature dropped
+- Kepler-1915: Gaia GSP-Phot temperature 5288 K contradicts spectral type F; temperature dropped
+- K2-117: Gaia GSP-Phot temperature 5240 K contradicts spectral type M1.0 V; temperature dropped
+- Kepler-719: Gaia GSP-Phot temperature 5088 K contradicts spectral type F; temperature dropped
+- Kepler-943: Gaia GSP-Phot temperature 5506 K contradicts spectral type F; temperature dropped
+- Kepler-1219: Gaia GSP-Spec temperature 5274 K contradicts spectral type F; temperature dropped
+- HIP 77900: Gaia GSP-Spec temperature 7950 K contradicts spectral type B7V; temperature dropped
+- Kepler-536: Gaia GSP-Phot temperature 5189 K contradicts spectral type F; temperature dropped
+- HATS-26: Gaia GSP-Spec temperature 5564 K contradicts spectral type F; temperature dropped
+- Kepler-1211: Gaia GSP-Phot temperature 5545 K contradicts spectral type F; temperature dropped
+- Kepler-1992: Gaia GSP-Phot temperature 5656 K contradicts spectral type K; temperature dropped
+- Kepler-917: Gaia GSP-Phot temperature 5584 K contradicts spectral type F; temperature dropped
+- K2-351: Gaia GSP-Phot temperature 5477 K contradicts spectral type F; temperature dropped
+- Kepler-918: Gaia GSP-Phot temperature 5485 K contradicts spectral type F; temperature dropped
+- Kepler-1836: Gaia GSP-Phot temperature 5465 K contradicts spectral type F; temperature dropped
+- TOI-5634 A: Gaia GSP-Phot temperature 4454 K contradicts spectral type M; temperature dropped
+- Kepler-612: Gaia GSP-Phot temperature 5432 K contradicts spectral type F; temperature dropped
+- CI Tau: Gaia GSP-Phot temperature 6090 K contradicts spectral type K7; temperature dropped
+- Kepler-1393: Gaia GSP-Phot temperature 5463 K contradicts spectral type F; temperature dropped
+- K2-61: Gaia GSP-Phot temperature 5584 K contradicts spectral type F; temperature dropped
+- Kepler-1954: Gaia GSP-Phot temperature 5380 K contradicts spectral type F; temperature dropped
+- Kepler-939: Gaia GSP-Phot temperature 5479 K contradicts spectral type F; temperature dropped
+- Kepler-1122: Gaia GSP-Phot temperature 5261 K contradicts spectral type F; temperature dropped
+- Kepler-1142: Gaia GSP-Phot temperature 5462 K contradicts spectral type F; temperature dropped
+- Kepler-1303: Gaia GSP-Phot temperature 5413 K contradicts spectral type F; temperature dropped
+- Kepler-1078: Gaia GSP-Phot temperature 5240 K contradicts spectral type F; temperature dropped
+- Kepler-1431: Gaia GSP-Phot temperature 5502 K contradicts spectral type F; temperature dropped
+- Kepler-1334: Gaia GSP-Phot temperature 5480 K contradicts spectral type F; temperature dropped
+- Kepler-1405: Gaia GSP-Phot temperature 5484 K contradicts spectral type F; temperature dropped
+- Kepler-1417: Gaia GSP-Phot temperature 5444 K contradicts spectral type F; temperature dropped
+- Kepler-686: Gaia GSP-Phot temperature 5314 K contradicts spectral type F; temperature dropped
+- Kepler-1636: Gaia GSP-Phot temperature 5575 K contradicts spectral type F; temperature dropped
+- Kepler-710: Gaia GSP-Phot temperature 5639 K contradicts spectral type K; temperature dropped
+- HD 11755: spectral type G5 (NASA) contradicts B−V 1.216; spectral type dropped
+- Illyrian: spectral type G0 (NASA) contradicts B−V 0.864; spectral type dropped
+- K2-52: Gaia GSP-Phot temperature 7540 K contradicts spectral type G; temperature dropped
+- HD 233832: spectral type G0 (NASA) contradicts B−V 0.843; spectral type dropped
+- Kepler-1708: Gaia GSP-Phot temperature 5464 K contradicts spectral type F; temperature dropped
+- Kepler-1919: Gaia GSP-Phot temperature 5058 K contradicts spectral type F; temperature dropped
+- HIP 81208 C: Gaia GSP-Phot temperature 11396 K contradicts spectral type M; temperature dropped
+- NGTS-26: Gaia GSP-Phot temperature 5423 K contradicts spectral type F; temperature dropped
+- TOI-2010: Gaia GSP-Spec temperature 5872 K contradicts spectral type F0; temperature dropped
+- HD 202772 A: Gaia GSP-Spec temperature 6473 K contradicts spectral type B; temperature dropped
+- Elias 2-24: Gaia GSP-Phot temperature 6062 K contradicts spectral type K6; temperature dropped
+- CT Cha: Gaia GSP-Phot temperature 6101 K contradicts spectral type K5e; temperature dropped
+- K2-404: Gaia GSP-Phot temperature 5027 K contradicts spectral type M1; temperature dropped
+- HD 97048: spectral type Be9.5/AO (NASA) contradicts B−V 0.369; spectral type dropped
+- Kepler-863: Gaia GSP-Phot temperature 5565 K contradicts spectral type F; temperature dropped
+- Kepler-1094: Gaia GSP-Phot temperature 5511 K contradicts spectral type F; temperature dropped
+- HD 80913: Gaia GSP-Spec temperature 5509 K contradicts spectral type F; temperature dropped
+- Kepler-1437: Gaia GSP-Phot temperature 5440 K contradicts spectral type F; temperature dropped
+- OGLE-TR-132: Gaia GSP-Phot temperature 5419 K contradicts spectral type F5 V; temperature dropped
+- K2-419 A: Gaia GSP-Phot temperature 5351 K contradicts spectral type M; temperature dropped
+- K2-337: Gaia GSP-Spec temperature 2975 K contradicts spectral type G; temperature dropped
+- Sawyqed: Gaia GSP-Spec temperature 8611 K contradicts spectral type B2IV; temperature dropped
+- Uñallamacha: Gaia GSP-Spec temperature 8110 K contradicts spectral type B0.5Iab:; temperature dropped
+- Dhanishta: spectral type A2Ia+... (Hipparcos) contradicts B−V 0.495; spectral type dropped
+- Pagru: Gaia GSP-Spec temperature 5212 K contradicts spectral type F6Ibv SB; temperature dropped
+- Red Rectangle: spectral type B8 (Hipparcos) contradicts B−V 0.344; spectral type dropped
+- Asuusiha: Gaia GSP-Spec temperature 8000 K contradicts spectral type B5IV; temperature dropped
+- Pulcherrima: spectral type A0 (Hipparcos) contradicts B−V 0.966; spectral type dropped
+- Lumbung: Gaia GSP-Spec temperature 8150 K contradicts spectral type B6IV; temperature dropped
+- Triminus: spectral type F5V comp SB (Hipparcos) contradicts B−V 0.77; spectral type dropped
+- Bodu: spectral type G5 (Hipparcos) contradicts B−V 0.406; spectral type dropped
+- Ramus: Gaia GSP-Spec temperature 8510 K contradicts spectral type B2IV; temperature dropped
+- Fulu: Gaia GSP-Spec temperature 8871 K contradicts spectral type B2IV; temperature dropped
+- Subra: spectral type A5V+... (Hipparcos) contradicts B−V 0.516; spectral type dropped
+- Dabih: spectral type A5:n (Hipparcos) contradicts B−V 0.79; spectral type dropped
+- Izar: spectral type A0 (Hipparcos) contradicts B−V 0.966; spectral type dropped
+- Sadalbari: spectral type M2III (Hipparcos) contradicts B−V 0.933; spectral type dropped
+- Sheliak: Gaia GSP-Phot temperature 17700 K contradicts spectral type A8:V comp SB; temperature dropped
+- Almach: spectral type B8V (Hipparcos) contradicts B−V 1.37; spectral type dropped
+- Mebsuta: spectral type A3mA6-A9 (Hipparcos) contradicts B−V 1.377; spectral type dropped
+- Algenib: Gaia GSP-Spec temperature 8000 K contradicts spectral type B2IV; temperature dropped
+- Dubhe: spectral type F7V comp (Hipparcos) contradicts B−V 1.061; spectral type dropped
+- Sapaki: Gaia GSP-Phot temperature 7962 K contradicts spectral type O; temperature dropped
+- GJ 820: distance 3.497 pc (Gaia DR3) replaced by its companion GJ 820's 3.496 pc (Gaia DR3); distance replaced
+- GJ 13331: distance 23.54 pc (Gaia DR3) replaced by its companion GJ 13330's 23.55 pc (Gaia DR3); distance replaced
+- GJ 13367: distance 24.72 pc (Gaia DR3) replaced by its companion GJ 13368's 24.88 pc (Gaia DR3); distance replaced
+- GJ 13326: distance 16.42 pc (Gaia DR3) replaced by its companion GJ 13325's 16.41 pc (Gaia DR3); distance replaced
+- GJ 12864: distance 21.13 pc (Gaia DR3) replaced by its companion 16 Cyg B's 21.13 pc (Gaia DR3); distance replaced
+- GJ 765.1: distance 21.13 pc (Gaia DR3) replaced by its companion 16 Cyg B's 21.13 pc (Gaia DR3); distance replaced
+- WD 1856+534: distance 24.76 pc (Gaia DR3) replaced by its companion GJ 12765's 24.77 pc (Gaia DR3); distance replaced
+- GJ 12766: distance 24.78 pc (Gaia DR3) replaced by its companion WD 1856+534's 24.77 pc (Gaia DR3 (companion Gaia DR3 2146576761360909056)); distance replaced
+- GJ 12788: distance 22.46 pc (Gaia DR3) replaced by its companion TOI-1450 A's 22.44 pc (Gaia DR3); distance replaced
+- Gl 725 B: distance 3.523 pc (Gaia DR3) replaced by its companion Gl 725 A's 3.523 pc (Gaia DR3); distance replaced
+- GJ 13190: distance 23.48 pc (Gaia DR3) replaced by its companion GJ 4258's 23.47 pc (Gaia DR3); distance replaced
+- GJ 12717: distance 25.04 pc (Gaia DR3) replaced by its companion GJ 12718's 25.03 pc (Gaia DR3); distance replaced
+- GJ 13093: distance 22.27 pc (Gaia DR3) replaced by its companion GJ 828.5's 22.23 pc (Gaia DR3); distance replaced
+- GJ 4: distance 11.52 pc (Gaia DR3) replaced by its companion GJ 4's 11.52 pc (Gaia DR3); distance replaced
+- GJ 10094: distance 24.29 pc (Gaia DR3) replaced by its companion GJ 10095's 24.28 pc (Gaia DR3); distance replaced
+- GJ 10014: distance 15.33 pc (Gaia DR3) replaced by its companion GJ 10013's 15.38 pc (Gaia DR3); distance replaced
+- GJ 10273: distance 22.29 pc (Gaia DR3) replaced by its companion GJ 10274's 22.29 pc (Gaia DR3); distance replaced
+- GJ 10410: distance 23.12 pc (Gaia DR3) replaced by its companion GJ 3190's 23.17 pc (Gaia DR3); distance replaced
+- GJ 107: distance 11.15 pc (Gaia DR3) replaced by its companion GJ 107's 11.19 pc (Gaia DR3); distance replaced
+- GJ 10519: distance 23.86 pc (Gaia DR3) replaced by its companion GJ 10518's 23.84 pc (Gaia DR3); distance replaced
+- GJ 3117: distance 17.29 pc (Gaia DR3) replaced by its companion GJ 3118's 17.3 pc (Gaia DR3); distance replaced
+- GJ 119: distance 20.28 pc (Gaia DR3) replaced by its companion GJ 119's 20.28 pc (Gaia DR3); distance replaced
+- GJ 10479: distance 23.4 pc (Gaia DR3) replaced by its companion GJ 10480's 23.57 pc (Gaia DR3); distance replaced
+- GJ 1010: distance 19.12 pc (Gaia DR3) replaced by its companion GJ 1010's 19.13 pc (Gaia DR3); distance replaced
+- GJ 3015: distance 19.24 pc (Gaia DR3) replaced by its companion GJ 3014's 19.24 pc (Gaia DR3); distance replaced
+- GJ 153: distance 17.86 pc (Gaia DR3) replaced by its companion GJ 153's 17.91 pc (Gaia DR3); distance replaced
+- GJ 10556: distance 18.32 pc (Gaia DR3) replaced by its companion GJ 10558's 18.33 pc (Gaia DR3); distance replaced
+- GJ 10557: distance 18.31 pc (Gaia DR3) replaced by its companion GJ 10556's 18.33 pc (Gaia DR3 (companion Gaia DR3 495091570387568512)); distance replaced
+- GJ 10632: distance 19.32 pc (Gaia DR3) replaced by its companion GJ 10631's 19.33 pc (Gaia DR3); distance replaced
+- GJ 169.1: distance 5.517 pc (Gaia DR3) replaced by its companion GJ 169.1's 5.517 pc (Gaia DR3); distance replaced
+- GJ 10723: distance 13.84 pc (Gaia DR3) replaced by its companion GJ 184's 13.86 pc (Gaia DR3); distance replaced
+- GJ 3336: distance 23.35 pc (Gaia DR3) replaced by its companion GJ 3336's 23.34 pc (Gaia DR3); distance replaced
+- GJ 649.1: distance 17.93 pc (Gaia DR3) replaced by its companion HD 153557's 17.94 pc (Gaia DR3); distance replaced
+- GJ 659: distance 21.24 pc (Gaia DR3) replaced by its companion GJ 659's 21.25 pc (Gaia DR3); distance replaced
+- GJ 9582: distance 25.01 pc (Gaia DR3) replaced by its companion GJ 9582's 25 pc (Gaia DR3); distance replaced
+- GJ 630.1: distance 14.86 pc (Gaia DR3) replaced by its companion GJ 630.1's 14.85 pc (Gaia DR3); distance replaced
+- Dziban: distance 22.75 pc (Gaia DR3) replaced by its companion psi1 Dra B's 22.7 pc (Gaia DR3); distance replaced
+- GJ 12556: distance 22.1 pc (Gaia DR3) replaced by its companion GJ 12555's 22.15 pc (Gaia DR3); distance replaced
+- GJ 12107: distance 17.82 pc (Gaia DR3) replaced by its companion GJ 12106's 17.83 pc (Gaia DR3); distance replaced
+- GJ 9492: distance 10.95 pc (Gaia DR3) replaced by its companion GJ 9492's 10.93 pc (Gaia DR3); distance replaced
+- GJ 12101: distance 21.34 pc (Gaia DR3) replaced by its companion GJ 12100's 21.38 pc (Gaia DR3); distance replaced
+- GJ 1194: distance 12.53 pc (Gaia DR3) replaced by its companion GJ 1194's 12.52 pc (Gaia DR3); distance replaced
+- GJ 593: distance 22.56 pc (Gaia DR3) replaced by its companion GJ 593's 22.52 pc (Gaia DR3); distance replaced
+- Mizar: distance 24.87 pc (Gaia DR3) replaced by its companion GJ 3784's 24.83 pc (Gaia DR3); distance replaced
+- GJ 1159: distance 25.03 pc (Gaia DR3) replaced by its companion GJ 1159's 25.06 pc (Gaia DR3); distance replaced
+- GJ 458: distance 15.24 pc (Gaia DR3) replaced by its companion HD 238090's 15.25 pc (Gaia DR3); distance replaced
+- GJ 520: distance 21.18 pc (Gaia DR3) replaced by its companion GJ 520's 21.18 pc (Gaia DR3); distance replaced
+- GJ 11742: distance 22.09 pc (Gaia DR3) replaced by its companion GJ 11743's 22.21 pc (Gaia DR3); distance replaced
+- GJ 379: distance 21.05 pc (Gaia DR3) replaced by its companion GJ 379's 21.05 pc (Gaia DR3); distance replaced
+- GJ 3373: distance 19.84 pc (Gaia DR3) replaced by its companion GJ 3374's 19.85 pc (Gaia DR3); distance replaced
+- GJ 325: distance 11.59 pc (Gaia DR3) replaced by its companion GJ 325's 11.58 pc (Gaia DR3); distance replaced
+- GJ 420: distance 14.46 pc (Gaia DR3) replaced by its companion GJ 420's 14.46 pc (Gaia DR3); distance replaced
+- GJ 335: distance 20.52 pc (Gaia DR3) replaced by its companion GJ 335's 20.56 pc (Gaia DR3); distance replaced
+- GJ 3559: distance 23.76 pc (Gaia DR3) replaced by its companion GJ 11378's 23.69 pc (Gaia DR3); distance replaced
+- GJ 3417: distance 11.46 pc (Gaia DR3) replaced by its companion GJ 3417's 11.49 pc (Gaia DR3); distance replaced
+- GJ 11639: distance 21.54 pc (Gaia DR3) replaced by its companion GJ 11638's 21.55 pc (Gaia DR3); distance replaced
+- GJ 11437: distance 21.65 pc (Gaia DR3) replaced by its companion G 196-3's 21.81 pc (Gaia DR3); distance replaced
+- GJ 3601: distance 18.72 pc (Gaia DR3) replaced by its companion GJ 3600's 18.71 pc (Gaia DR3); distance replaced
+- GJ 392: distance 23 pc (Gaia DR3) replaced by its companion GJ 392's 22.99 pc (Gaia DR3); distance replaced
+- GJ 338 B: distance 6.334 pc (Gaia DR3) replaced by its companion GJ 338's 6.334 pc (Gaia DR3); distance replaced
+- GJ 11356: distance 19.33 pc (Gaia DR3) replaced by its companion GJ 11355's 19.33 pc (Gaia DR3); distance replaced
+- GJ 9714: distance 20.47 pc (Gaia DR3) replaced by its companion GJ 9714's 20.5 pc (Gaia DR3); distance replaced
+- GJ 4289: distance 11.85 pc (Gaia DR3) replaced by its companion GJ 4288's 11.85 pc (Gaia DR3); distance replaced
+- GJ 13440: distance 23.19 pc (Gaia DR3) replaced by its companion GJ 13439's 23.2 pc (Gaia DR3); distance replaced
+- GJ 1263: distance 12.38 pc (CNS5) replaced by its companion GJ 1263's 12.39 pc (Gaia DR3); distance replaced
+- GJ 863.2: distance 23.02 pc (Gaia DR3) replaced by its companion GJ 863.2's 23.04 pc (Gaia DR3); distance replaced
+- GJ 13267: distance 22.4 pc (Gaia DR3) replaced by its companion GJ 13268's 21.94 pc (Gaia DR3); distance replaced
+- GJ 4379: distance 19.84 pc (Gaia DR3) replaced by its companion GJ 4378's 19.83 pc (Gaia DR3); distance replaced
+- GJ 32: distance 15.72 pc (Gaia DR3) replaced by its companion GJ 32's 15.73 pc (Gaia DR3); distance replaced
+- GJ 60: distance 21.63 pc (CNS5) replaced by its companion GJ 10212's 21.85 pc (Gaia DR3); distance replaced
+- GJ 10303: distance 22.38 pc (Gaia DR3) replaced by its companion GJ 10302's 22.38 pc (Gaia DR3); distance replaced
+- GJ 120.1: distance 22.47 pc (CNS5) replaced by its companion GJ 120.1's 24.4 pc (Gaia DR3); distance replaced
+- GJ 40: distance 15.37 pc (Gaia DR3) replaced by its companion GJ 40's 15.36 pc (Gaia DR3); distance replaced
+- GJ 10102: distance 24.79 pc (Gaia DR3) replaced by its companion GJ 10103's 24.81 pc (Gaia DR3); distance replaced
+- GJ 54.2: distance 24.05 pc (Gaia DR3) replaced by its companion GJ 54.2's 24 pc (Gaia DR3); distance replaced
+- GJ 3131: distance 21.39 pc (Gaia DR3) replaced by its companion GJ 3131's 21.43 pc (Gaia DR3); distance replaced
+- GJ 91.2: distance 23 pc (Gaia DR3) replaced by its companion GJ 91.2's 23.01 pc (Gaia DR3); distance replaced
+- GJ 13053: distance 22.54 pc (Gaia DR3) replaced by its companion GJ 13054's 22.54 pc (Gaia DR3); distance replaced
+- GJ 4204: distance 16.88 pc (Gaia DR3) replaced by its companion GJ 4203's 16.89 pc (Gaia DR3); distance replaced
+- GJ 836.7: distance 18.13 pc (CNS5) replaced by its companion HN Peg's 18.13 pc (Gaia DR3); distance replaced
+- GJ 4277: distance 23.47 pc (Gaia DR3) replaced by its companion GJ 4277's 23.45 pc (Gaia DR3); distance replaced
+- GJ 4305: distance 24.8 pc (Gaia DR3) replaced by its companion GJ 4304's 24.78 pc (Gaia DR3); distance replaced
+- Tugongli: distance 16.42 pc (Gaia DR3) replaced by its companion GJ 872's 16.37 pc (Gaia DR3); distance replaced
+- GJ 857.1: distance 20.89 pc (Gaia DR3) replaced by its companion GJ 857.1's 20.87 pc (Gaia DR3); distance replaced
+- GJ 851.5: distance 19.69 pc (Gaia DR3) replaced by its companion GJ 851.5's 19.68 pc (Gaia DR3); distance replaced
+- GJ 13276: distance 21.44 pc (Gaia DR3) replaced by its companion GJ 13277's 21.44 pc (Gaia DR3); distance replaced
+- GJ 4338: distance 15.05 pc (Gaia DR3) replaced by its companion GJ 4337's 14.94 pc (Gaia DR3); distance replaced
+- GJ 1006: distance 15.36 pc (Gaia DR3) replaced by its companion GJ 1006's 15.37 pc (Gaia DR3); distance replaced
+- GJ 10138: distance 22.18 pc (Gaia DR3) replaced by its companion GJ 39's 22.21 pc (Gaia DR3); distance replaced
+- GJ 10065: distance 14.45 pc (CNS5) replaced by its companion GJ 10066's 14.13 pc (Gaia DR3); distance replaced
+- GJ 1026: distance 15.93 pc (Gaia DR3) replaced by its companion GJ 1026's 15.93 pc (Gaia DR3); distance replaced
+- GJ 53.1: distance 20.53 pc (Gaia DR3) replaced by its companion GJ 53.1's 20.54 pc (Gaia DR3); distance replaced
+- GJ 1041: distance 23.87 pc (Gaia DR3) replaced by its companion GJ 1041's 23.89 pc (Gaia DR3); distance replaced
+- GJ 15: distance 3.563 pc (Gaia DR3) replaced by its companion GJ 15 A's 3.562 pc (Gaia DR3); distance replaced
+- Titawin: distance 13.48 pc (Gaia DR3) replaced by its companion GJ 10216's 13.48 pc (Gaia DR3); distance replaced
+- GJ 118.2: distance 22.47 pc (Gaia DR3) replaced by its companion GJ 118.2's 22.46 pc (Gaia DR3); distance replaced
+- GJ 10281: distance 24.76 pc (CNS5) replaced by its companion GJ 82.1's 24.73 pc (Gaia DR3); distance replaced
+- GJ 1047: distance 22.81 pc (Gaia DR3) replaced by its companion GJ 1047's 22.8 pc (Gaia DR3); distance replaced
+- GJ 1047: distance 22.82 pc (Gaia DR3) replaced by its companion GJ 1047's 22.8 pc (Gaia DR3); distance replaced
+- GJ 3170: distance 19.51 pc (Gaia DR3) replaced by its companion GJ 3169's 19.46 pc (Gaia DR3); distance replaced
+- GJ 10567: distance 18.03 pc (Gaia DR3) replaced by its companion GJ 10568's 18.07 pc (Gaia DR3); distance replaced
+- GJ 10767: distance 19.86 pc (Gaia DR3) replaced by its companion GJ 10768's 19.86 pc (Gaia DR3); distance replaced
+- GJ 10644: distance 23.9 pc (Gaia DR3) replaced by its companion GJ 10645's 23.91 pc (Gaia DR3); distance replaced
+- GJ 10446: distance 22.15 pc (Gaia DR3) replaced by its companion GJ 3212's 22.16 pc (Gaia DR3); distance replaced
+- GJ 3332: distance 19.77 pc (Gaia DR3) replaced by its companion GJ 3332's 19.79 pc (Gaia DR3); distance replaced
+- GJ 3332: distance 19.79 pc (Gaia DR3 (companion Gaia DR3 2962658549474035712)) replaced by its companion GJ 3331's 19.83 pc (Gaia DR3); distance replaced
+- GJ 3332: distance 19.79 pc (Gaia DR3) replaced by its companion GJ 3332's 19.83 pc (Gaia DR3 (companion Gaia DR3 2962658549474035584)); distance replaced
+- GJ 199: distance 20.4 pc (Gaia DR3) replaced by its companion GJ 199's 20.42 pc (Gaia DR3); distance replaced
+- GJ 10753: distance 24.68 pc (Gaia DR3) replaced by its companion GJ 198's 24.7 pc (Gaia DR3); distance replaced
+- HD 39855: distance 23.27 pc (Gaia DR3) replaced by its companion GJ 10836's 23.27 pc (Gaia DR3); distance replaced
+- GJ 10672: distance 18.92 pc (Gaia DR3) replaced by its companion GJ 10673's 18.95 pc (Gaia DR3); distance replaced
+- GJ 264.1: distance 17.06 pc (Gaia DR3) replaced by its companion GJ 264.1's 17.06 pc (Gaia DR3); distance replaced
+- GJ 11036: distance 22.42 pc (Gaia DR3) replaced by its companion GJ 11037's 22.43 pc (Gaia DR3); distance replaced
+- GJ 10890: distance 22.4 pc (Gaia DR3) replaced by its companion GJ 10891's 22.38 pc (Gaia DR3); distance replaced
+- GJ 225.2: distance 18.51 pc (Gaia DR3) replaced by its companion GJ 225.2's 18.51 pc (Gaia DR3); distance replaced
+- GJ 11073: distance 24.36 pc (Gaia DR3) replaced by its companion GJ 11072's 24.31 pc (Gaia DR3); distance replaced
+- GJ 11154: distance 21.15 pc (Gaia DR3) replaced by its companion GJ 296's 21.16 pc (Gaia DR3); distance replaced
+- GJ 10887: distance 16.84 pc (Gaia DR3) replaced by its companion GJ 3389's 16.7 pc (Gaia DR3); distance replaced
+- GJ 10962: distance 15.69 pc (Gaia DR3) replaced by its companion GJ 10963's 15.31 pc (Gaia DR3); distance replaced
+- GJ 250: distance 8.745 pc (Gaia DR3) replaced by its companion GJ 250's 8.75 pc (Gaia DR3); distance replaced
+- GJ 282: distance 14.09 pc (Gaia DR3) replaced by its companion GJ 282's 14.08 pc (Gaia DR3); distance replaced
+- GJ 11184: distance 22.65 pc (Gaia DR3) replaced by its companion GJ 297.2's 22.46 pc (Gaia DR3); distance replaced
+- GJ 11195: distance 21.7 pc (Gaia DR3) replaced by its companion GJ 11196's 21.69 pc (Gaia DR3); distance replaced
+- GJ 11126: distance 17.04 pc (Gaia DR3) replaced by its companion GJ 11125's 17.05 pc (Gaia DR3); distance replaced
+- GJ 10536: distance 20.45 pc (Gaia DR3) replaced by its companion GJ 3255's 20.47 pc (Gaia DR3); distance replaced
+- GJ 3322: distance 23.75 pc (Gaia DR3) replaced by its companion GJ 3322's 23.79 pc (Gaia DR3); distance replaced
+- GJ 3353: distance 22.13 pc (Gaia DR3) replaced by its companion GJ 3354's 22.16 pc (Gaia DR3); distance replaced
+- GJ 2043: distance 17.18 pc (Gaia DR3) replaced by its companion GJ 2043's 17.17 pc (Gaia DR3); distance replaced
+- GJ 10828: distance 24.73 pc (Gaia DR3) replaced by its companion GJ 10829's 24.7 pc (Gaia DR3); distance replaced
+- GJ 10848: distance 20.52 pc (Gaia DR3) replaced by its companion GJ 10847's 20.49 pc (Gaia DR3); distance replaced
+- GJ 140: distance 20.72 pc (Gaia DR3) replaced by its companion GJ 140's 20.72 pc (Gaia DR3); distance replaced
+- GJ 3482: distance 17.78 pc (Gaia DR3) replaced by its companion GJ 3481's 17.85 pc (Gaia DR3); distance replaced
+- GJ 277: distance 11.97 pc (Gaia DR3) replaced by its companion GJ 277's 11.99 pc (Gaia DR3); distance replaced
+- GJ 11375: distance 19.64 pc (Gaia DR3) replaced by its companion GJ 1126's 19.63 pc (Gaia DR3); distance replaced
+- GJ 11443: distance 18.7 pc (Gaia DR3) replaced by its companion GJ 11442's 18.65 pc (Gaia DR3); distance replaced
+- GJ 11386: distance 18.07 pc (Gaia DR3) replaced by its companion GJ 11385's 18.46 pc (Gaia DR3); distance replaced
+- GJ 1136: distance 17.76 pc (Gaia DR3) replaced by its companion GJ 1136's 17.76 pc (Gaia DR3); distance replaced
+- GJ 442: distance 9.319 pc (Gaia DR3) replaced by its companion GJ 442's 9.309 pc (Gaia DR3); distance replaced
+- GJ 432: distance 9.559 pc (Gaia DR3) replaced by its companion GJ 432's 9.555 pc (Gaia DR3); distance replaced
+- GJ 11403: distance 20.07 pc (Gaia DR3) replaced by its companion GJ 11404's 20.06 pc (Gaia DR3); distance replaced
+- GJ 11327: distance 14.49 pc (Gaia DR3) replaced by its companion GJ 334's 14.5 pc (Gaia DR3); distance replaced
+- GJ 347: distance 17.49 pc (Gaia DR3) replaced by its companion GJ 347's 17.49 pc (Gaia DR3); distance replaced
+- GJ 11439: distance 23.28 pc (Gaia DR3) replaced by its companion GJ 11440's 23.28 pc (Gaia DR3); distance replaced
+- GJ 3566: distance 19.87 pc (Gaia DR3) replaced by its companion GJ 3566's 19.82 pc (Gaia DR3); distance replaced
+- GJ 1143: distance 22.88 pc (Gaia DR3) replaced by its companion GJ 1143's 23.08 pc (Gaia DR3); distance replaced
+- GJ 11976: distance 22.45 pc (Gaia DR3) replaced by its companion TOI-4336 A's 22.45 pc (Gaia DR3); distance replaced
+- GJ 11957: distance 23.95 pc (Gaia DR3) replaced by its companion GJ 11958's 23.94 pc (Gaia DR3); distance replaced
+- GJ 1177: distance 14.58 pc (Gaia DR3) replaced by its companion GJ 1177's 14.58 pc (Gaia DR3); distance replaced
+- GJ 563.2: distance 20.72 pc (Gaia DR3) replaced by its companion GJ 563.2's 20.73 pc (Gaia DR3); distance replaced
+- GJ 12143: distance 23.73 pc (Gaia DR3) replaced by its companion GJ 12144's 23.7 pc (Gaia DR3); distance replaced
+- GJ 11756: distance 10.62 pc (Gaia DR3) replaced by its companion GJ 11757's 10.77 pc (Gaia DR3); distance replaced
+- GJ 11717: distance 24.88 pc (Gaia DR3) replaced by its companion GJ 3700's 24.78 pc (Gaia DR3); distance replaced
+- GJ 469.2: distance 24.29 pc (Gaia DR3) replaced by its companion GJ 469.2's 24.3 pc (Gaia DR3); distance replaced
+- GJ 3728: distance 19.42 pc (Gaia DR3) replaced by its companion GJ 3727's 19.44 pc (Gaia DR3); distance replaced
+- GJ 11869: distance 22.22 pc (CNS5) replaced by its companion VHS J125601.92-125723.9's 21.15 pc (Gaia DR3); distance replaced
+- GJ 11871: distance 19.23 pc (CNS5) replaced by its companion GJ 11869's 21.15 pc (Gaia DR3 (companion Gaia DR3 3526198184723289472)); distance replaced
+- GJ 11793: distance 24.76 pc (Gaia DR3) replaced by its companion GJ 11792's 24.72 pc (Gaia DR3); distance replaced
+- GJ 3732: distance 21.24 pc (Gaia DR3) replaced by its companion GJ 3731's 21.28 pc (Gaia DR3); distance replaced
+- GJ 512: distance 13.23 pc (Gaia DR3) replaced by its companion GJ 512's 13.18 pc (Gaia DR3); distance replaced
+- GJ 544: distance 20.45 pc (Gaia DR3) replaced by its companion GJ 544's 20.47 pc (Gaia DR3); distance replaced
+- GJ 1183: distance 17.53 pc (Gaia DR3) replaced by its companion GJ 1183's 17.54 pc (Gaia DR3); distance replaced
+- GJ 11321: distance 24.94 pc (Gaia DR3) replaced by its companion GJ 11320's 24.95 pc (Gaia DR3); distance replaced
+- GJ 3530: distance 23.69 pc (Gaia DR3) replaced by its companion GJ 3530's 23.76 pc (Gaia DR3); distance replaced
+- GJ 333.2: distance 22.15 pc (Gaia DR3) replaced by its companion GJ 333.2's 22.15 pc (Gaia DR3); distance replaced
+- GJ 11447: distance 22.14 pc (Gaia DR3) replaced by its companion GJ 378.2's 22.11 pc (Gaia DR3); distance replaced
+- GJ 9316: distance 24.25 pc (Gaia DR3) replaced by its companion GJ 9316's 24.23 pc (Gaia DR3); distance replaced
+- GJ 337: distance 20.36 pc (CNS5) replaced by its companion GJ 337's 20.37 pc (CNS5); distance replaced
+- GJ 1120: distance 18.46 pc (Gaia DR3) replaced by its companion GJ 1120's 18.47 pc (Gaia DR3); distance replaced
+- HD 99492: distance 18.16 pc (Gaia DR3) replaced by its companion GJ 429's 18.18 pc (Gaia DR3); distance replaced
+- GJ 11677: distance 21.95 pc (Gaia DR3) replaced by its companion GJ 11676's 22.24 pc (Gaia DR3); distance replaced
+- GJ 387: distance 22.27 pc (Gaia DR3) replaced by its companion GJ 387's 22.28 pc (Gaia DR3); distance replaced
+- GJ 11570: distance 21.29 pc (Gaia DR3) replaced by its companion GJ 11571's 21.28 pc (Gaia DR3); distance replaced
+- GJ 11391: distance 21.27 pc (Gaia DR3) replaced by its companion GJ 11392's 21.29 pc (Gaia DR3); distance replaced
+- GJ 356: distance 11.24 pc (Gaia DR3) replaced by its companion GJ 356's 11.23 pc (Gaia DR3); distance replaced
+- GJ 11582: distance 20.83 pc (CNS5) replaced by its companion GJ 11581's 20.3 pc (Gaia DR3); distance replaced
+- GJ 414 A: distance 11.88 pc (Gaia DR3) replaced by its companion GJ 414's 11.88 pc (Gaia DR3); distance replaced
+- GJ 11485: distance 17.9 pc (Gaia DR3) replaced by its companion GJ 11486's 17.9 pc (Gaia DR3); distance replaced
+- GJ 11627: distance 18.41 pc (Gaia DR3) replaced by its companion GJ 11626's 18.45 pc (Gaia DR3); distance replaced
+- GJ 412: distance 4.906 pc (Gaia DR3) replaced by its companion GJ 412's 4.905 pc (Gaia DR3); distance replaced
+- GJ 11770: distance 17.6 pc (Gaia DR3) replaced by its companion GJ 461's 17.51 pc (Gaia DR3); distance replaced
+- GJ 1155: distance 23.38 pc (Gaia DR3) replaced by its companion GJ 1155's 23.35 pc (Gaia DR3); distance replaced
+- GJ 3782: distance 16.58 pc (Gaia DR3) replaced by its companion GJ 3781's 16.59 pc (Gaia DR3); distance replaced
+- GJ 499: distance 19.7 pc (Gaia DR3) replaced by its companion GJ 499's 19.68 pc (Gaia DR3); distance replaced
+- GJ 11992: distance 24.7 pc (Gaia DR3) replaced by its companion GJ 3813's 24.59 pc (Gaia DR3); distance replaced
+- GJ 12049: distance 9.297 pc (CNS5) replaced by its companion GJ 12050's 9.282 pc (Gaia DR3); distance replaced
+- GJ 566: distance 6.754 pc (Gaia DR3) replaced by its companion GJ 566's 6.749 pc (Gaia DR3); distance replaced
+- GJ 3879: distance 18.66 pc (Gaia DR3) replaced by its companion GJ 3878's 18.7 pc (Gaia DR3); distance replaced
+- GJ 11774: distance 11.98 pc (Gaia DR3) replaced by its companion GJ 11773's 11.98 pc (Gaia DR3); distance replaced
+- GJ 509: distance 18.12 pc (Gaia DR3) replaced by its companion GJ 509's 18.11 pc (Gaia DR3); distance replaced
+- GJ 548: distance 16.33 pc (Gaia DR3) replaced by its companion GJ 548's 16.34 pc (Gaia DR3); distance replaced
+- GJ 564: distance 18.21 pc (CNS5) replaced by its companion GJ 564's 18.2 pc (Gaia DR3); distance replaced
+- GJ 12061: distance 18.99 pc (Gaia DR3) replaced by its companion GJ 12062's 18.96 pc (Gaia DR3); distance replaced
+- GJ 12306: distance 15.03 pc (Gaia DR3) replaced by its companion GJ 12305's 15.13 pc (Gaia DR3); distance replaced
+- GJ 12310: distance 24.49 pc (Gaia DR3) replaced by its companion GJ 12312's 24.58 pc (Gaia DR3); distance replaced
+- GJ 618: distance 8.498 pc (Gaia DR3) replaced by its companion GJ 618's 8.513 pc (Gaia DR3); distance replaced
+- GJ 12365: distance 22.51 pc (Gaia DR3) replaced by its companion GJ 629's 22.55 pc (Gaia DR3); distance replaced
+- GJ 12361: distance 16.76 pc (Gaia DR3) replaced by its companion GJ 12362's 16.81 pc (Gaia DR3); distance replaced
+- GJ 2123: distance 15.74 pc (Gaia DR3) replaced by its companion GJ 2123's 15.73 pc (Gaia DR3); distance replaced
+- GJ 2130: distance 14.14 pc (Gaia DR3) replaced by its companion GJ 2130's 14.15 pc (Gaia DR3); distance replaced
+- GJ 586: distance 20.58 pc (CNS5) replaced by its companion GJ 586's 20.68 pc (Gaia DR3); distance replaced
+- GJ 12195: distance 17.5 pc (Gaia DR3) replaced by its companion GJ 12194's 17.47 pc (Gaia DR3); distance replaced
+- GJ 12512: distance 23.92 pc (Gaia DR3) replaced by its companion GJ 12511's 23.9 pc (Gaia DR3); distance replaced
+- GJ 12487: distance 19.61 pc (Gaia DR3) replaced by its companion GJ 12486's 19.62 pc (Gaia DR3); distance replaced
+- GJ 12488: distance 19.59 pc (Gaia DR3) replaced by its companion GJ 12486's 19.62 pc (Gaia DR3); distance replaced
+- GJ 12764: distance 23.69 pc (Gaia DR3) replaced by its companion GJ 12763's 23.66 pc (Gaia DR3); distance replaced
+- GJ 12762: distance 23.67 pc (Gaia DR3) replaced by its companion GJ 12764's 23.66 pc (Gaia DR3 (companion Gaia DR3 6716791228414290944)); distance replaced
+- GJ 702.1: distance 17.11 pc (Gaia DR3) replaced by its companion GJ 12614's 17.09 pc (Gaia DR3); distance replaced
+- GJ 12730: distance 22.09 pc (Gaia DR3) replaced by its companion GJ 12729's 21.93 pc (Gaia DR3); distance replaced
+- GJ 12690: distance 17.22 pc (Gaia DR3) replaced by its companion GJ 12689's 17.23 pc (Gaia DR3); distance replaced
+- GJ 12671: distance 22.32 pc (Gaia DR3) replaced by its companion GJ 12670's 22.33 pc (Gaia DR3); distance replaced
+- GJ 781.1: distance 14.68 pc (Gaia DR3) replaced by its companion GJ 781.1's 14.69 pc (Gaia DR3); distance replaced
+- GJ 770: distance 14.14 pc (Gaia DR3) replaced by its companion GJ 12893's 14.15 pc (Gaia DR3); distance replaced
+- GJ 12722: distance 18.14 pc (Gaia DR3) replaced by its companion GJ 12721's 18.12 pc (Gaia DR3); distance replaced
+- GJ 12798: distance 24.16 pc (Gaia DR3) replaced by its companion GJ 12799's 24.19 pc (Gaia DR3); distance replaced
+- GJ 2139: distance 24.15 pc (Gaia DR3) replaced by its companion GJ 12712's 24.17 pc (Gaia DR3); distance replaced
+- GJ 1226: distance 17.79 pc (Gaia DR3) replaced by its companion GJ 1226's 17.77 pc (Gaia DR3); distance replaced
+- GJ 754.1: distance 10.51 pc (Gaia DR3) replaced by its companion GJ 754.1's 10.51 pc (Gaia DR3); distance replaced
+- GJ 615.1: distance 24.3 pc (Gaia DR3) replaced by its companion GJ 615.1's 24.31 pc (Gaia DR3); distance replaced
+- GJ 589: distance 14.95 pc (Gaia DR3) replaced by its companion GJ 589's 14.94 pc (Gaia DR3); distance replaced
+- GJ 627: distance 19.31 pc (Gaia DR3) replaced by its companion GJ 627's 19.3 pc (Gaia DR3); distance replaced
+- GJ 12430: distance 19.63 pc (Gaia DR3) replaced by its companion GJ 12429's 19.7 pc (Gaia DR3); distance replaced
+- GJ 4038: distance 21.21 pc (Gaia DR3) replaced by its companion GJ 4038's 21.26 pc (Gaia DR3); distance replaced
+- GJ 12583: distance 22.52 pc (Gaia DR3) replaced by its companion GJ 698's 22.51 pc (Gaia DR3); distance replaced
+- GJ 686.1: distance 22.79 pc (Gaia DR3) replaced by its companion GJ 686.1's 22.8 pc (Gaia DR3); distance replaced
+- GJ 3925: distance 22.88 pc (Gaia DR3) replaced by its companion GJ 3926's 22.92 pc (Gaia DR3); distance replaced
+- GJ 615.2: distance 22.7 pc (Gaia DR3) replaced by its companion GJ 615.2's 22.66 pc (Gaia DR3); distance replaced
+- GJ 12451: distance 23.38 pc (Gaia DR3) replaced by its companion GJ 12450's 23.38 pc (Gaia DR3); distance replaced
+- GJ 669: distance 10.76 pc (Gaia DR3) replaced by its companion GJ 669's 10.75 pc (Gaia DR3); distance replaced
+- GJ 12528: distance 15.43 pc (CNS5) replaced by its companion GJ 12529's 15.55 pc (Gaia DR3); distance replaced
+- GJ 12438: distance 18.43 pc (Gaia DR3) replaced by its companion GJ 12439's 18.33 pc (Gaia DR3); distance replaced
+- GJ 12458: distance 21.08 pc (Gaia DR3) replaced by its companion GJ 12459's 21.21 pc (Gaia DR3); distance replaced
+- GJ 702.2: distance 24.11 pc (Gaia DR3) replaced by its companion GJ 12612's 24.13 pc (Gaia DR3); distance replaced
+- GJ 718: distance 23.42 pc (Gaia DR3) replaced by its companion GJ 718's 23.41 pc (Gaia DR3); distance replaced
+- GJ 9652: distance 18.12 pc (Gaia DR3) replaced by its companion GJ 9652's 18.11 pc (Gaia DR3); distance replaced
+- GJ 12846: distance 20.92 pc (Gaia DR3) replaced by its companion GJ 762.2's 20.85 pc (Gaia DR3); distance replaced
+- Alshain: distance 13.6 pc (Gaia DR3) replaced by its companion GJ 771's 13.63 pc (Gaia DR3); distance replaced
+- GJ 768.1: distance 19.49 pc (Gaia DR3) replaced by its companion GJ 768.1's 19.47 pc (Gaia DR3); distance replaced
+- GJ 12982: distance 20.06 pc (Gaia DR3) replaced by its companion GJ 12981's 20.06 pc (Gaia DR3); distance replaced
+- GJ 4161: distance 24.78 pc (Gaia DR3) replaced by its companion GJ 4160's 24.72 pc (Gaia DR3); distance replaced
+- GJ 9681: distance 19.28 pc (Gaia DR3) replaced by its companion GJ 9681's 19.26 pc (Gaia DR3); distance replaced
+- GJ 12927: distance 24.8 pc (Gaia DR3) replaced by its companion GJ 12928's 24.82 pc (Gaia DR3); distance replaced
+- GJ 766: distance 10.65 pc (Gaia DR3) replaced by its companion GJ 766's 10.65 pc (Gaia DR3); distance replaced
+- GJ 4049: distance 11.37 pc (Gaia DR3) replaced by its companion GJ 4048's 11.36 pc (Gaia DR3); distance replaced
+- GJ 12750: distance 22.53 pc (Gaia DR3) replaced by its companion GJ 12749's 22.53 pc (Gaia DR3); distance replaced
+- GJ 12812: distance 25.43 pc (Gaia DR3) replaced by its companion GJ 754.2's 25.11 pc (Gaia DR3); distance replaced
+- GJ 767: distance 13.95 pc (Gaia DR3) replaced by its companion GJ 767's 13.94 pc (Gaia DR3); distance replaced
+- GJ 767.1: distance 20.99 pc (Gaia DR3) replaced by its companion GJ 767.1's 20.95 pc (Gaia DR3); distance replaced
+- GJ 12934: distance 24.47 pc (Gaia DR3) replaced by its companion GJ 4138's 24.46 pc (Gaia DR3); distance replaced
+- GJ 13012: distance 23.34 pc (Gaia DR3) replaced by its companion GJ 13013's 23.33 pc (Gaia DR3); distance replaced
+- GJ 12185: distance 23.6 pc (Gaia DR3) replaced by its companion GJ 12184's 23.61 pc (Gaia DR3); distance replaced
+- GJ 12208: distance 18.45 pc (Gaia DR3) replaced by its companion GJ 12207's 18.33 pc (Gaia DR3); distance replaced
+- GJ 12178: distance 24.62 pc (Gaia DR3) replaced by its companion GJ 12179's 24.72 pc (Gaia DR3); distance replaced
+- GJ 11902: distance 25 pc (Gaia DR3) replaced by its companion GJ 11903's 25.01 pc (Gaia DR3); distance replaced
+- GJ 503: distance 18.24 pc (Gaia DR3) replaced by its companion GJ 11904's 18.23 pc (Gaia DR3); distance replaced
+- GJ 12378: distance 22.99 pc (Gaia DR3) replaced by its companion GJ 12380's 22.97 pc (Gaia DR3); distance replaced
+- GJ 666: distance 8.827 pc (Gaia DR3) replaced by its companion GJ 666's 8.791 pc (Gaia DR3); distance replaced
+- GJ 12539: distance 24.89 pc (Gaia DR3) replaced by its companion GJ 12538's 24.84 pc (Gaia DR3); distance replaced
+- GJ 12569: distance 19.27 pc (Gaia DR3) replaced by its companion GJ 12570's 19.27 pc (Gaia DR3); distance replaced
+- GJ 389: distance 22.21 pc (Gaia DR3) replaced by its companion GJ 389's 22.22 pc (Gaia DR3); distance replaced
+- GJ 2075: distance 20.99 pc (Gaia DR3) replaced by its companion GJ 2075's 21.04 pc (Gaia DR3); distance replaced
+- GJ 11380: distance 17.55 pc (Gaia DR3) replaced by its companion GJ 11379's 17.53 pc (Gaia DR3); distance replaced
+- GJ 3551: distance 23.29 pc (Gaia DR3) replaced by its companion GJ 3551's 23.32 pc (Gaia DR3); distance replaced
+- GJ 11449: distance 22.87 pc (Gaia DR3) replaced by its companion GJ 11450's 22.88 pc (Gaia DR3); distance replaced
+- GJ 10945: distance 8.881 pc (Gaia DR3) replaced by its companion GJ 10944's 8.876 pc (Gaia DR3); distance replaced
+- GJ 11248: distance 23.19 pc (Gaia DR3) replaced by its companion GJ 11247's 23.15 pc (Gaia DR3); distance replaced
+- GJ 11179: distance 23.06 pc (Gaia DR3) replaced by its companion GJ 11180's 23.56 pc (Gaia DR3); distance replaced
+- GJ 3476: distance 17.28 pc (Gaia DR3) replaced by its companion GJ 11158's 17.29 pc (Gaia DR3); distance replaced
+- GJ 10950: distance 8.839 pc (Gaia DR3) replaced by its companion GJ 10949's 8.839 pc (Gaia DR3); distance replaced
+- GJ 10876: distance 10.22 pc (Gaia DR3) replaced by its companion Hoerikwaggo's 10.21 pc (Gaia DR3); distance replaced
+- GJ 240: distance 15.03 pc (Gaia DR3) replaced by its companion GJ 240's 15.04 pc (Gaia DR3); distance replaced
+- GJ 12738: distance 17.58 pc (Gaia DR3) replaced by its companion GJ 12737's 17.56 pc (Gaia DR3); distance replaced
+- GJ 737: distance 12.34 pc (Gaia DR3) replaced by its companion GJ 737's 12.34 pc (Gaia DR3); distance replaced
+- GJ 12804: distance 23.81 pc (Gaia DR3) replaced by its companion GJ 12802's 23.59 pc (Gaia DR3); distance replaced
+- GJ 774: distance 12.84 pc (Gaia DR3) replaced by its companion GJ 774's 12.85 pc (Gaia DR3); distance replaced
+- GJ 12633: distance 11.68 pc (Gaia DR3) replaced by its companion GJ 12634's 11.67 pc (Gaia DR3); distance replaced
+- GJ 13003: distance 22.29 pc (Gaia DR3) replaced by its companion GJ 13004's 22.6 pc (Gaia DR3); distance replaced
+- GJ 1280: distance 21.06 pc (Gaia DR3) replaced by its companion GJ 13328's 21.07 pc (Gaia DR3); distance replaced
+- GJ 13057: distance 22.64 pc (Gaia DR3) replaced by its companion GJ 13056's 22.7 pc (Gaia DR3); distance replaced
+- GJ 857: distance 20.34 pc (Gaia DR3) replaced by its companion GJ 13230's 20.34 pc (Gaia DR3); distance replaced
+- GJ 841: distance 14.86 pc (Gaia DR3) replaced by its companion GJ 841's 14.86 pc (Gaia DR3); distance replaced
+- GJ 871: distance 24.13 pc (Gaia DR3) replaced by its companion GJ 871's 23.82 pc (Gaia DR3); distance replaced
+- GJ 3021: distance 17.59 pc (Gaia DR3) replaced by its companion GJ 3021's 17.55 pc (Gaia DR3); distance replaced
+- GJ 10115: distance 20.71 pc (Gaia DR3) replaced by its companion GJ 10116's 20.63 pc (Gaia DR3); distance replaced
+- GJ 10746: distance 22.34 pc (Gaia DR3) replaced by its companion GJ 3344's 22.3 pc (Gaia DR3); distance replaced
+- GJ 10666: distance 21.03 pc (Gaia DR3) replaced by its companion GJ 10665's 21.04 pc (Gaia DR3); distance replaced
+- GJ 10559: distance 19.74 pc (Gaia DR3) replaced by its companion GJ 10560's 19.74 pc (Gaia DR3); distance replaced
+- GJ 10223: distance 22.47 pc (Gaia DR3) replaced by its companion GJ 10222's 22.39 pc (Gaia DR3); distance replaced
+- GJ 2036: distance 11.09 pc (Gaia DR3) replaced by its companion GJ 2036's 11.09 pc (Gaia DR3); distance replaced
+- GJ 10122: distance 15.09 pc (Gaia DR3) replaced by its companion GJ 1021's 15.05 pc (Gaia DR3); distance replaced
+- GJ 10231: distance 16.75 pc (Gaia DR3) replaced by its companion GJ 10230's 16.75 pc (Gaia DR3); distance replaced
+- GJ 140.1: distance 19.3 pc (Gaia DR3) replaced by its companion GJ 140.1's 19.3 pc (Gaia DR3); distance replaced
+- GJ 10471: distance 17.7 pc (Gaia DR3) replaced by its companion GJ 3222's 17.68 pc (Gaia DR3); distance replaced
+- WASP-94 A: distance 210.5 pc (Gaia DR3) replaced by its companion WASP-94 B's 211.8 pc (Gaia DR3); distance replaced
+- CWISEP J193518.59-154620.3: distance 14.43 pc (NASA) replaced by its companion GJ 12847's 14.43 pc (CNS5); distance replaced
+- TOI-2267 B: distance 22.55 pc (NASA) replaced by its companion TOI-2267 A's 22.55 pc (Gaia DR3); distance replaced
+- XO-2 N: distance 150.2 pc (Gaia DR3) replaced by its companion XO-2 S's 149.9 pc (Gaia DR3); distance replaced
+- WISEP J121756.91+162640.2 A: distance 10.1 pc (NASA) replaced by its companion GJ 11765's 9.311 pc (CNS5); distance replaced
+- Kepler-1433: distance 1328 pc (NASA) replaced by its companion Kepler-1103's 1345 pc (Gaia DR3); distance replaced
+- Kautoki: distance 47.87 pc (Hipparcos) replaced by its companion Urquchillay's 48.45 pc (Gaia DR3); distance replaced
+- Toliman: distance 1.255 pc (Hipparcos) replaced by its companion Rigil Kentaurus's 1.325 pc (CNS5); distance replaced
+- Revati: distance 40.88 pc (Gaia DR3) replaced by its companion Paushna's 40.5 pc (Gaia DR3); distance replaced

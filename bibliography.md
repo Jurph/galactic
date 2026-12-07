@@ -249,3 +249,14 @@ otherwise title and venue.
   `REAL-STARS.md` (astrometry of stars too bright for Gaia).
 - **[93] IAU Working Group on Star Names.** IAU Catalog of Star Names (IAU-CSN). Web document. Used in:
   `REAL-STARS.md` (proper names and their HIP / HD designations).
+- **[94] Ballesteros, F. J. (2012).** New insights into black bodies. *EPL* 97, 34008. Used in:
+  `realstars.py` (B−V colour to effective temperature, for cross-checking catalogue values).
+
+## Added for the Critical science fixes
+
+- **[95] Brands, S. A., de Koter, A., Bestenlehner, J. M., et al. (2022).** The R136 star cluster dissected
+  with Hubble Space Telescope/STIS. III. The most massive stars and their clumped winds. *A&A* 663, A36.
+  Used in: `stars.py` (initial mass ≥250 M☉ for R136a1; IMF upper limit).
+- **[96] Shenar, T., Sana, H., Crowther, P. A., et al. (2023).** Constraints on the multiplicity of the
+  most massive stars known: R136 a1, a2, a3, and c. *A&A* 679, A36. Used in: `stars.py` (initial masses up
+  to ≈300 M☉; IMF upper limit).

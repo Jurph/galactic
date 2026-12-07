@@ -1,6 +1,6 @@
 # Real stars: design
 
-Status: agreed design, not yet implemented. Goal: place as many real, named stars as possible at their
+Status: phase 1 (data) built; phases 2–4 designed. Goal: place as many real, named stars as possible at their
 real positions with their real ages, metallicities and spectra, give each known exoplanet host its
 known planets (approximately the right type, mass and orbit), and keep the generated galaxy everywhere
 else. Citations `[n]` refer to [bibliography.md](bibliography.md).
@@ -16,38 +16,57 @@ else. Citations `[n]` refer to [bibliography.md](bibliography.md).
 
 ## 1. Sources
 
-| Source | Gives | Size |
+| Source | Gives | Size (December 2026) |
 |---|---|---|
-| IAU Catalog of Star Names (IAU-CSN, WGSN) [93] | proper names with HIP / HD designations and positions | ~600 names |
-| CNS5 [88] (GAVO TAP, `dc.g-vo.org/CNS5`) | every known star and brown dwarf within 25 pc: positions, parallaxes, photometry | 5,931 objects |
-| Gaia DR3 [91] (ESA TAP) | positions, parallaxes, proper motions; GSP-Phot/GSP-Spec effective temperature, metallicity; FLAME ages and masses for a subset | per-star lookups only |
-| Hipparcos, new reduction [92] | astrometry for stars too bright for Gaia (Sirius, Vega, Betelgeuse) | lookups |
-| NASA Exoplanet Archive, `PSCompPars` [82] (TAP) | one row per planet: host Teff, mass, radius, [Fe/H], age, distance; planet mass or minimum mass, radius, period, semi-major axis, eccentricity | ~6,000 planets, ~4,500 hosts |
+| IAU Catalog of Star Names [93] (the WGSN table on exopla.net) | proper names with HIP numbers or designations and positions | 675 names |
+| CNS5 [88] (GAVO TAP, `cns5.main`) | every known star and brown dwarf within 25 pc: positions, parallaxes, multiplicity, photometry | 5,908 rows (the Sun excluded) |
+| Gaia DR3 [91] (ESA Gaia archive TAP) | positions, parallaxes, G magnitudes; GSP-Phot/GSP-Spec temperature and metallicity; FLAME ages, masses, radii, luminosities for a subset | 9,761 sources |
+| Hipparcos, new reduction [92], and the original 1997 catalogue (same archive) | astrometry and B−V for stars too bright for Gaia; HD numbers and MK spectral types | 2,541 stars |
+| NASA Exoplanet Archive, `pscomppars` [82] (TAP) | one row per planet: host temperature, mass, radius, [Fe/H], age, distance, spectral type; planet mass or minimum mass, radius, period, semi-major axis, eccentricity | 6,476 planets, 4,868 hosts |
 
-Licences: Gaia, Hipparcos, NASA and IAU data are free to reuse with acknowledgement; the importer
-writes those acknowledgements into `NOTICE`.
+SIMBAD was not reachable from the build machine; nothing depends on it. Licences and acknowledgements
+are in `NOTICE`.
 
-## 2. Pipeline: `python -m galactic.realstars build`
+## 2. Pipeline: `python -m galactic.realstars build` (built)
 
-A one-off, networked build step; generation itself never touches the network.
+A networked build step; generation itself never touches the network. Output (December 2026): 10,848
+stars and 6,455 planets in `data/real-stars.csv` and `data/real-planets.csv` (about 3 MB, committed),
+with `data/real-stars-report.md` listing coverage, every skipped object and every value dropped.
 
-1. Download the IAU-CSN, CNS5 and `PSCompPars` tables; look up Gaia DR3 and Hipparcos records for
-   every star they name (by Gaia source ID where given, else HIP, else a cone search on position).
-2. Cross-match into one row per star. Identity priority: Gaia DR3 ID, HIP, HD, catalogue name.
-3. For each field keep the value, its uncertainty and its source; never mix two sources in one field.
-4. Write `data/real-stars.csv` (stars) and `data/real-planets.csv` (planets), sorted and versioned,
-   with a header naming the source releases and the download date. Expected size about 1 MB; both
-   files are committed so a clone generates offline.
-5. Missing values stay empty in the table; the generator fills them (section 5) and marks them
-   estimated, the same way catalog bodies do.
+1. Download the five sources. Each stage is saved to `data/real-stars-sources.json.gz` (not committed)
+   as it finishes, so a build interrupted by an archive outage resumes; `remerge` redoes steps 2–4
+   offline from it.
+2. Cross-match into one row per star by Gaia DR3 ID, else HIP, else archive host name, else CNS5 ID.
+   IAU names without a HIP number are matched by position: the brightest Hipparcos star within 30″
+   (naked-eye stars), else the brightest Gaia source within 3″. Names carrying their own HIP number
+   are matched first, so a companion matched by position (Siwarha beside Betelgeuse, Heka beside
+   Meissa) becomes `HIP n B` instead of taking the catalogued star's code.
+3. Choose each field from one source and record which (`*_src`):
+   - Distance: Gaia DR3 parallax at ≥ 10σ; CNS5's curated value (within 25 pc); Hipparcos at ≥ 10σ;
+     the archive's `sy_dist`; else the most precise parallax at ≥ 3σ, marked "(low precision)" (the
+     distant supergiants: Betelgeuse, Deneb, Antares). `distance_error_pc` carries the uncertainty.
+     Companions within 60″ whose distances agree within twice the larger uncertainty share the more
+     precise one (α Centauri B takes A's); companions that disagree keep their own (Sirius A and B).
+   - Temperature and metallicity: Gaia GSP-Spec, then GSP-Phot, then the archive.
+   - Age, mass, radius, luminosity: the archive, then Gaia FLAME (age FLAME first).
+   - Spectral type: the archive, then the original Hipparcos catalogue, then Gaia's ESP-HS class.
+   - B−V (Hipparcos; 0 means missing) and the Gaia G magnitude are kept as measured colour and
+     brightness, for deriving a temperature where none survives.
+4. Reconcile: spectral type, temperature and colour are placed on one scale (O0 = 0, B0 = 1, …;
+   temperatures log-interpolated within each class, colours through Ballesteros (2012) [94]). A
+   spectral type more than one class from its B−V colour is dropped (composites: Capella's "M1 comp",
+   Almach's companion type); giants get 1.5 classes towards the red, and colours bluer than B−V 0.3 or
+   of variable stars are not used. A Gaia temperature more than one class from the spectral type (or
+   colour) is dropped: GSP-Phot fails for bright, giant and hot stars (Aljanah, a K0 giant, at 3,269 K).
+5. Missing values stay empty; phase 2 fills them and marks them estimated.
 
-Field rules:
-- Position: Gaia DR3 parallax where `parallax_over_error ≥ 10`, else Hipparcos, else the archive's
-  `sy_dist`. Stars with no distance are skipped and listed in the build report.
-- Temperature, metallicity: GSP-Spec, then GSP-Phot, then the archive's host values.
-- Age: FLAME, then the archive's host age, else empty (drawn later). Ages are the weakest field.
-- Spectral type: the MK type from the archive or CNS5 where given; otherwise derived from
-  temperature with the existing class floors.
+Coverage: 660 of the 675 IAU names (the rest are nebulae, protostars, pulsars and three stars with no
+parallax at 3σ); temperature for 74% of stars, spectral type for 88%, age for 43%.
+
+A bulk check with TypeSafe's Jev (one yes/no judgment per named star, 4 s for all 660) separated
+deliberately corrupted records (0.02–0.05) from correct ones (~0.5) but cannot confirm obscure stars; it
+found the temperature, spectral-type and companion-distance problems that step 4 and the distance rules
+now handle.
 
 ## 3. Coordinates
 
@@ -101,8 +120,10 @@ Pole.
 - **Filled-in planets**: the generator draws its usual architecture, then keeps only generated
   planets whose orbits stay at least 10 mutual Hill radii from every known planet's. Known planets are
   a biased sample (short periods, high masses); this fills the long-period and low-mass gaps.
-- **Missing star values** are drawn the way generated stars draw them: metallicity from the radial
-  gradient [10, 11], age uniform over the disk age, and marked estimated.
+- **Missing star values**: temperature from the spectral type, else the B−V colour [94], else the
+  absolute G magnitude (G and distance) on the main sequence; mass, radius and luminosity from the
+  temperature and luminosity class; metallicity from the radial gradient [10, 11] and age uniform
+  over the disk age as generated stars draw them. All marked estimated.
 - **Not yet modelled** (first version, in TODO.md): multiple stars (each component is its own
   system), engulfment of inner planets by giants, white-dwarf planetary systems.
 
@@ -118,15 +139,15 @@ Pole.
 
 - **Neighbourhood census**: inside 25 pc, star counts by spectral class equal CNS5's, and the
   generated density at 25–50 pc matches CNS5's 0.080 stars pc⁻³ within Poisson noise.
-- **Coordinates**: Sirius, Betelgeuse and α Centauri land within 0.1 pc of their textbook galactocentric
-  positions; the build fails otherwise.
+- **Coordinates**: `tests/test_realstars.py` places Sirius, Betelgeuse, α Centauri A, Sgr A* and the
+  Galactic Centre at their published Galactic coordinates within 0.01°, and checks the frame's axes.
 - **Real-planet exam** (alongside the Sol exam): every known planet is reproduced within the archive's
   uncertainties; report the share of RV planets whose drawn true mass moved them to another type.
 
 ## 8. Phases
 
-1. **Data**: the pipeline, the two CSVs, the build report, NOTICE credits, the coordinate check. No
-   generator change.
+1. **Data** (built): the pipeline, the two CSVs, the build report, NOTICE credits, the coordinate
+   tests. No generator change.
 2. **Stars**: `RealStar`, the 25 pc replacement and sector substitution, the density constant,
    galaxy chart and finder support. Atlas rebuild.
 3. **Planets**: known planets, true masses, filled-in planets, the real-planet exam. Atlas rebuild.

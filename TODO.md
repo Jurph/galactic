@@ -242,10 +242,11 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
 - **Stellar evolution on the main sequence:** luminosity is the zero-age value; the young Sun was ~30%
   fainter (faint young Sun), which matters for habitability over time.
 - **Binaries:** see "Binary and multiple stars"; the star layer makes singles only.
-- **Real stars** (planned in [REAL-STARS.md](REAL-STARS.md), four phases): named stars, exoplanet hosts and
-  the 25 pc census at their real positions, replacing generated stars near Sol. Until then catalog
-  systems (Sol, TRAPPIST-1 …) sit at their XML coordinates outside the sectors, so a sector search
-  around Sol finds procedural neighbours, not the real ones.
+- **Real stars** ([REAL-STARS.md](REAL-STARS.md), four phases): named stars, exoplanet hosts and the
+  25 pc census at their real positions, replacing generated stars near Sol. Phase 1 (data) is built:
+  `data/real-stars.csv` (10,848 stars) and `data/real-planets.csv` (6,455 planets). Next, phase 2
+  (stars in the generator). Until then catalog systems (Sol, TRAPPIST-1 …) sit at their XML
+  coordinates outside the sectors, so a sector search around Sol finds procedural neighbours.
 - **"interesting":** feature tokens print raw (`planet:SI:N2`); give them readable labels. Surprise is
   measured against the 300 systems nearest the Sun; a search far away should use a local baseline.
 - **Free-text search** ("a cold world with lava lakes") onto the same filters; more presets.

@@ -119,6 +119,7 @@ All run from the project folder with `uv run python -m galactic.<tool>`.
 | `galactic.exam [--draws 200] [--out report.md]` | The **Sol exam**: generates each Solar System planet and major moon from scratch many times and grades how often the result resembles the real body. The committed report is `reports/sol-exam.md`. |
 | `galactic.export prototypes/bodies.js` | Regenerates the bundled example systems used by the pages when opened as files. |
 | `galactic.rebuild` | Brings the atlas up to date after a change to the physics (below). |
+| `galactic.realstars build` / `remerge` | Downloads the real-star sources (IAU names, CNS5, Gaia DR3, Hipparcos, NASA Exoplanet Archive; about 20 minutes, needs the network) and writes `data/real-stars.csv`, `data/real-planets.csv` and `data/real-stars-report.md`. `remerge` redoes the merge offline from the last download. See [`REAL-STARS.md`](REAL-STARS.md). |
 
 Tests: `uv run --group dev pytest -q`.
 
