@@ -30,6 +30,15 @@ Source research for the two below, with verified DOIs and quotes, is in `docs/re
   metallicity dependence for cold giants, and remnant survivors (Robert et al. bounds transiting systems
   around polluted white dwarfs, not all survivors).
 
+## Planetary dynamics
+
+- **Check dynamical stability of generated eccentric systems** (GENERATION §4.8). Distinguish
+  overlapping orbital ranges from actual close encounters; account for planet masses, orbital
+  geometry, and how long the system has had to evolve. Determine which systems stay stable and
+  which produce collisions, gravitational scattering into tighter or wider orbits (or ejection),
+  or tidal disruption. If a body is disrupted, distinguish bound debris that could form a belt
+  from debris that accretes or escapes.
+
 ## Rings
 
 Modeled in `history.py` and drawn in sandbox v2: rings fall out of events (stripped mantle of a lost
