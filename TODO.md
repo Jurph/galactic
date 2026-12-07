@@ -1,7 +1,8 @@
 # TODO
 
 Feature work and engineering. Open questions about the scientific basis of a generation step (which
-observation or source should set a value) live in [SCIENCE-TODO.md](SCIENCE-TODO.md).
+observation or source should set a value) live in [SCIENCE-TODO.md](SCIENCE-TODO.md); candidate priors
+that no source states and that must be derived or modeled live in [MODELING-TODO.md](MODELING-TODO.md).
 
 ## Rings
 
