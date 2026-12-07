@@ -151,8 +151,9 @@ Solar System anchor; record which it is when citing.
   material?* [6.7.2]
 - We generate dry-world basin fraction at 0.1–0.4 and relief scaling as g^−0.35. We need to know *What
   is the true observed ratio of lowland area to total area, and of relief to gravity?* [6.7.3]
-- We generate twilight width with a six-scale-height scattering cap. We need to know *What is the true
-  observed ratio of twilight width to atmospheric scale height?* [6.8]
+- Twilight uses exact spherical geometry for an assumed scattering height capped at six scale
+  heights. What scattering height or optical-depth criterion reproduces measured twilight brightness
+  for a given atmosphere and wavelength? [6.8]
 
 ## Satellites, rings and moons (§7–8)
 

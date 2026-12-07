@@ -30,6 +30,14 @@ TEXTBOOK_SURFACE_TEMPERATURE_K = {
     "Jupiter": 165, "Saturn": 134, "Uranus": 76, "Neptune": 72,
 }
 
+# Bolometric Bond albedos, not the catalog's unlabeled values. Sources: GENERATION §10.2.
+TEXTBOOK_BOND_ALBEDO = {
+    "Mercury": 0.068, "Venus": 0.77, "Earth": 0.294, "Mars": 0.250,
+    "Jupiter": 0.503, "Saturn": 0.41, "Uranus": 0.300, "Neptune": 0.290,
+    "Luna": 0.11, "Io": 0.52, "Europa": 0.55, "Ganymede": 0.32, "Callisto": 0.20,
+    "Titan": 0.265, "Enceladus": 0.76,
+}
+
 # Largest impact basin with relief, as a fraction of the body's diameter. Caloris 1550 km; Mead 270 km;
 # Vredefort ~300 km; Utopia 3300 km (buried, but a basin; Hellas 2300); South Pole–Aitken 2500 km; Io none;
 # Tyre 140 km; Gilgamesh 585 km (older ones are palimpsests); Valhalla's rings 3800 km; Menrva 425 km;
@@ -138,10 +146,11 @@ def _grade_common(real: Body, draws: list[Body], closed_book: bool) -> list[Grad
         grade_numeric("mass_kg", real.mass_kg, [d.mass_kg for d in draws]),
         grade_numeric("radius_km", real.radius_km, [d.radius_km for d in draws]),
         grade_numeric("density_kg_m3", real.density_kg_m3, [d.density_kg_m3 for d in draws]),
-        grade_numeric("albedo", real.albedo, [d.albedo for d in draws]),
         grade_category("atmosphere", real.atmosphere.kind, [d.atmosphere.kind for d in draws]),
         grade_numeric("pressure_bar", real.atmosphere.surface_pressure_bar, [d.atmosphere.surface_pressure_bar for d in draws]),
     ]
+    if (textbook_a := TEXTBOOK_BOND_ALBEDO.get(real.name)) is not None:
+        grades.append(grade_numeric("bond_albedo", textbook_a, [d.albedo for d in draws]))
     if (textbook_t := TEXTBOOK_SURFACE_TEMPERATURE_K.get(real.name)) is not None:
         grades.append(grade_numeric("surface_temp_k", textbook_t, [d.climate.surface_temperature_k for d in draws]))
     if real.surface is not None:
@@ -252,7 +261,9 @@ def report(results: list[Result], draws: int) -> str:
     lines = [f"# Sol exam ({draws} draws per body)", "",
              "Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, "
              "mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). "
-             "Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.", "",
+             "Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.",
+             "Albedo grades use bolometric Bond albedo, not catalog brightness. Triton's grade is omitted "
+             "because published Bond estimates disagree substantially.", "",
              "| Body | Open book | Closed book | Misses (open book) |", "|---|---|---|---|"]
     by_name: dict[str, dict[bool, Result]] = {}
     for r in results:

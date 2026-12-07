@@ -262,6 +262,6 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 - **Lowland fraction/relief [6.7.3]** → `surface.basin_fraction` (0 downstream)
   - partial: «require datum/threshold and include tectonics, erosion, lithosphere» (1.7, best Smith et al. 1999)
 
-- **Twilight width [6.8]** → `illumination.terminator_width` (0 downstream)
+- **Twilight scattering height [6.8]** → `illumination.terminator_width`; spherical geometry is implemented.
   - unsupported: «No observed six-H law» (1.0, best aa.usno.navy.mil/faq/RST_defs)
   - unsupported: «radiative-transfer solution preferred. Heuristic `z≈N H`, N~4–8, with angular geometry and aerosols explicit» (1.3, best Ugolnikov & Maslov 2017)

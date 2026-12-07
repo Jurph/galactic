@@ -79,15 +79,16 @@ def irradiance_w_m2(star: Star, distance_au: float) -> float:
 
 
 def star_angular_diameter_deg(star: Star, distance_au: float) -> float:
-    return math.degrees(2 * math.atan(star.radius_km / (distance_au * AU_KM)))
+    return math.degrees(2 * math.asin(star.radius_km / (distance_au * AU_KM)))
 
 
 def terminator_width_deg(star_diameter_deg: float, atmosphere: Atmosphere, radius_km: float) -> float:
-    """Penumbra from the stellar disc plus twilight from scattering in the atmosphere."""
+    """Dark-side reach of the stellar limb plus the dip to a spherical scattering layer."""
     twilight = 0.0
     if atmosphere.present and atmosphere.scale_height_km > 0:
-        scattering_heights = min(math.log1p(10 * atmosphere.surface_pressure_bar), 6.0)
-        twilight = math.degrees(math.sqrt(2 * atmosphere.scale_height_km * scattering_heights / radius_km))
+        height_km = atmosphere.scale_height_km * min(math.log1p(10 * atmosphere.surface_pressure_bar), 6.0)
+        # Equivalent to acos(R / (R + h)), without rounding away very thin layers.
+        twilight = math.degrees(2 * math.asin(math.sqrt(height_km / (2 * (radius_km + height_km)))))
     return star_diameter_deg / 2 + twilight
 
 

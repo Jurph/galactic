@@ -595,8 +595,10 @@ multipliers]`.
 `[TODO - find source for the dry basin fraction and relief scaling]`.
 
 6.8 **Illumination** (`orbits.py`): irradiance `L·3.828×10²⁶ W/(4πa²)` and Earth ratio [81]; stellar
-angular diameter `2·atan(R★/a)`; terminator width = half the stellar disc + twilight
-`√(2H·min(ln(1 + 10P), 6)/R)` rad [87]; planetshine (moons) `A_p·(R_p/a)²·⅔` (Lambert sphere [87]);
+angular diameter `2·asin(R★/a)`; dark-side terminator width = stellar angular radius plus the
+spherical horizon dip `acos(R/(R + h))`, where `h = H·min(ln(1 + 10P), 6)` is the heuristic scattering
+height. Airless bodies have no scattering layer. This is geometric reach, not a radiative-transfer
+prediction. Planetshine (moons) `A_p·(R_p/a)²·⅔` (Lambert sphere [87]);
 subsolar latitude at epoch `asin(sin ε·cos(λ★ − λ_pole))`, λ★ = heliocentric longitude + 180°.
 `[TODO - find source for the twilight scattering-height cap]`.
 
@@ -702,11 +704,31 @@ Rings are catalog values for Saturn (with Cassini Division and Encke Gap), Jupit
 Moon draws roll a fresh parent history and satellite plan and build the planned moon nearest the real
 orbit.
 
-10.2 Each draw is scored on mass, radius, density, albedo, atmosphere kind, pressure and largest live
-basin; planets also on temperature, rotation, tilt, major-moon count, largest-moon share, moon/planet
+10.2 Each draw is scored on mass, radius, density, atmosphere kind, pressure and largest live
+basin; where a yardstick is available it also gets a bolometric Bond albedo grade. Planets are also
+graded on temperature, rotation, tilt, major-moon count, largest-moon share, moon/planet
 mass ratio, massive rings and retrograde majors. Planet temperature references come from NASA fact
 sheets [81]. Moon temperatures are excluded: the nominal climate temperature (`surface_temperature_k`,
 §6.4) is not comparable to the heterogeneous observational temperature yardsticks.
+
+The albedo grade compares the fraction of incident sunlight reflected in all directions and
+wavelengths. It does not use the XML catalog's unlabeled albedos or change the catalog or generator's
+albedo model. Values come from the [NASA fact sheets][fact] for Mercury, Venus, Earth, Mars, Uranus,
+Neptune and Luna, and from Cassini-era measurements for [Jupiter][jba], [Saturn][sba], [Titan][tba]
+(2017), and [Enceladus][eba]. Io uses [Simonelli et al. (2001)][iba]; Europa, Ganymede and Callisto
+use bolometric values compiled in the [Cassini CIRS final report][cirs]. Triton is not graded:
+[Nelson et al.][triton-nelson] estimated about 0.65 from Voyager data, while
+[Hillier et al.][triton-hillier] found 0.85 ± 0.05 with a different photometric model.
+
+[fact]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/
+[jba]: https://doi.org/10.1038/s41467-018-06107-2
+[sba]: https://doi.org/10.1038/s41467-024-48969-9
+[tba]: https://doi.org/10.1029/2021GL095356
+[eba]: https://doi.org/10.1016/j.icarus.2023.115429
+[iba]: https://doi.org/10.1029/2000JE001350
+[cirs]: https://pds-rings.seti.org/cassini/report/Cassini%20Final%20Report%20-%20Volume%201%20-%20CIRS.pdf#page=102
+[triton-nelson]: https://doi.org/10.1029/GL017i010p01761
+[triton-hillier]: https://doi.org/10.1029/91JA01736
 
 10.3 Numeric grades are the real value's percentile in the ensemble: ok within 5–95%, edge within
 1–99%, else miss. Categorical grades: ok if ≥ 25% of draws match, edge ≥ 5%. "Likeness" counts

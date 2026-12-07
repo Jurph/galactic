@@ -1,6 +1,7 @@
 """Contracts for the generation cascade: physics in, the world's whole character out."""
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -9,6 +10,7 @@ from galactic.climate import (
     _SEASONS, daily_insolation, temperature_profiles, water_boiling_point_k,
 )
 from galactic.generate import generate_system
+from galactic.orbits import AU_KM, star_angular_diameter_deg, terminator_width_deg
 
 
 @pytest.fixture(scope="module")
@@ -111,3 +113,17 @@ def test_catalog_values_are_kept_and_only_gaps_are_estimated(catalog):
     assert earth.mass_kg == pytest.approx(5.972e24)
     assert "mass_kg" not in earth.estimated and "pole_longitude_deg" in earth.estimated
     assert earth.source == "catalog"
+
+
+def test_nearby_stellar_disc_uses_the_tangent_to_the_sphere(catalog):
+    sun = next(s.star for s in catalog if s.name == "Sol System")
+    assert star_angular_diameter_deg(sun, 2 * sun.radius_km / AU_KM) == pytest.approx(60)
+
+
+def test_twilight_depends_on_horizon_dip_not_planar_approximation(catalog):
+    airless = find_body(catalog, "Luna").atmosphere
+    air = find_body(catalog, "Earth").atmosphere
+    thick = replace(air, surface_pressure_bar=100, scale_height_km=100)
+    # At the pressure cap, the scattering layer is 600 km up over a 600 km radius.
+    assert terminator_width_deg(2, thick, 600) == pytest.approx(61)
+    assert terminator_width_deg(2, airless, 600) == pytest.approx(1)

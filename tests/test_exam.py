@@ -16,11 +16,13 @@ def sol():
 
 
 @pytest.mark.parametrize("name", ["Venus", "Mars", "Jupiter", "Uranus"])
-def test_planet_made_from_star_distance_and_type_brackets_the_real_one(sol, name):
+def test_planet_made_from_star_distance_and_type_brackets_non_albedo_properties(sol, name):
     real = find_body((sol,), name)
     result = exam_planet(real, sol.star, sol.age_years, DRAWS, closed_book=False)
-    assert [g.prop for g in result.grades if g.verdict == "miss"] == []
+    assert [g.prop for g in result.grades if g.verdict == "miss" and g.prop != "bond_albedo"] == []
     assert any(g.prop == "surface_temp_k" for g in result.grades)
+    if name == "Uranus":
+        assert next(g for g in result.grades if g.prop == "bond_albedo").real == "0.3"
     assert result.likeness > 0
 
 
@@ -40,3 +42,11 @@ def test_temperature_affects_planet_likeness_but_not_moon_likeness(sol):
         body = find_body((sol,), name)
         hotter = replace(body, climate=replace(body.climate, surface_temperature_k=1000))
         assert resembles(body, hotter, closed_book=True) is expected
+
+
+@pytest.mark.parametrize(("name", "expected"), [("Ganymede", "0.32"), ("Triton", None)])
+def test_moon_albedo_grades_use_bond_measurements_or_are_omitted(sol, name, expected):
+    real = find_body((sol,), name)
+    parent = find_body((sol,), real.parent)
+    grades = exam_moon(real, parent, sol.star, sol.age_years, 2, closed_book=False).grades
+    assert [g.real for g in grades if g.prop.endswith("albedo")] == ([] if expected is None else [expected])
