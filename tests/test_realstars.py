@@ -185,9 +185,10 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
     catalog = list(known.values())
     fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
     assert fill_ins == sorted(fill_ins, key=lambda planet: planet.heliocentric_distance_au)
-    assert [planet.name for planet in fill_ins] == [
-        f"{proxima.display_name} generated {index}" for index in range(1, len(fill_ins) + 1)
-    ]
+    fill_in_letters = [planet.name.removeprefix(f"{proxima.display_name} ") for planet in fill_ins]
+    assert all(len(letter) == 1 and letter.islower() for letter in fill_in_letters)
+    assert set(fill_in_letters).isdisjoint({"b", "d"})
+    assert len({planet.name for planet in system.planets}) == len(system.planets)
     for fill_in in fill_ins:
         for planet in catalog:
             mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
@@ -195,6 +196,16 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
                 (fill_in.mass_kg + planet.mass_kg) / (3 * system.star.mass_kg)
             ) ** (1 / 3)
             assert abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) >= 10 * mutual_hill
+
+
+def test_real_star_fill_ins_use_the_normal_planet_names():
+    gj_820 = star_by_key("HIP 104214")
+    assert isinstance(gj_820, RealStar) and not gj_820.known_planets
+    system = generate_system_for(gj_820)
+    fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
+    assert [planet.name for planet in fill_ins] == [
+        f"{gj_820.display_name} {letter}" for letter in "bcdefghijklmnopqrstuvwxyz"[:len(fill_ins)]
+    ]
 
 
 def test_catalog_giants_and_white_dwarfs_keep_unusual_stellar_properties():

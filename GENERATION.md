@@ -189,8 +189,8 @@ periods; wider orbits use it unchanged. Catalog planets with unknown distances u
 would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer
 between stars [32].
 
-3.6 Procedural planets are named `b, c, d, …` in order of distance. Generated fill-ins around real
-stars use explicit `generated N` names so they cannot be mistaken for catalog planets or candidates.
+3.6 Procedural planets use the star name plus `b, c, d, …` in order of distance. Generated fill-ins
+around real stars use the same convention, skipping letters already assigned to catalog planets.
 
 ## 4. Planet draws (`generate.generate_planet`)
 

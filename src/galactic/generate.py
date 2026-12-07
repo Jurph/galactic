@@ -49,7 +49,7 @@ GAS_TYPES = frozenset({"GG", "IG"})
 COMPRESSED_SOLID_TYPES = frozenset({"SI", "TE", "SE", "CT"})
 MOON_ATMOSPHERE_CHANCE = {"O": 0.5, "T": 0.3}  # from solar's generate_moon_properties
 NO_ATMOSPHERE = Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
-PLANET_LETTERS = "bcdefghijklmnop"
+PLANET_LETTERS = "bcdefghijklmnopqrstuvwxyz"
 ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 # Bond albedo of global cloud decks: Venus 0.76 (sulfuric acid), Titan 0.22–0.27 (organic haze).
 CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
@@ -621,8 +621,10 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
         if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > stellar_surface_au
         and _clear_of_known(planet, known, star)
     ), key=lambda planet: planet.heliocentric_distance_au)
-    fill_ins = [_rename_generated_planet(planet, f"{record.display_name} generated {index}")
-                for index, planet in enumerate(fill_ins, 1)]
+    known_letters = {planet.name.rpartition(" ")[2] for planet in known}
+    available_letters = (letter for letter in PLANET_LETTERS if letter not in known_letters)
+    fill_ins = [_rename_generated_planet(planet, f"{record.display_name} {next(available_letters)}")
+                for planet in fill_ins]
     planets = tuple(sorted((*known, *fill_ins), key=lambda planet: planet.heliocentric_distance_au))
     return replace(generated, name=record.display_name, planets=planets)
 
