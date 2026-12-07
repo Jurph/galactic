@@ -33,8 +33,8 @@
   }
   const thalassa = body(hannoverSystem, 'GX 827-3+4-52 g II');
   const thalassaBrief = systemBrief(thalassa, hannoverSystem.system);
-  if (!thalassaBrief.includes('<td>Surface expression</td>') || !thalassaBrief.includes('sulfur deposits')) {
-    throw Error('Thalassa: visual sulfur expression is presented as bulk or dissolved composition');
+  if (!thalassaBrief.includes('<td>Materials</td>') || !thalassaBrief.includes('sulfur deposits')) {
+    throw Error('Thalassa: sulfur surface material is not labeled as deposits');
   }
   const siderealHours = hannover.spin.rotation_period_hours;
   const orbitHours = hannover.orbit.period_days * 24;

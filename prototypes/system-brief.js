@@ -142,7 +142,7 @@ function systemBrief(b, system) {
     ['Orbit', `${briefNumber(b.heliocentric_distance_au)} AU from ${starName}${b.parent ? ` · ${km(b.orbit.semi_major_axis_km)} from ${parentName}` : ''}`],
   ]);
   if (s) html += briefSection('Surface survey', [
-    ['Surface expression', Object.entries(s.materials).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k === 'sulfur' ? 'sulfur deposits' : k.replaceAll('_', ' ')} ${percent(v)}`).join(' · ')],
+    ['Materials', Object.entries(s.materials).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k === 'sulfur' ? 'sulfur deposits' : k.replaceAll('_', ' ')} ${percent(v)}`).join(' · ')],
     ['Cratering', craterAbundance(s.crater_density)],
     basinSummary(s.basins) ? ['Large basins', basinSummary(s.basins)] : null,
     ['Surface renewal', s.resurfacing > 0.5 ? 'Active resurfacing' : s.resurfacing > 0.1 ? 'Some resurfacing' : 'Ancient, stable surface'],
