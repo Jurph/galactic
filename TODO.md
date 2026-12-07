@@ -4,6 +4,46 @@ Feature work and engineering. Open questions about the scientific basis of a gen
 observation or source should set a value) live in [SCIENCE-TODO.md](SCIENCE-TODO.md); candidate priors
 that no source states and that must be derived or modeled live in [MODELING-TODO.md](MODELING-TODO.md).
 
+## Critical science fixes
+
+The six largest-cascade items in [MODELING-TODO.md](MODELING-TODO.md) (Critical: 100+ generated values
+downstream), collapsed into five changes. Each replaces an assumed number with one derived in code from
+a published measurement. **Done when**, for each: the change is tested; its GENERATION.md step cites the
+source (new numbers in [bibliography.md](bibliography.md)) and drops its `[TODO - find source …]` marker;
+its SCIENCE-TODO.md entry and MODELING-TODO.md items are deleted; README.md is updated wherever it
+describes the old behaviour; and the atlas/catalog regressions (`galactic.exam`, Sol exam) are re-run and
+any shifted yardsticks noted in reports/sol-exam.md.
+
+- **Planet population from occurrence rates** ([4.1.1], [4.2]; GENERATION §4.1–4.2;
+  `procgen.PLANET_TYPE_WEIGHTS_BY_DISTANCE`, `generate.generate_planet` mass draw). Stop drawing type from
+  fixed per-zone weights and mass log-uniformly within the type. Instead draw radius and orbital period
+  from a published, completeness-corrected occurrence grid that depends on the host star (candidates:
+  Mulders et al. 2015, Bryson et al. 2021 for instellation, Hardegree-Ullman et al. 2019 for mid-M;
+  pick the grid and record its range), derive mass from radius with Chen & Kipping 2017's Forecaster
+  relation and its scatter, then classify type from radius/mass. Occurrence's inner drop (inside ~10 d,
+  scaling with M★^1/3, Mulders 2015) also bears on [3.3]. Giants beyond the grid's period range need the
+  outer-giant draw in the next item.
+- **Who has planets, and how many** ([3.2], [2.4.6]; GENERATION §3.2; `generate.generate_system_around`).
+  Replace `randint(1, 6)` / `randint(3, 9)` (every star has planets) with two draws: whether the star has
+  Kepler-like planets, by T_eff, then multiplicity — ~75% and ~2.8 below 5000 K, ~35% and ~1.8 above
+  6500 K (Yang, Xie & Zhou 2020). Add outer giants as a separate draw from a giant-occurrence source
+  (Johnson et al. 2010 vs. stellar mass and metallicity; full text in `..\solar\bibliography`). Decide
+  remnant hosts ([2.4.6]) here: currently zero planets, with no source behind zero.
+- **Orbit spacing from observed period ratios** ([3.4]; GENERATION §3.4; `generate.generate_system_around`
+  spacing and the `catalog.py` fallback). Replace distance × `U(1.4, 2.2)` (period ratios 1.66–3.26) with
+  period ratios drawn from Steffen & Hwang 2015's debiased adjacent-pair distribution (excess near 2.2,
+  resonance features, power law −1.26 ± 0.05 beyond ~2.5), converted with a ∝ P^(2/3).
+- **Galaxy density profile fitted, not tuned** ([1.1]; GENERATION §1; `galaxy.MILKY_WAY.bulge_weight`,
+  `disk_edge_kpc`, `stars.py` empty-beyond-edge rule). Fit `bulge_weight` in code so that integrating
+  `stellar_profile` reproduces a published bulge and disk stellar mass (McMillan 2017's mass model; extract
+  the numbers from its full text). Replace the hard 20 kpc edge with a measured outer break and scale
+  length (Chrobáková et al. 2020, López-Corredoira et al. 2018: disk stars beyond 25 kpc); the
+  `draw_setting` radius clamp follows.
+- **Upper end of the IMF** ([2.3.3]; GENERATION §2.3.3; `stars.KROUPA_HIGH`, `procgen.STAR_TYPE_MASS_RANGES`).
+  Raise the 120 M☉ cutoff to a limit consistent with observed 165–320 M☉ stars in R136 (Crowther et al.
+  2010) and a universal upper end (Jung et al. 2023); keep the Kroupa 2001 field slope. Check what consumes
+  star mass above 120 M☉ (lifetimes, remnants, luminosity tables) before raising it.
+
 ## Rings
 
 Modeled in `history.py` and drawn in sandbox v2: rings fall out of events (stripped mantle of a lost
