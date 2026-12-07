@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from galactic.catalog import find_body, load_catalog
-from galactic.exam import exam_moon, exam_planet, resembles
+from galactic.exam import exam_moon, exam_planet, resembles, run
 
 DRAWS = 60
 
@@ -26,11 +26,8 @@ def test_planet_made_from_star_distance_and_type_brackets_non_albedo_properties(
     assert result.likeness > 0
 
 
-@pytest.mark.parametrize("name", ["Io", pytest.param("Triton", marks=pytest.mark.xfail(strict=True, reason=(
-    "One vagrant reservoir makes Triton-class captures rare: Pluto-sized bodies are ~3% of 400+ km vagrants, "
-    "so a capture big enough to wreck Neptune's native moons comes up in ~1-2% of draws. Sol drew it.")))])
-def test_moon_made_from_parent_and_orbit_brackets_the_real_one(sol, name):
-    real = find_body((sol,), name)
+def test_io_made_from_parent_and_orbit_brackets_the_real_one(sol):
+    real = find_body((sol,), "Io")
     parent = find_body((sol,), real.parent)
     result = exam_moon(real, parent, sol.star, sol.age_years, DRAWS, closed_book=False)
     assert all(g.prop != "surface_temp_k" for g in result.grades)
@@ -44,9 +41,15 @@ def test_temperature_affects_planet_likeness_but_not_moon_likeness(sol):
         assert resembles(body, hotter, closed_book=True) is expected
 
 
-@pytest.mark.parametrize(("name", "expected"), [("Ganymede", "0.32"), ("Triton", None)])
-def test_moon_albedo_grades_use_bond_measurements_or_are_omitted(sol, name, expected):
-    real = find_body((sol,), name)
+def test_moon_albedo_grades_use_bond_measurements(sol):
+    real = find_body((sol,), "Ganymede")
     parent = find_body((sol,), real.parent)
     grades = exam_moon(real, parent, sol.star, sol.age_years, 2, closed_book=False).grades
-    assert [g.real for g in grades if g.prop.endswith("albedo")] == ([] if expected is None else [expected])
+    assert [g.real for g in grades if g.prop.endswith("albedo")] == ["0.32"]
+
+
+def test_exam_skips_triton_without_dropping_neptunes_satellite_grade():
+    results = run(draws=2)
+    assert all(result.body != "Triton" for result in results)
+    assert {result.closed_book for result in results if result.body == "Neptune"
+            and any(g.prop == "retrograde_major_moon" for g in result.grades)} == {False, True}

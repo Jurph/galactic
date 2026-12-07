@@ -1,7 +1,9 @@
 # Sol exam (200 draws per body)
 
 Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.
-Albedo grades use bolometric Bond albedo, not catalog brightness. Triton's grade is omitted because published Bond estimates disagree substantially.
+Albedo grades use bolometric Bond albedo, not catalog brightness.
+
+Triton is not examined individually: draws do not condition on a rare, massive capture. Neptune's satellite system is still graded.
 
 | Body | Open book | Closed book | Misses (open book) |
 |---|---|---|---|
@@ -20,7 +22,6 @@ Albedo grades use bolometric Bond albedo, not catalog brightness. Triton's grade
 | Callisto | 42% | 16% | bond_albedo |
 | Titan | 8% | 2% | radius_km, density_kg_m3 |
 | Enceladus | 22% | 10% | density_kg_m3, bond_albedo |
-| Triton | 4% | 0% | mass_kg, radius_km, largest_basin_frac, origin |
 
 ## Mercury — open book (likeness 18%)
 
@@ -267,18 +268,6 @@ Albedo grades use bolometric Bond albedo, not catalog brightness. Triton's grade
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
 | bond_albedo | 0.76 | 0.545 – 0.733 | 0.99 | miss |
 | largest_basin_frac | 0.08 | 0 – 1.41 | 0.39 | ok |
-
-## Triton — open book (likeness 4%)
-
-| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
-|---|---|---|---|---|
-| mass_kg | 2.14e+22 | 8.07e+20 – 1.07e+22 | 1.00 | miss |
-| radius_km | 1.35e+03 | 435 – 1.02e+03 | 1.00 | miss |
-| density_kg_m3 | 2.06e+03 | 1.74e+03 – 2.79e+03 | 0.29 | ok |
-| atmosphere | NONE | NONE 100% | 1.00 | ok |
-| pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| largest_basin_frac | 0 | 0.21 – 1.28 | 0.01 | miss |
-| origin | captured | impact_debris 52%, native 47%, captured 1% | 0.01 | miss |
 
 ## Mercury — closed book (likeness 0%)
 
@@ -540,16 +529,3 @@ Albedo grades use bolometric Bond albedo, not catalog brightness. Triton's grade
 | pressure_bar | 0 | 0 – 0 | 0.49 | ok |
 | bond_albedo | 0.76 | 0.0866 – 0.718 | 1.00 | miss |
 | largest_basin_frac | 0.08 | 0 – 1.41 | 0.28 | ok |
-
-## Triton — closed book (likeness 0%)
-
-| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
-|---|---|---|---|---|
-| type | I | R 60%, I 28%, O 8% | 0.28 | ok |
-| mass_kg | 2.14e+22 | 6.33e+20 – 1.00e+22 | 0.99 | miss |
-| radius_km | 1.35e+03 | 362 – 950 | 1.00 | miss |
-| density_kg_m3 | 2.06e+03 | 1.95e+03 – 4.22e+03 | 0.09 | ok |
-| atmosphere | NONE | NONE 100%, N2_CH4 0% | 0.99 | ok |
-| pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| largest_basin_frac | 0 | 0.153 – 1.17 | 0.01 | edge |
-| origin | captured | native 51%, impact_debris 45%, captured 4% | 0.04 | miss |

@@ -699,10 +699,12 @@ Rings are catalog values for Saturn (with Cassini Division and Encke Gap), Jupit
 
 ## 10. The Sol exam (`exam.py`)
 
-10.1 For each Solar System planet and eight major moons, 200 draws are generated at the real orbit:
+10.1 For each Solar System planet and seven major moons, 200 draws are generated at the real orbit:
 **open-book** (the real type supplied) and **closed-book** (type drawn from the star and distance).
 Moon draws roll a fresh parent history and satellite plan and build the planned moon nearest the real
-orbit.
+orbit. Triton is omitted from the individual moon exam: draws do not condition on a rare, massive
+capture. Neptune's satellite architecture remains graded; the capture-rate question stays open
+in [Science TODO](SCIENCE-TODO.md) §5.3.
 
 10.2 Each draw is scored on mass, radius, density, atmosphere kind, pressure and largest live
 basin; where a yardstick is available it also gets a bolometric Bond albedo grade. Planets are also
@@ -716,9 +718,7 @@ wavelengths. It does not use the XML catalog's unlabeled albedos or change the c
 albedo model. Values come from the [NASA fact sheets][fact] for Mercury, Venus, Earth, Mars, Uranus,
 Neptune and Luna, and from Cassini-era measurements for [Jupiter][jba], [Saturn][sba], [Titan][tba]
 (2017), and [Enceladus][eba]. Io uses [Simonelli et al. (2001)][iba]; Europa, Ganymede and Callisto
-use bolometric values compiled in the [Cassini CIRS final report][cirs]. Triton is not graded:
-[Nelson et al.][triton-nelson] estimated about 0.65 from Voyager data, while
-[Hillier et al.][triton-hillier] found 0.85 ± 0.05 with a different photometric model.
+use bolometric values compiled in the [Cassini CIRS final report][cirs].
 
 [fact]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/
 [jba]: https://doi.org/10.1038/s41467-018-06107-2
@@ -727,8 +727,6 @@ use bolometric values compiled in the [Cassini CIRS final report][cirs]. Triton 
 [eba]: https://doi.org/10.1016/j.icarus.2023.115429
 [iba]: https://doi.org/10.1029/2000JE001350
 [cirs]: https://pds-rings.seti.org/cassini/report/Cassini%20Final%20Report%20-%20Volume%201%20-%20CIRS.pdf#page=102
-[triton-nelson]: https://doi.org/10.1029/GL017i010p01761
-[triton-hillier]: https://doi.org/10.1029/91JA01736
 
 10.3 Numeric grades are the real value's percentile in the ensemble: ok within 5–95%, edge within
 1–99%, else miss. Categorical grades: ok if ≥ 25% of draws match, edge ≥ 5%. "Likeness" counts

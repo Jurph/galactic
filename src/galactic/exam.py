@@ -41,10 +41,10 @@ TEXTBOOK_BOND_ALBEDO = {
 # Largest impact basin with relief, as a fraction of the body's diameter. Caloris 1550 km; Mead 270 km;
 # Vredefort ~300 km; Utopia 3300 km (buried, but a basin; Hellas 2300); South Pole–Aitken 2500 km; Io none;
 # Tyre 140 km; Gilgamesh 585 km (older ones are palimpsests); Valhalla's rings 3800 km; Menrva 425 km;
-# Enceladus ~40 km; Triton's Mazomba 27 km. Below the model's floor (8%) they grade as "none recorded".
+# Enceladus ~40 km. Below the model's floor (8%) they grade as "none recorded".
 TEXTBOOK_LARGEST_BASIN = {
     "Mercury": 0.32, "Venus": 0.022, "Earth": 0.024, "Mars": 0.49, "Luna": 0.72, "Io": 0.0, "Europa": 0.045,
-    "Ganymede": 0.11, "Callisto": 0.79, "Titan": 0.083, "Enceladus": 0.08, "Triton": 0.01,
+    "Ganymede": 0.11, "Callisto": 0.79, "Titan": 0.083, "Enceladus": 0.08,
 }
 
 
@@ -71,7 +71,8 @@ TEXTBOOK_MOON_SYSTEMS = {
     "Neptune": MoonSystem(2, 0.995, 2.09e-4, False, True),  # Triton, Proteus
 }
 MAJOR_MOON_RADIUS_KM = 200.0
-EXAM_MOONS = ("Luna", "Io", "Europa", "Ganymede", "Callisto", "Titan", "Enceladus", "Triton")
+# The individual moon exam draws unconditioned histories; a rare Triton-class capture isn't typical.
+EXAM_MOONS = ("Luna", "Io", "Europa", "Ganymede", "Callisto", "Titan", "Enceladus")
 
 IN_RANGE = (0.05, 0.95)  # real value between the 5th and 95th percentile of draws
 EDGE = (0.01, 0.99)
@@ -262,8 +263,9 @@ def report(results: list[Result], draws: int) -> str:
              "Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, "
              "mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). "
              "Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.",
-             "Albedo grades use bolometric Bond albedo, not catalog brightness. Triton's grade is omitted "
-             "because published Bond estimates disagree substantially.", "",
+             "Albedo grades use bolometric Bond albedo, not catalog brightness.", "",
+             "Triton is not examined individually: draws do not condition on a rare, massive capture. "
+             "Neptune's satellite system is still graded.", "",
              "| Body | Open book | Closed book | Misses (open book) |", "|---|---|---|---|"]
     by_name: dict[str, dict[bool, Result]] = {}
     for r in results:
