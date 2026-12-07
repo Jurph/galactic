@@ -592,16 +592,16 @@ def _known_planet(
     return replace(body, estimated=tuple(dict.fromkeys((*body.estimated, *extra))))
 
 
-def _clear_of_known(candidate: Body, known: list[Body], star: Star) -> bool:
+def _clear_of_known(fill_in: Body, known: list[Body], star: Star) -> bool:
     for planet in known:
-        mean_axis = (candidate.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
-        mutual_hill = mean_axis * ((candidate.mass_kg + planet.mass_kg) / (3 * star.mass_kg)) ** (1 / 3)
-        if abs(candidate.heliocentric_distance_au - planet.heliocentric_distance_au) < 10 * mutual_hill:
+        mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
+        mutual_hill = mean_axis * ((fill_in.mass_kg + planet.mass_kg) / (3 * star.mass_kg)) ** (1 / 3)
+        if abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) < 10 * mutual_hill:
             return False
     return True
 
 
-def _rename_candidate(planet: Body, name: str) -> Body:
+def _rename_generated_planet(planet: Body, name: str) -> Body:
     moons = tuple(replace(moon, name=f"{name} {ROMAN[index]}", parent=name)
                   for index, moon in enumerate(planet.moons))
     return replace(planet, name=name, moons=moons)
@@ -616,14 +616,14 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     )
     known = [_known_planet(record, planet, setting) for planet in record.known_planets]
     stellar_surface_au = 1.2 * star.radius_km / AU_KM
-    candidates = [
+    fill_ins = sorted((
         planet for planet in generated.planets
         if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > stellar_surface_au
         and _clear_of_known(planet, known, star)
-    ]
-    candidates = [_rename_candidate(planet, f"{record.display_name} candidate {index}")
-                  for index, planet in enumerate(candidates, 1)]
-    planets = tuple(sorted((*known, *candidates), key=lambda planet: planet.heliocentric_distance_au))
+    ), key=lambda planet: planet.heliocentric_distance_au)
+    fill_ins = [_rename_generated_planet(planet, f"{record.display_name} generated {index}")
+                for index, planet in enumerate(fill_ins, 1)]
+    planets = tuple(sorted((*known, *fill_ins), key=lambda planet: planet.heliocentric_distance_au))
     return replace(generated, name=record.display_name, planets=planets)
 
 

@@ -189,8 +189,8 @@ periods; wider orbits use it unchanged. Catalog planets with unknown distances u
 would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer
 between stars [32].
 
-3.6 Procedural planets are named `b, c, d, …` in order of distance. Filled-in planets around real
-stars use explicit `candidate N` names so catalog letters remain distinct.
+3.6 Procedural planets are named `b, c, d, …` in order of distance. Generated fill-ins around real
+stars use explicit `generated N` names so they cannot be mistaken for catalog planets or candidates.
 
 ## 4. Planet draws (`generate.generate_planet`)
 
@@ -638,9 +638,9 @@ the supplied period and stellar mass; if both are absent it is drawn within the 
 `sin i = 0.2`; the correction is marked estimated. Planet type follows catalog mass/radius: TE below
 2 M⊕, SE above, IG through 0.41 Jupiter masses, then GG [85].
 
-9.9 The ordinary generated architecture fills observational gaps. A candidate is retained only when
-it lies at least ten mutual Hill radii from every known planet. For catalog giants, generated
-candidates whose periapsis is inside `1.2 R★` are also dropped; known planets are never dropped.
+9.9 The ordinary generated architecture fills observational gaps. A generated fill-in is retained only
+when it lies at least ten mutual Hill radii from every known planet. For catalog giants, generated
+fill-ins whose periapsis is inside `1.2 R★` are also dropped; known planets are never dropped.
 
 9.10 Components of catalog multiple stars remain separate systems. Catalog white dwarfs use measured
 stellar properties and the ordinary planet generator; binary dynamics and a dedicated remnant-survival

@@ -328,6 +328,7 @@ async function openSystem(entry, bodyName = null) {
       const response = await fetch('/api/system/' + encodeURIComponent(entry.code));
       const data = await response.json();
       if (!response.ok) throw Error(data.error || response.statusText);
+      data.code = entry.code;
       if (serial !== selectionSerial) return;
       addSystem(data); system = systems.find(s => s.name === data.name);
     } catch (error) {
@@ -335,6 +336,7 @@ async function openSystem(entry, bodyName = null) {
       return;
     }
   }
+  if (!system.code && entry.code) system.code = entry.code;
   if (serial !== selectionSerial) return;
   $('err').textContent = ''; $('status').textContent = '';
   try { await loadNames(system.name); }

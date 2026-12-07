@@ -170,7 +170,7 @@ def test_real_star_aliases_resolve_to_the_permanent_code():
     assert all(star_by_key(alias) == by_code for alias in ("Proxima Centauri", "GJ 551", "Proxima Cen"))
 
 
-def test_known_planets_keep_catalog_values_and_candidates_keep_hill_clearance():
+def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clearance():
     proxima = star_by_key("Proxima Centauri")
     assert isinstance(proxima, RealStar)
     system = generate_system_for(proxima)
@@ -183,13 +183,18 @@ def test_known_planets_keep_catalog_values_and_candidates_keep_hill_clearance():
     assert "mass_kg (M sin i / sin i)" in known["Proxima Cen b"].estimated
     assert system.star.source == "catalog" and dict(system.star.catalog_ids)["HIP"] == "70890"
     catalog = list(known.values())
-    for candidate in (planet for planet in system.planets if planet.source == "procgen"):
+    fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
+    assert fill_ins == sorted(fill_ins, key=lambda planet: planet.heliocentric_distance_au)
+    assert [planet.name for planet in fill_ins] == [
+        f"{proxima.display_name} generated {index}" for index in range(1, len(fill_ins) + 1)
+    ]
+    for fill_in in fill_ins:
         for planet in catalog:
-            mean_axis = (candidate.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
+            mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
             mutual_hill = mean_axis * (
-                (candidate.mass_kg + planet.mass_kg) / (3 * system.star.mass_kg)
+                (fill_in.mass_kg + planet.mass_kg) / (3 * system.star.mass_kg)
             ) ** (1 / 3)
-            assert abs(candidate.heliocentric_distance_au - planet.heliocentric_distance_au) >= 10 * mutual_hill
+            assert abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) >= 10 * mutual_hill
 
 
 def test_catalog_giants_and_white_dwarfs_keep_unusual_stellar_properties():

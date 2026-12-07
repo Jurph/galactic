@@ -241,7 +241,7 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
   combined light and disk truncation remain in "Binary and multiple stars".
 - **Real stars** ([REAL-STARS.md](REAL-STARS.md)): complete for the integration scope. The sector layer
   contains 10,848 named, nearby or planet-hosting stars; inside 25 pc only the CNS5 census appears.
-  All 6,455 known planets keep archive values, and stable generated candidates fill observational gaps.
+  All 6,455 known planets keep archive values, and stable generated fill-ins occupy observational gaps.
   Atlas replacement redirects preserve retired `GX` rows and names. Validation is in
   `reports/real-planets-exam.md`.
 - **"interesting":** feature tokens print raw (`planet:SI:N2`); give them readable labels. Surprise is

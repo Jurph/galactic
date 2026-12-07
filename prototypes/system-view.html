@@ -472,6 +472,7 @@ whenProgramReady(async () => {
       const response = await fetch('/api/system/' + encodeURIComponent(code));
       const data = await response.json();
       if (!response.ok) throw Error(data.error || response.statusText);
+      data.code = code;
       addSystem(data);
       name = data.name;
       fillSystemSelect();
