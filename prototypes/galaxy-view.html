@@ -220,22 +220,28 @@ const vertex=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const fragment=`#version 300 es
 precision highp float;
-uniform vec2 resolution,centre;uniform float span,yaw,tilt;uniform vec4 disk,arms;uniform vec4 gas;out vec4 colour;
+uniform vec2 resolution,gas;uniform vec3 centre,disk;uniform float span,yaw,tilt,bulgeWeight;uniform vec4 bulgeShape,arms;out vec4 colour;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-void main(){vec2 q=(gl_FragCoord.xy-resolution*.5)/resolution.x*span;q.y/=cos(tilt);vec2 p=centre+mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*q;float r=length(p),a=atan(p.y,p.x);float spacing=6.283185/arms.x;float phase=log(max(r,.5)/arms.w)/tan(arms.y)+arms.z;float offset=mod(a-phase,spacing);float dist=r*min(offset,spacing-offset)*sin(arms.y);float arm=exp(-pow(dist/gas.x,2.));float disc=exp(-r/disk.x),bulge=disk.z*exp(-r/disk.y)*exp(-gas.z/disk.x);float ring=exp(-pow((r-gas.y)/2.,2.))+.6*exp(-r/7.);float dust=noise(p*3.)*.6+noise(p*11.)*.3+noise(p*31.)*.1;
+void main(){vec2 q=(gl_FragCoord.xy-resolution*.5)/resolution.x*span;q.y/=cos(tilt);vec2 p=centre.xy+mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*q;float r=length(p),a=atan(p.y,p.x);float spacing=6.283185/arms.x;float phase=log(max(r,.5)/arms.w)/tan(arms.y)+arms.z;float offset=mod(a-phase,spacing);float dist=r*min(offset,spacing-offset)*sin(arms.y);float arm=exp(-pow(dist/gas.x,2.));float ring=exp(-pow((r-gas.y)/2.,2.))+.6*exp(-r/7.);float dust=noise(p*3.)*.6+noise(p*11.)*.3+noise(p*31.)*.1;
+// Stellar density at the selected slice height, matching galactic.galaxy.stellar_profile.
+float disc=exp(-r/disk.x-abs(centre.z)/disk.y);
+float s=length(vec2(r,centre.z/bulgeShape.w)),u=s/bulgeShape.y;
+float bulge=bulgeWeight*exp(-u*u)/pow(1.+s/bulgeShape.x,bulgeShape.z);
 vec3 c=vec3(.45,.51,.62)*disc+vec3(1.,.72,.41)*bulge*.35+vec3(.20,.42,.9)*arm*ring*.4;
 c*=1.-.72*arm*smoothstep(.45,.8,dust);c+=vec3(.7,.16,.38)*pow(noise(p*19.),12.)*arm*ring;
-c*=1.-smoothstep(disk.w*.88,disk.w,r);c=1.-exp(-c*2.2);c*=smoothstep(.04,.3,span);colour=vec4(floor(c*24.)/24.+vec3(.008,.013,.023),1.);}`;
+c*=1.-smoothstep(disk.z*.88,disk.z,r);c=1.-exp(-c*2.2);c*=smoothstep(.04,.3,span);colour=vec4(floor(c*24.)/24.+vec3(.008,.013,.023),1.);}`;
 let program;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
 function initGL(){if(!gl)throw Error('WebGL2 is required for the galaxy portrait');program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}
 function paint(){
  gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);const loc=n=>gl.getUniformLocation(program,n);
- gl.uniform2f(loc('resolution'),canvas.width,canvas.height);gl.uniform2f(loc('centre'),center[0]/1000,center[1]/1000);gl.uniform1f(loc('span'),span/1000);gl.uniform1f(loc('yaw'),yaw);gl.uniform1f(loc('tilt'),tilt);
- gl.uniform4f(loc('disk'),spec.disk_scale_length_kpc,spec.bulge_scale_kpc,spec.bulge_weight,spec.disk_edge_kpc);
+ gl.uniform2f(loc('resolution'),canvas.width,canvas.height);gl.uniform3f(loc('centre'),center[0]/1000,center[1]/1000,center[2]/1000);gl.uniform1f(loc('span'),span/1000);gl.uniform1f(loc('yaw'),yaw);gl.uniform1f(loc('tilt'),tilt);
+ gl.uniform3f(loc('disk'),spec.disk_scale_length_kpc,spec.disk_scale_height_pc/1000,spec.disk_edge_kpc);
+ gl.uniform4f(loc('bulgeShape'),spec.bulge_core_kpc,spec.bulge_cutoff_kpc,spec.bulge_slope,spec.bulge_axis_ratio);
+ gl.uniform1f(loc('bulgeWeight'),spec.bulge_weight);
  gl.uniform4f(loc('arms'),spec.arm_count,spec.arm_pitch_deg*Math.PI/180,spec.arm_phase_deg*Math.PI/180,spec.arm_reference_kpc);
- gl.uniform4f(loc('gas'),spec.arm_width_kpc,spec.gas_ring_kpc,spec.sun_radius_kpc,spec.metallicity_gradient_dex_per_kpc);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.uniform2f(loc('gas'),spec.arm_width_kpc,spec.gas_ring_kpc);gl.drawArrays(gl.TRIANGLES,0,3);
  ctx.clearRect(0,0,w,h);drawn=[];ctx.font='12px Consolas, monospace';
  if($('grid').checked){ctx.strokeStyle='#36525b';ctx.lineWidth=.6;const step=10**Math.floor(Math.log10(span/5));const lowX=Math.floor(center[0]/step)*step,lowY=Math.floor(center[1]/step)*step;ctx.beginPath();for(let i=-12;i<=12;i++){let a=project([lowX+i*step,center[1]-span*3,center[2]]),b=project([lowX+i*step,center[1]+span*3,center[2]]);ctx.moveTo(...a);ctx.lineTo(...b);a=project([center[0]-span*3,lowY+i*step,center[2]]);b=project([center[0]+span*3,lowY+i*step,center[2]]);ctx.moveTo(...a);ctx.lineTo(...b);}ctx.stroke();
  if(span>1000){ctx.strokeStyle='#527b8b';for(let arm=0;arm<spec.arm_count;arm++){ctx.beginPath();for(let k=0;k<=160;k++){const r=1000+k*110,a=Math.log(r/1000/spec.arm_reference_kpc)/Math.tan(spec.arm_pitch_deg*Math.PI/180)+spec.arm_phase_deg*Math.PI/180+arm*2*Math.PI/spec.arm_count,p=project([r*Math.cos(a),r*Math.sin(a),0]);if(k===0)ctx.moveTo(...p);else ctx.lineTo(...p);}ctx.stroke();}ctx.fillStyle='#87aab6';const p=project([0,0,0]);ctx.fillText('Galactic centre',p[0]+8,p[1]-8);}}

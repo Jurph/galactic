@@ -33,6 +33,10 @@ These are candidate implementation values, not accepted changes to the generator
 - **Candidate:** axis ratios `(a,b,c)=(1,0.4,0.3)`, bar angle `27°±5°`; replace 600-pc isotropic vertical scale with `c/a=0.30±0.08`. If `a=1.5–2.0 kpc`, this gives vertical scale `0.45–0.60 kpc`.
 - **Evidence/confidence:** red-clump star-count fits, high for triaxiality/box-peanut; medium for one-number axis ratios.
 - **Sources:** Wegg & Gerhard 2013, *MNRAS* 435, 1874, DOI [10.1093/mnras/stt1376](https://doi.org/10.1093/mnras/stt1376); Bland-Hawthorn & Gerhard 2016 (review), DOI above.
+- **Adopted:** McMillan 2017 [§2.1, Eqs. (1–2)](https://arxiv.org/html/1608.00971#S2.SS1)
+  provides an axisymmetric approximation (`q = 0.5`, core 0.075 kpc, Gaussian taper 2.1 kpc,
+  slope 1.8). We use its profile and retain the §5 best-fit bulge mass, not the triaxial candidate
+  above. `q` is a parameter of the approximation, not a measured axis ratio of the real bar.
 
 ### Gas arm/interarm contrast [1.2.3]
 - **Observation:** arm/interarm contrast depends strongly on tracer and resolution. CO molecular gas and dense-gas tracers show stronger contrasts than HI; a practical Milky-Way-scale azimuthal surface-density contrast is **~2–4 in molecular gas**, while total gas is closer to **~1.3–2** after arm width and diffuse gas are included.

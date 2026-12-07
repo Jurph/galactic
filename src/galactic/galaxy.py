@@ -3,8 +3,8 @@
 Structure lives in one parameter record, `GalaxySpec`, so a procedural galaxy is a parameter draw
 away; `MILKY_WAY` is the default, normalized so the solar neighbourhood is 1:
 * stars: thin disk ρ ∝ exp(−R/h_R)·exp(−|z|/h_z), h_R ≈ 2.6 kpc, h_z ≈ 0.3 kpc (Bland-Hawthorn &
-  Gerhard 2016), plus a bulge inside ~1 kpc whose weight is fitted so the bulge holds McMillan's (2017)
-  share of the stellar mass; the exponential runs without a cut to 31 kpc, the farthest disk stars
+  Gerhard 2016), plus McMillan's (2017) flattened, tapered bulge at the fitted stellar mass share;
+  the exponential disk runs without a cut to 31 kpc, the farthest disk stars
   detected (López-Corredoira et al. 2018); the Sun is at R₀ ≈ 8.28 kpc, z₀ ≈ 20 pc;
 * gas: concentrated in a molecular ring around 4–6 kpc, a thin layer (~0.1 kpc) and the spiral arms;
 * arms: four logarithmic spirals with a ~12° pitch; young stars ionize HII emission nebulae there,
@@ -27,6 +27,11 @@ LY_PER_KPC = 3261.56
 PC_PER_LY = 1 / 3.26156
 
 
+def _bulge_shape(radius_kpc: float, core_kpc: float, cutoff_kpc: float, slope: float) -> float:
+    u = radius_kpc / cutoff_kpc
+    return math.exp(-u * u) / (1 + radius_kpc / core_kpc) ** slope
+
+
 @dataclass(frozen=True, slots=True)
 class GalaxySpec:
     """A disk galaxy's structure. Distances in kpc unless the name says pc."""
@@ -36,8 +41,11 @@ class GalaxySpec:
     disk_scale_length_kpc: float
     disk_scale_height_pc: float
     gas_scale_height_pc: float
-    bulge_scale_kpc: float
-    bulge_to_disk_mass: float  # bulge stellar mass over disk stellar mass; sets bulge_weight
+    bulge_core_kpc: float
+    bulge_cutoff_kpc: float
+    bulge_slope: float
+    bulge_axis_ratio: float  # polar / equatorial for the axisymmetric profile
+    bulge_to_disk_mass: float
     arm_count: int
     arm_pitch_deg: float
     arm_width_kpc: float
@@ -51,18 +59,20 @@ class GalaxySpec:
     metallicity_gradient_dex_per_kpc: float
     metallicity_scatter_dex: float
     disk_age_gyr: float  # star formation runs from then until now
-    bulge_weight: float = field(init=False)  # bulge density relative to the disk's at the reference radius
+    bulge_weight: float = field(init=False)  # central bulge density / central disk density
 
     def __post_init__(self) -> None:
-        # Integrated over all space, bulge/disk = weight·e^(−R☉/h_R)·h_b²·z_b / (h_R²·h_z), so the weight
-        # follows from the mass ratio and the two profiles' scales (`stellar_profile`).
-        h_r, h_b = self.disk_scale_length_kpc, self.bulge_scale_kpc
-        weight = (self.bulge_to_disk_mass * h_r**2 * self.disk_scale_height_pc * math.exp(self.sun_radius_kpc / h_r)
-                  / (h_b**2 * BULGE_SCALE_HEIGHT_PC))
-        object.__setattr__(self, "bulge_weight", weight)
-
-
-BULGE_SCALE_HEIGHT_PC = 600.0
+        # Rescale z by q to integrate spherical shells with volume 4πq r² dr.
+        # Midpoint quadrature runs only when building the spec; the Gaussian tail past 8 cutoffs is negligible.
+        steps = 2048
+        dr = 8 * self.bulge_cutoff_kpc / steps
+        integral = 0.0
+        for i in range(steps):
+            r = (i + 0.5) * dr
+            integral += r * r * _bulge_shape(r, self.bulge_core_kpc, self.bulge_cutoff_kpc, self.bulge_slope)
+        disk_volume = self.disk_scale_length_kpc**2 * (self.disk_scale_height_pc / 1000)
+        bulge_volume = self.bulge_axis_ratio * dr * integral
+        object.__setattr__(self, "bulge_weight", self.bulge_to_disk_mass * disk_volume / bulge_volume)
 
 
 MILKY_WAY = GalaxySpec(
@@ -70,7 +80,8 @@ MILKY_WAY = GalaxySpec(
     disk_scale_length_kpc=2.6, disk_scale_height_pc=300.0, gas_scale_height_pc=100.0,
     # McMillan (2017) best fit [98]: bulge 9.23e9 M☉; discs 2πΣ₀R_d² with Σ₀ 896 and 183 M☉ pc⁻², R_d 2.50
     # and 3.02 kpc (thin, thick). Equal mean star mass in bulge and disk turns the mass ratio into counts.
-    bulge_scale_kpc=0.6, bulge_to_disk_mass=9.23e9 / (2 * math.pi * (896e6 * 2.50**2 + 183e6 * 3.02**2)),
+    bulge_core_kpc=0.075, bulge_cutoff_kpc=2.1, bulge_slope=1.8, bulge_axis_ratio=0.5,
+    bulge_to_disk_mass=9.23e9 / (2 * math.pi * (896e6 * 2.50**2 + 183e6 * 3.02**2)),
     arm_count=4, arm_pitch_deg=12.0, arm_width_kpc=0.4, arm_reference_kpc=4.0, arm_phase_deg=20.0,
     # No cut-off out to 20 kpc in Gaia DR2 (Chrobáková et al. 2020 [99]); disk stars detected beyond
     # 31 kpc (López-Corredoira et al. 2018 [100]). Generation stops at that farthest detection.
@@ -87,10 +98,10 @@ MILKY_WAY = GalaxySpec(
 
 
 def stellar_profile(spec: GalaxySpec, radius_kpc: float, height_pc: float) -> float:
-    disk = math.exp(-radius_kpc / spec.disk_scale_length_kpc) * math.exp(-abs(height_pc) / spec.disk_scale_height_pc)
-    bulge = (spec.bulge_weight * math.exp(-radius_kpc / spec.bulge_scale_kpc)
-             * math.exp(-abs(height_pc) / BULGE_SCALE_HEIGHT_PC))
-    return disk + bulge * math.exp(-spec.sun_radius_kpc / spec.disk_scale_length_kpc)
+    disk = math.exp(-radius_kpc / spec.disk_scale_length_kpc - abs(height_pc) / spec.disk_scale_height_pc)
+    bulge_radius = math.hypot(radius_kpc, height_pc / (1000 * spec.bulge_axis_ratio))
+    return disk + spec.bulge_weight * _bulge_shape(
+        bulge_radius, spec.bulge_core_kpc, spec.bulge_cutoff_kpc, spec.bulge_slope)
 
 
 def arm_proximity(radius_kpc: float, azimuth_deg: float, spec: GalaxySpec = MILKY_WAY) -> float:

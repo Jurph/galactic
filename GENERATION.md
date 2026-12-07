@@ -60,7 +60,8 @@ A row whose version differs from the running code is regenerated on request (`se
 | disk scale length h_R | 2.6 kpc | [2] |
 | thin-disk scale height h_z | 300 pc | [2] |
 | gas scale height | 100 pc | [2] |
-| bulge scale length h_b / weight | 0.6 kpc / 45.8 (derived) | [2]; weight solved so bulge/disk stellar mass = 0.202, McMillan's best fit: bulge 9.23×10⁹ M☉, thin + thick discs 2πΣ₀R_d² = 4.57×10¹⁰ M☉ [98]. Bulge and disk are assumed to share a mean star mass, so mass ratio = count ratio |
+| bulge core / Gaussian taper / slope / polar-to-equatorial axis ratio | 0.075 kpc / 2.1 kpc / 1.8 / 0.5 | McMillan [98], §2.1, Eqs. (1–2); axisymmetric approximation, not a fit for the real bar's axis ratio |
+| bulge/disk stellar mass | 0.202 (derived) | McMillan's best fit: bulge 9.23×10⁹ M☉, thin + thick discs 2πΣ₀R_d² = 4.57×10¹⁰ M☉ [98]. Equal mean star mass in bulge and disk turns the mass ratio into a count ratio. |
 | arms: count, pitch | 4, 12° | [2] |
 | arms: width, reference radius, phase | 0.4 kpc, 4 kpc, 20° | `[TODO - find source for spiral-arm width, reference radius and phase]` |
 | gas ring radius | 5 kpc | Rounded proxy for the inner CO-traced H₂ enhancement: Marasco et al. find genuine peaks at 4.5 and 6.4 kpc (Fig. 10) [109]. Not a measured single ring centroid or contrast. |
@@ -73,11 +74,12 @@ A row whose version differs from the running code is regenerated on request (`se
 
 1.2 **Density profiles** (`setting_at(R, azimuth, z)`; R in kpc, z in pc).
 
-1.2.1 Disk: `D = exp(−R/h_R)·exp(−|z|/h_z)`. Bulge: `B = weight·exp(−R/h_b)·exp(−|z|/600 pc)`. Stellar
-profile = `D + B·exp(−R_sun/h_R)`, which ties the bulge weight to the solar-neighbourhood disk [2].
-Integrated over all space the bulge/disk ratio is `weight·exp(−R_sun/h_R)·h_b²·z_b/(h_R²·h_z)`;
-`GalaxySpec` inverts that for the weight from `bulge_to_disk_mass`. The
-600 pc bulge height is `[TODO - find source for the 600 pc bulge vertical scale]`.
+1.2.1 Disk: `D = exp(−R/h_R − |z|/h_z)`. Bulge: `B = weight·f(s)`, where
+`s = hypot(R, z_kpc/q)` and `f(s) = exp(−(s/r_cut)²)/(1 + s/r_core)^α`.
+The central bulge-to-disk density ratio `weight` comes from the adopted mass ratio, the disk
+volume factor `4πh_R²h_z` (kpc units), and the bulge volume factor `4πq ∫ s² f(s) ds`.
+The stellar profile is `D + B`; sector counts normalize it at the Sun. Galaxy View uses the same
+stellar profile on its selected horizontal slice, with illustrative colours, dust, and glow.
 
 1.2.2 Arm proximity: logarithmic spirals. Arm angle at R is `ln(max(R, 0.5)/R_ref)/tan(pitch) + phase`;
 the angular offset to the nearest of the evenly spaced arms is wrapped modulo `2π/count`; perpendicular

@@ -282,8 +282,8 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
 - Wheel zooms around the named camera pivot; drag rotates/tilts, Shift-drag pans and sets a
   custom pivot. Select a star to centre it; **Galactic centre**, **Near Sol**, and **Recenter on
   selected star** provide explicit reference points. Slice height changes the neighbourhood's z.
-- The large-scale portrait uses `GalaxySpec`'s disk, bulge, arm and gas-ring parameters;
-  its dust/glow texture is illustration, not a catalog or a calibrated luminosity map.
+- The large-scale portrait uses the disk and bulge density at the selected slice height; its
+  arm, dust and glow styling is illustration, not a catalog or a calibrated luminosity map.
   The navigation grid is optional; density and metallicity remain model inputs, not display modes.
 - Below 100 pc across, actual seeded main-sequence stars fade in. Requests cover a sphere
   up to 20 pc near Sol, smaller in dense regions; the boundary is shown, not filled with fake stars.

@@ -1,12 +1,14 @@
 """Contracts for the star layer, metallicity, oxygen and the atlas search."""
 
+import math
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
 from galactic.atlas import PRESETS, Atlas, ensure_built, find, nearby_sectors
 from galactic.atmospheres import oxygen_atmosphere
-from galactic.galaxy import MILKY_WAY
+from galactic.galaxy import MILKY_WAY, stellar_density, stellar_profile
 from galactic.procgen import SeededRandom, generate_planet_type
 from galactic.stars import kroupa_mass, main_sequence_star, sector_of, sector_stars, sun_position_pc
 
@@ -20,6 +22,34 @@ def test_sectors_are_the_same_every_time_and_hold_the_local_census():
     rng = SeededRandom(3, "imf")
     classes = Counter(main_sequence_star("x", kroupa_mass(rng)).spectral_class for _ in range(20000))
     assert classes["M"] / 20000 > 0.65 and classes["G"] < classes["K"] < classes["M"]  # red dwarfs dominate
+
+
+def test_bulge_is_flattened_and_uses_the_published_taper():
+    spec = MILKY_WAY
+    disk = replace(spec, bulge_to_disk_mass=0)
+    def bulge(r, z):
+        return stellar_profile(spec, r, z) - stellar_profile(disk, r, z)
+
+    # Equation (2): 500 pc up is the same bulge isodensity as 1 kpc across.
+    assert bulge(0, 500) == pytest.approx(bulge(1, 0))
+    assert bulge(2.1, 0) / bulge(0, 0) == pytest.approx(math.exp(-1) / 29**1.8)
+    assert stellar_density(spec.sun_radius_kpc, spec.sun_height_pc) == pytest.approx(1)
+
+
+def test_bulge_preserves_the_adopted_mass_ratio():
+    spec = MILKY_WAY
+    disk = replace(spec, bulge_to_disk_mass=0)
+    # Integrate the public profile in cylindrical coordinates, independent of the shell normalization.
+    dr, dz = 0.025, 0.025
+    bulge_mass = 0.0
+    for i in range(320):
+        r = (i + 0.5) * dr
+        for j in range(160):
+            z_pc = (j + 0.5) * dz * 1000
+            bulge_mass += r * (stellar_profile(spec, r, z_pc) - stellar_profile(disk, r, z_pc))
+    bulge_mass *= 4 * math.pi * dr * dz
+    disk_mass = 4 * math.pi * spec.disk_scale_length_kpc**2 * spec.disk_scale_height_pc / 1000
+    assert bulge_mass / disk_mass == pytest.approx(0.20209, rel=0.002)
 
 
 def test_massive_old_stars_have_left_the_main_sequence():

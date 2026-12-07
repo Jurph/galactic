@@ -146,6 +146,10 @@ stored systems become *stale*; none are deleted. Then:
    (about 100 systems per second on a 4-core machine, resumable if interrupted), then compacts the file.
    Stop the server first. `--all` regenerates current systems too.
 
+Changing the stellar density profile can change which procedural star codes exist, not just the
+worlds they generate. To try a new census without modifying an existing atlas, launch the server
+with `--atlas` pointing to a separate SQLite file.
+
 ## Project layout
 
 ```

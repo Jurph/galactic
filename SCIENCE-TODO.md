@@ -17,8 +17,8 @@ Solar System anchor; record which it is when citing.
   actually sit?* [1.1]
 - The ring's location has a CO-traced H₂ anchor, but the gas proxy is not a fitted density profile.
   What is the observed ring-to-solar-circle contrast for a consistent tracer and density measure? [1.1]
-- We generate the bulge with a 600 pc vertical scale height. We need to know *What is the true observed
-  ratio of the bulge's vertical to radial scale?* [1.2.1]
+- The bulge uses McMillan's `q = 0.5` axisymmetric approximation. A model of the Milky Way's
+  triaxial bar and box/peanut structure remains open. [1.2.1]
 - We generate gas as a 2 kpc-wide ring plus a 0.6-weighted 7 kpc exponential, with a 0.3/0.7
   arm-to-interarm contrast. We need to know *What is the true observed ratio of gas surface density in
   the arms to between the arms?* [1.2.3]
