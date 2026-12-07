@@ -2,8 +2,9 @@ import math
 
 import pytest
 
-from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet
-from galactic.population import draw
+from galactic.galaxy import MILKY_WAY, setting_at
+from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet, generate_system_around
+from galactic.population import draw, inner_planet_count
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -42,3 +43,37 @@ def test_catalog_measurements_win_inside_survey_domain():
     assert (body.mass_kg, body.radius_km) == (0.08 * M_EARTH, 0.4 * R_EARTH_KM)
     assert 'mass_kg' not in body.estimated
     assert 'radius_km' not in body.estimated
+
+
+def test_incidence_and_positive_multiplicity_decline_for_hot_hosts():
+    for temperature, incidence, mean in ((4000, 0.73, 2.81), (7000, 0.30, 2.23)):
+        rng = SeededRandom(3, 'incidence')
+        counts = [inner_planet_count(rng, temperature) for _ in range(4096)]
+        assert all(count is not None and 0 <= count <= 10 for count in counts)
+        hosts = [count for count in counts if count]
+        assert len(hosts) / len(counts) == pytest.approx(incidence, abs=0.03)
+        assert sum(hosts) / len(hosts) == pytest.approx(mean, abs=0.12)
+    for temperature in (2999, 7501):
+        assert inner_planet_count(SeededRandom(3), temperature) is None
+
+
+def test_cold_giants_can_exist_without_an_inner_system():
+    star = main_sequence_star('Sol', 1.0)
+    setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
+    empty = cold_only = False
+    for seed in range(64):
+        bodies = generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
+        empty |= not bodies
+        cold = [p for p in bodies if p.heliocentric_distance_au >= 2.0]
+        cold_only |= bool(cold) and len(cold) == len(bodies)
+        for p in bodies:
+            if p.heliocentric_distance_au >= 2.0:
+                assert p.type_code == 'GG'
+                assert 30 <= p.mass_kg / M_EARTH <= 6000
+                assert p.heliocentric_distance_au < 32
+            else:
+                assert 0.78 <= p.orbit.period_days < 400
+        assert list(bodies) == sorted(bodies, key=lambda p: p.heliocentric_distance_au)
+        if empty and cold_only:
+            break
+    assert empty and cold_only

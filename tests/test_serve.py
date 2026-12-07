@@ -19,9 +19,10 @@ def isolated_atlas(monkeypatch, tmp_path):
     monkeypatch.setattr(serve, "Atlas", lambda: Atlas(tmp_path / "server.sqlite"))
 
 
-def _record():
+def _record(*, has_planets: bool | None = None):
     return next(record for _, stars in nearby_sectors(sun_position_pc(), 4, MILKY_WAY)
-                for _, record in stars)
+                for _, record in stars
+                if has_planets is None or bool(generate_system_for(record).planets) == has_planets)
 
 
 @pytest.fixture(scope="module")
@@ -168,11 +169,13 @@ def test_known_discoveries_reload_without_generation(monkeypatch, network):
         _close(reopened)
 
 
-def test_full_model_is_reused_and_listed(monkeypatch, isolated_atlas):
-    record = _record()
+@pytest.mark.parametrize("has_planets", [False, True])
+def test_full_model_is_reused_and_listed(monkeypatch, isolated_atlas, has_planets):
+    record = _record(has_planets=has_planets)
     server = GalaxyServer(1)
     try:
         model = server.system(record.code)
+        assert bool(model["planets"]) == has_planets
         def unexpected_generation(record):
             raise AssertionError("cached system was regenerated")
         monkeypatch.setattr(serve, "generate_system_for", unexpected_generation)
@@ -263,7 +266,7 @@ def test_refresher_waits_for_idle_then_refreshes(monkeypatch, isolated_atlas, te
 
 
 def test_given_names_reach_every_listing(isolated_atlas):
-    record = _record()
+    record = _record(has_planets=True)
     server = GalaxyServer(1, no_refresh=True)
     try:
         model = server.system(record.code)

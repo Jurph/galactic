@@ -155,19 +155,36 @@ systems are `[TODO - find source for white-dwarf planetary-system survival and m
 3.1 **Entry.** `generate_system_for(record)` gets the galactic setting at the star's position (§1.3) and
 calls `generate_system_around(seed, code, star, age, galaxy, metallicity)`.
 
-3.2 **Planet count.** `randint(1, 6)` for M dwarfs, `randint(3, 9)` otherwise. `[TODO - find source for
-planet multiplicity distributions by spectral class]`.
+3.2 **Planet count.** For main-sequence hosts at 3000–7500 K, draw a host with Kepler-like planets with
+probability `0.30 + 0.43/(1 + exp((T_eff − 6061)/161))`. On success, draw a Poisson count conditioned on
+1–10 with rate 2.6 for `T_eff ≤ 6000 K` or 1.9 above it. These are Yang et al.'s nominal fits [105];
+the multiplicity trend is less secure than the host-incidence trend. Yang's sample extends to 400 d;
+we use the count fit over each radius grid's period range (§4.1), including the shorter 256 d cool grid.
+Outside the fitted temperatures, retain the legacy uniform count: 1–6 for M dwarfs, 3–9 otherwise.
+
+Independently, F/G/K hosts at 3900–7300 K (upper edge excluded) and 0.3–1.5 M☉ get cold giant draws:
+up to one per band, with probabilities 0.141 at 2–8 AU and 0.089 at 8–32 AU. These probabilities
+preserve Fulton et al.'s pooled mean planets per star [106] under a one-per-band model; they are not
+direct host fractions. Draw uniformly in ln(a) within each band and in ln(M) from 30–6000 M⊕,
+using RV minimum mass as a true-mass proxy and the fallback giant radius (§4.4.1). The outer band is
+less complete. Published mass and metallicity trends are separate marginals, not a joint correction;
+neither is applied. Cold planets on M dwarfs, other out-of-grid planets for calibrated hosts, and
+remnant survivors are not modeled by these draws. An empty system means neither modeled component
+drew a planet, not an estimate that the star has none.
 
 3.3 **Inner edge.** First semi-major axis `U(0.05, 0.4)·√L` AU: inner disks scale with the luminosity
 that sets dust sublimation [5]; the 0.05–0.4 AU range is `[TODO - find source for the inner-planet
 distance range]`.
+For the calibrated inner component, restrict the prior to the radius grid's orbit range; if the two
+ranges do not overlap, use the grid's range.
 
 3.4 **Spacing.** After each planet, the next goes out by a dimensionless spacing
 `D = 2(a₂ − a₁)/(a₂ + a₁)` drawn log-normal, `log₁₀ D ~ N(−0.39, 0.18)`: EPOS's best fit to Kepler DR25
 multi-planet systems, peaking at a period ratio near 1.8 [97]. Then `a₂ = a₁(2 + D)/(2 − D)`; draws with
 `D ≥ 2` (no finite orbit, ~1 in 16,000) are redrawn (`next_semi_major_axis`). Solar System pairs sit
-within about 1σ (Venus–Earth D = 0.32, Jupiter–Saturn 0.59, Uranus–Neptune 0.44). The fit covers Kepler
-periods; wider orbits use it unchanged. Catalog planets with unknown distances use the same draw (§9).
+within about 1σ (Venus–Earth D = 0.32, Jupiter–Saturn 0.59, Uranus–Neptune 0.44). Redraw the inner chain
+if its last orbit falls outside the radius grid. The legacy host fallback and catalog planets with
+unknown distances use the spacing draw without grid conditioning (§9).
 
 3.5 **Insolation-equivalent distance.** `d_eq = a/√L` AU: the distance at which a planet around the Sun
 would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer

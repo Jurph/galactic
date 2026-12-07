@@ -23,16 +23,12 @@ Source research for the two below, with verified DOIs and quotes, is in `docs/re
   than condition on existing orbits, use Bryson et al. 2021 where applicable for low instellation,
   replace the inner-edge prior using Mulders et al. 2015, and replace the out-of-grid type and mass
   fallback. Assess MRExo as a host-conditioned alternative for cool dwarfs (Kanodia et al. 2019).
-- **Who has planets, and how many** ([3.2], [2.4.6]; GENERATION §3.2, §2.4.6;
-  `generate.generate_system_around`). Two draws for Kepler-like planets: host incidence then
-  multiplicity, by T_eff (Yang, Xie & Zhou 2020: ~75% and ~2.8 below 5000 K, ~35% and ~1.8 above
-  6500 K; He, Ford & Ragozzine 2019's clustered model as the pattern). A separate cold-giant draw from
-  Fulton et al. 2021 (California Legacy Survey: occurrence vs a, stellar mass and [Fe/H], 0.3–1.5 M☉;
-  uncertain beyond 10 au); M-dwarf outer planets from Suzuki et al. 2016 (MOA-II microlensing). Remnant
-  hosts: Robert et al. 2024 bounds only short-period transiting systems around polluted white dwarfs;
-  the all-separation survival fraction is unmeasured, so record the chosen prior as a model choice.
-  Gaps the research names: no incidence for "any planet" outside survey domains, no [Fe/H] slope for
-  small planets, no completeness-corrected small planets beyond ~400 d.
+- **Extend incidence beyond the calibrated populations** ([3.2], [2.4.6]; GENERATION §3.2, §2.4.6).
+  Yang now supplies the inner count; Fulton supplies independent pooled F/G/K cold-giant rates.
+  Still unresolved: incidence outside the Kepler host and period ranges, the cold population around
+  M dwarfs (Suzuki et al. 2016 measures projected separations and mass ratios, not host fractions),
+  joint stellar-mass/metallicity dependence for cold giants, and remnant survivors (Robert et al.
+  2024 bounds transiting systems around polluted white dwarfs, not all survivors).
 
 ## Rings
 

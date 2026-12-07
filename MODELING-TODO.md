@@ -19,8 +19,9 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - partial: «do not use zero. Population prior 1–10% (nominal 3%), while detectable close transiting giants ≪1%» (2.1, best Robert et al. 2024)
   - partial: «debris is a separate channel» (2.1, best Robert et al. 2024)
 
-- **Planet count by spectral class [3.2]** → `system.planet_count` (132 downstream)
-  - partial: «Replace uniform integer with zero-inflated/NB: conditional detectable small-planet means M 2.5–4, K/G 2–3, F 1.5–2.5» (2.1, best Yang et al. 2020)
+- **Planet count beyond calibrated host/planet domains [3.2]** → `system.planet_count` (132 downstream)
+  - Yang et al. (2020) now calibrates Kepler-like counts. Legacy host fallback and unmeasured cold
+    populations still need an incidence and multiplicity model.
 
 - **Innermost orbit / dust rim [3.3]** → `body.orbit.semi_major_axis` (131 downstream)
   - unsupported: «candidate `a1/R_sub` log-uniform 1–10 (median ~3), with M-dwarf truncation/evaporation floor» (1.5, best Monnier & Millan-Gabet 2002)

@@ -281,3 +281,9 @@ otherwise title and venue.
 - **[104] Berger, T. A., Huber, D., Gaidos, E., et al. (2020).** The Gaia-Kepler Stellar Properties
   Catalog. II. Planet Radius Demographics as a Function of Stellar Mass and Age. *AJ* 160, 108.
   [DOI](https://doi.org/10.3847/1538-3881/aba18a). Used in: `population.py` (instellation-dependent valley).
+- **[105] Yang, J.-Y., Xie, J.-W. & Zhou, J.-L. (2020).** Occurrence and Architecture of Kepler Planetary
+  Systems as Functions of Stellar Mass and Effective Temperature. *AJ* 159, 164.
+  [DOI](https://doi.org/10.3847/1538-3881/ab7373). Used in: `population.py` (host incidence and multiplicity).
+- **[106] Fulton, B. J., Rosenthal, L. J., Hirsch, L. A., et al. (2021).** California Legacy Survey.
+  II. Occurrence of Giant Planets beyond the Ice Line. *ApJS* 255, 14.
+  [DOI](https://doi.org/10.3847/1538-4365/abfcc1). Used in: `population.py` (cold giant occurrence).

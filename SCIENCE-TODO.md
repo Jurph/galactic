@@ -36,17 +36,15 @@ Solar System anchor; record which it is when citing.
 
 ## System architecture (§3)
 
-- We generate 1–6 planets for M dwarfs and 3–9 for other stars, uniformly. We need to know *What is
-  the true observed ratio of systems by planet count, for each spectral class?* [3.2]
+- Yang calibrates multiplicity for Kepler-like systems; outside its host temperature range we still
+  use uniform counts. What are the host and planet counts outside the calibrated survey domains? [3.2]
 - We generate the innermost planet at 0.05–0.4 AU × √L. We need to know *What is the true observed
   ratio of innermost-planet distance to the dust-sublimation radius?* [3.3]
 
 ## Planet draws (§4)
 
-- Outside the Kepler grid periods we still draw types from fixed insolation-zone weights. We need to
-  know *What is the observed type distribution outside those periods, by host and insolation?* [4.1.1]
-- Outside the Kepler grid periods we still draw masses log-uniformly within each type. We need to know
-  *What is the observed mass distribution for these planets, by type?* [4.2]
+- Apart from F/G/K cold giants, most out-of-grid planets are not modeled for Kepler-like hosts.
+  What are their observed type and mass distributions by host and insolation? [4.1.1, 4.2]
 - We generate composition (iron, ice, sulfur, water, carbon, haze) uniformly within per-type ranges. We
   need to know *What is the true observed ratio of iron, ice, volatiles and carbon in each planet
   class?* [4.3]

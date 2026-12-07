@@ -261,13 +261,14 @@ def generate_planet(
     rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float,
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
+    mass_prior_kg: float | None = None,
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
     period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
     survey = (population.draw(rng, temperature_k=star.temperature_k, period_days=period,
                               insolation_earth=d_eq**-2)
-              if not inputs.is_catalog and planet_type is None else None)
+              if not inputs.is_catalog and planet_type is None and mass_prior_kg is None else None)
     ptype = (survey.type_code if survey is not None else
              inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
                  rng, d_eq, star.spectral_class, metallicity_dex)))
@@ -278,7 +279,8 @@ def generate_planet(
         radius = survey.radius_earth * R_EARTH_KM
     else:
         props = pg.PLANET_PROPERTIES_BY_TYPE[ptype]
-        mass = inputs.pick("mass_kg", lambda: log_uniform(rng, *props["mass_range_earth"]) * M_EARTH)
+        mass = inputs.pick("mass_kg", lambda: (mass_prior_kg if mass_prior_kg is not None else
+                                               log_uniform(rng, *props["mass_range_earth"]) * M_EARTH))
         if ptype in GAS_TYPES:
             radius = inputs.pick("radius_km", lambda: rng.uniform(*props["radius_range_earth"]) * R_EARTH_KM)
         elif ptype in COMPRESSED_SOLID_TYPES:
@@ -503,22 +505,53 @@ def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
     return generate_system_around(seed, name, star, age_years=age, galaxy=setting)
 
 
+def _inner_orbits(rng: SeededRandom, star: Star, count: int) -> list[float]:
+    """Place a complete EPOS chain inside the host's radius grid before building any planets."""
+    if not count:
+        return []
+    first_day, last_day = population.period_bounds(star.temperature_k)
+    year_days = orbital_period_days(AU_KM, star.mass_kg)
+    min_au, max_au = ((days / year_days)**(2 / 3) for days in (first_day, last_day))
+    dust_scale = math.sqrt(star.luminosity_solar)
+    low, high = max(min_au, 0.05 * dust_scale), min(max_au, 0.4 * dust_scale)
+    if low >= high:
+        low, high = min_au, max_au
+    while True:
+        orbits = [rng.uniform(low, high)]
+        for _ in range(count - 1):
+            distance = next_semi_major_axis(rng, orbits[-1])
+            if distance >= max_au:
+                break
+            orbits.append(distance)
+        else:
+            return orbits
+
+
 def generate_system_around(seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting,
                            metallicity_dex: float = 0.0) -> StarSystem:
-    """Planets for a given star: count drawn, each planet through the cascade, the next placed by EPOS's
-    spacing draw (`next_semi_major_axis`)."""
-    rng = SeededRandom(seed, f"{name}/planets")
-    count = rng.randint(1, 6) if star.spectral_class == "M" else rng.randint(3, 9)
-    # Inner edge scales with dust sublimation (∝ √L).
-    distance = rng.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
-    planets = []
-    for index in range(count):
-        planet_rng = SeededRandom(seed, f"{name}/{index}")
-        planet = generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}",
-                                 age_years=age_years, stellar_density=galaxy.stellar_density,
-                                 metallicity_dex=metallicity_dex)
-        planets.append(planet)
-        distance = next_semi_major_axis(rng, distance)
+    """Draw inner and cold populations independently, then run the body cascade for both."""
+    spacing = SeededRandom(seed, f"{name}/planets")
+    inner_count = population.inner_planet_count(SeededRandom(seed, f"{name}/incidence"), star.temperature_k)
+    if inner_count is None:
+        # Outside the Kepler host sample, keep the legacy architecture.
+        count = spacing.randint(1, 6) if star.spectral_class == "M" else spacing.randint(3, 9)
+        inner = [spacing.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)]
+        for _ in range(count - 1):
+            inner.append(next_semi_major_axis(spacing, inner[-1]))
+    else:
+        inner = _inner_orbits(spacing, star, inner_count)
+    planets = [
+        generate_planet(SeededRandom(seed, f"{name}/{index}"), star, distance, f"{name} {PLANET_LETTERS[index]}",
+                        age_years=age_years, stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex)
+        for index, distance in enumerate(inner)
+    ]
+    for distance, mass in population.cold_giants(SeededRandom(seed, f"{name}/cold-giants"),
+                                                 star.temperature_k, star.mass_kg / M_SUN):
+        index = len(planets)
+        planets.append(generate_planet(
+            SeededRandom(seed, f"{name}/{index}"), star, distance, f"{name} {PLANET_LETTERS[index]}",
+            age_years=age_years, stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
+            planet_type="GG", mass_prior_kg=mass * M_EARTH))
     return StarSystem(name=name, seed=seed, age_years=age_years, star=star, planets=tuple(planets), galaxy=galaxy,
                       metallicity_dex=metallicity_dex)
 

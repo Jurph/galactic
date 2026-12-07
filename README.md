@@ -8,9 +8,10 @@ pre-rendered space games: dithered, palette-limited, ray-traced per pixel.
 
 The galaxy is the Milky Way at full size: about 10¹¹ stars, each generated on demand from its
 coordinates, so the same star always has the same planets. Systems you open are cached locally.
-For procedural planets in the Kepler survey period ranges, host-specific occurrence grids set sizes
-and empirical mass–radius relations set masses. Planet counts and orbit placement are separate; orbits
-outside the grids still use the previous population model.
+Some generated stars have no modeled planets. For Kepler-like hosts, generation draws whether they
+have an inner system and how many planets it contains, then uses host-specific grids for sizes.
+Cold giants around F/G/K stars are drawn separately from radial-velocity rates. Neither survey
+measures all planets at all separations.
 
 - **How generation works, step by step, with references:** [`GENERATION.md`](GENERATION.md)
 - **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)

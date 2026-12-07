@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -42,6 +43,45 @@ GIANT_MASS_INDEX = -0.31  # dN ∝ M^α d ln M
 ROCKY_COEFF, ROCKY_EXPONENT, ROCKY_SIGMA_R = 0.98, 3.57, 0.0403
 VOLATILE_COEFF, VOLATILE_EXPONENT, VOLATILE_SIGMA_R = 1.64, 1.49, 0.146
 VALLEY_R0_RE, VALLEY_FLUX_INDEX, VALLEY_F0 = 1.86, 0.057, 100.0
+
+# Yang, Xie & Zhou (2020), §III.2.1 and Eqs. 15–16.
+INNER_MAX_COUNT = 10
+# Fulton et al. (2021), §IV.2: planets/star integrated over two cold RV bands.
+COLD_RV_BANDS = ((2.0, 8.0, 0.141), (8.0, 32.0, 0.089))
+
+
+def _multiplicity_weights(mean: float) -> tuple[float, ...]:
+    # exp(-λ) cancels when conditioning on 1 ≤ k ≤ 10.
+    return tuple(mean**k / math.factorial(k) for k in range(1, INNER_MAX_COUNT + 1))
+
+
+_COOL_MULTIPLICITY = _multiplicity_weights(2.6)
+_HOT_MULTIPLICITY = _multiplicity_weights(1.9)
+
+
+def inner_planet_count(rng: SeededRandom, temperature_k: float) -> int | None:
+    """Kepler-like multiplicity, or None outside the fitted host temperature range."""
+    if not 3000 <= temperature_k <= 7500:
+        return None
+    incidence = 0.30 + 0.43 / (1 + math.exp((temperature_k - 6061) / 161))
+    if rng.uniform(0, 1) >= incidence:
+        return 0
+    weights = _COOL_MULTIPLICITY if temperature_k <= 6000 else _HOT_MULTIPLICITY
+    pick = rng.uniform(0, sum(weights))
+    for count, weight in enumerate(weights, 1):
+        pick -= weight
+        if pick < 0:
+            return count
+    return INNER_MAX_COUNT
+
+
+def cold_giants(rng: SeededRandom, temperature_k: float, mass_solar: float) -> Iterator[tuple[float, float]]:
+    """Draw (AU, Earth masses) from pooled RV rates, with at most one giant per band."""
+    if 3900 <= temperature_k < 7300 and 0.3 <= mass_solar <= 1.5:
+        for low, high, rate in COLD_RV_BANDS:
+            if rng.uniform(0, 1) < rate:
+                yield (math.exp(rng.uniform(math.log(low), math.log(high))),
+                       math.exp(rng.uniform(math.log(30), math.log(6000))))
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +113,12 @@ def grids() -> dict[str, tuple[tuple[float, float, float, tuple[Bin, ...]], ...]
     return {host: tuple((low, high, sum(b.rate for b in bins), tuple(bins))
                         for (low, high), bins in bands.items())
             for host, bands in tables.items()}
+
+
+def period_bounds(temperature_k: float) -> tuple[float, float]:
+    """Period interval available to the radius grid, lower edge inclusive and upper exclusive."""
+    bands = grids()[host_grid(temperature_k)]
+    return bands[0][0], bands[-1][1]
 
 
 def host_grid(temperature_k: float) -> str:
