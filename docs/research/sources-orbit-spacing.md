@@ -11,6 +11,11 @@ planet lands ~100× farther out (seed 201: planets at 380–3000 AU, which stall
 EPOS's spacing is mass-independent and fitted, not an example value: the "typical" D ≈ −0.4, σ ≈ 0.2
 quoted below are the paper's example model; Table 2 holds the fit.
 
+For the first orbit of calibrated F/G/K multis, use the same paper's Table 2 break at 12 d,
+with indices +1.6 and −0.9 in `d ln P` (Eq. 3). Restrict to the 2–400 d observational comparison
+and the radius grid. The subsequent whole-chain acceptance condition can shift the first-period
+distribution; this is not a fit to M dwarfs, true singletons, or dust-rim radii.
+
 ## Recommendation (original)
 
 Use Fang & Margot (2013) as the default adjacent-spacing draw for the Kepler-like regime: draw mutual-Hill separation \(\Delta\) from the shifted-Rayleigh PDF in Eq. (7), \(f(\Delta)=(\Delta-3.5)\sigma^{-2}\exp[-(\Delta-3.5)^2/(2\sigma^2)]\), with \(\sigma=14.5\), then solve the mutual-Hill equation for the next semimajor axis. The paper's best fit is explicitly a sampleable distribution (Eq. 7; §II.2), not a histogram. Couple spacing to masses through \(R_H=[(M_1+M_2)/(3M_*)]^{1/3}(a_1+a_2)/2\) (Eq. 6); draw/assign masses first, then solve \(\Delta=(a_2-a_1)/R_H\). This is validated only for \(P\le200\) d and \(1.5\le R/R_\oplus\le30\); for giant-planet/outer-system generation, no cited observation-based sampleable model was found.

@@ -1,9 +1,11 @@
 """The Sol exam as a regression gate: from-scratch procgen must keep bracketing the real bodies."""
 
+from dataclasses import replace
+
 import pytest
 
 from galactic.catalog import find_body, load_catalog
-from galactic.exam import exam_moon, exam_planet
+from galactic.exam import exam_moon, exam_planet, resembles
 
 DRAWS = 60
 
@@ -18,6 +20,7 @@ def test_planet_made_from_star_distance_and_type_brackets_the_real_one(sol, name
     real = find_body((sol,), name)
     result = exam_planet(real, sol.star, sol.age_years, DRAWS, closed_book=False)
     assert [g.prop for g in result.grades if g.verdict == "miss"] == []
+    assert any(g.prop == "surface_temp_k" for g in result.grades)
     assert result.likeness > 0
 
 
@@ -28,4 +31,12 @@ def test_moon_made_from_parent_and_orbit_brackets_the_real_one(sol, name):
     real = find_body((sol,), name)
     parent = find_body((sol,), real.parent)
     result = exam_moon(real, parent, sol.star, sol.age_years, DRAWS, closed_book=False)
+    assert all(g.prop != "surface_temp_k" for g in result.grades)
     assert [g.prop for g in result.grades if g.verdict == "miss"] == []
+
+
+def test_temperature_affects_planet_likeness_but_not_moon_likeness(sol):
+    for name, expected in [("Earth", False), ("Luna", True)]:
+        body = find_body((sol,), name)
+        hotter = replace(body, climate=replace(body.climate, surface_temperature_k=1000))
+        assert resembles(body, hotter, closed_book=True) is expected

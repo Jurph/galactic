@@ -1,6 +1,6 @@
 # Sol exam (200 draws per body)
 
-Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, mass ×2, radius ×1.25, same atmosphere type, surface temperature ±15%).
+Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.
 
 | Body | Open book | Closed book | Misses (open book) |
 |---|---|---|---|
@@ -12,13 +12,13 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | Saturn | 10% | 6% | — |
 | Uranus | 18% | 8% | — |
 | Neptune | 16% | 4% | — |
-| Luna | 28% | 32% | surface_temp_k |
-| Io | 36% | 22% | — |
-| Europa | 44% | 20% | surface_temp_k |
-| Ganymede | 10% | 4% | albedo, surface_temp_k |
-| Callisto | 0% | 0% | albedo, surface_temp_k |
+| Luna | 28% | 32% | — |
+| Io | 48% | 28% | — |
+| Europa | 46% | 20% | — |
+| Ganymede | 26% | 10% | albedo |
+| Callisto | 42% | 16% | albedo |
 | Titan | 8% | 2% | radius_km, density_kg_m3, albedo |
-| Enceladus | 20% | 10% | density_kg_m3, albedo |
+| Enceladus | 22% | 10% | density_kg_m3, albedo |
 | Triton | 4% | 0% | mass_kg, radius_km, largest_basin_frac, origin |
 
 ## Mercury — open book (likeness 18%)
@@ -187,11 +187,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.12 | 0.0803 – 0.139 | 0.71 | ok |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 250 | 269 – 273 | 0.00 | miss |
 | largest_basin_frac | 0.72 | 0.288 – 1.41 | 0.57 | ok |
 | origin | impact_debris | impact_debris 48%, disruption_debris 31%, unknown 21% | 0.48 | ok |
 
-## Io — open book (likeness 36%)
+## Io — open book (likeness 48%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -201,11 +200,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.63 | 0.0895 – 0.683 | 0.83 | ok |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 110 | 91.9 – 119 | 0.55 | ok |
 | largest_basin_frac | 0 | 0 – 1.33 | 0.26 | ok |
 | origin | native | native 88%, ring_spawned 12% | 0.89 | ok |
 
-## Europa — open book (likeness 44%)
+## Europa — open book (likeness 46%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -215,11 +213,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.67 | 0.592 – 0.739 | 0.52 | ok |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 102 | 87.4 – 97.7 | 1.00 | miss |
 | largest_basin_frac | 0 | 0 – 1.13 | 0.42 | ok |
 | origin | native | native 90%, ring_spawned 10% | 0.90 | ok |
 
-## Ganymede — open book (likeness 10%)
+## Ganymede — open book (likeness 26%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -229,11 +226,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.43 | 0.603 – 0.743 | 0.00 | miss |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 110 | 87.5 – 97.3 | 1.00 | miss |
 | largest_basin_frac | 0.11 | 0 – 0.781 | 0.60 | ok |
 | origin | native | native 100%, ring_spawned 0% | 0.99 | ok |
 
-## Callisto — open book (likeness 0%)
+## Callisto — open book (likeness 42%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -243,7 +239,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.22 | 0.603 – 0.744 | 0.00 | miss |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 134 | 87.1 – 97.2 | 1.00 | miss |
 | largest_basin_frac | 0.79 | 0 – 0.775 | 0.95 | edge |
 | origin | native | native 100% | 1.00 | ok |
 
@@ -257,11 +252,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.22 | 0.224 – 0.534 | 0.00 | miss |
 | atmosphere | N2_CH4 | NONE 52%, N2_CH4 48% | 0.48 | ok |
 | pressure_bar | 1.47 | 0 – 1.93 | 0.73 | ok |
-| surface_temp_k | 94 | 74.6 – 95.6 | 0.77 | ok |
 | largest_basin_frac | 0.083 | 0 – 1.01 | 0.35 | ok |
 | origin | native | native 100%, captured 0% | 0.99 | ok |
 
-## Enceladus — open book (likeness 20%)
+## Enceladus — open book (likeness 22%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -271,7 +265,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.99 | 0.545 – 0.733 | 1.00 | miss |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 75 | 65.1 – 74.2 | 0.97 | edge |
 | largest_basin_frac | 0.08 | 0 – 1.41 | 0.39 | ok |
 
 ## Triton — open book (likeness 4%)
@@ -284,7 +277,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.76 | 0.61 – 0.835 | 0.69 | ok |
 | atmosphere | NONE | NONE 100% | 1.00 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 38 | 32.5 – 40.2 | 0.67 | ok |
 | largest_basin_frac | 0 | 0.21 – 1.28 | 0.01 | miss |
 | origin | captured | impact_debris 52%, native 47%, captured 1% | 0.01 | miss |
 
@@ -463,11 +455,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.12 | 0.0808 – 0.45 | 0.63 | ok |
 | atmosphere | NONE | NONE 100%, N2_CH4 0% | 0.99 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 250 | 240 – 273 | 0.10 | ok |
 | largest_basin_frac | 0.72 | 0.249 – 1.33 | 0.56 | ok |
 | origin | impact_debris | impact_debris 45%, disruption_debris 31%, unknown 24% | 0.45 | ok |
 
-## Io — closed book (likeness 22%)
+## Io — closed book (likeness 28%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -478,7 +469,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.63 | 0.0999 – 0.697 | 0.69 | ok |
 | atmosphere | NONE | NONE 96%, N2_CH4 4%, N2 0% | 0.95 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.48 | ok |
-| surface_temp_k | 110 | 90.7 – 120 | 0.76 | ok |
 | largest_basin_frac | 0 | 0 – 0.992 | 0.37 | ok |
 | origin | native | native 92%, ring_spawned 8% | 0.92 | ok |
 
@@ -493,11 +483,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.67 | 0.0883 – 0.724 | 0.80 | ok |
 | atmosphere | NONE | NONE 98%, N2_CH4 2% | 0.97 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.49 | ok |
-| surface_temp_k | 102 | 88.6 – 120 | 0.45 | ok |
 | largest_basin_frac | 0 | 0 – 1.39 | 0.19 | ok |
 | origin | native | native 86%, ring_spawned 14% | 0.85 | ok |
 
-## Ganymede — closed book (likeness 4%)
+## Ganymede — closed book (likeness 10%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -508,11 +497,10 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.43 | 0.0902 – 0.731 | 0.54 | ok |
 | atmosphere | NONE | NONE 96%, N2_CH4 4% | 0.96 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.48 | ok |
-| surface_temp_k | 110 | 88.1 – 120 | 0.47 | ok |
 | largest_basin_frac | 0.11 | 0 – 1.35 | 0.33 | ok |
 | origin | native | native 96%, ring_spawned 4% | 0.96 | ok |
 
-## Callisto — closed book (likeness 0%)
+## Callisto — closed book (likeness 16%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |
 |---|---|---|---|---|
@@ -523,7 +511,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.22 | 0.0846 – 0.726 | 0.52 | ok |
 | atmosphere | NONE | NONE 96%, N2_CH4 4% | 0.96 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.48 | ok |
-| surface_temp_k | 134 | 88.6 – 120 | 1.00 | miss |
 | largest_basin_frac | 0.79 | 0 – 1.21 | 0.80 | ok |
 | origin | native | native 100% | 1.00 | ok |
 
@@ -538,7 +525,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.22 | 0.09 – 0.727 | 0.55 | ok |
 | atmosphere | N2_CH4 | NONE 96%, N2_CH4 4% | 0.04 | miss |
 | pressure_bar | 1.47 | 0 – 0 | 0.97 | edge |
-| surface_temp_k | 94 | 65.5 – 88.7 | 0.98 | edge |
 | largest_basin_frac | 0.083 | 0 – 1.17 | 0.24 | ok |
 | origin | native | native 100% | 1.00 | ok |
 
@@ -553,7 +539,6 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.99 | 0.0866 – 0.718 | 1.00 | miss |
 | atmosphere | NONE | NONE 98%, N2_CH4 2% | 0.98 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.49 | ok |
-| surface_temp_k | 75 | 65.9 – 88.3 | 0.48 | ok |
 | largest_basin_frac | 0.08 | 0 – 1.41 | 0.28 | ok |
 
 ## Triton — closed book (likeness 0%)
@@ -567,6 +552,5 @@ Likeness = share of from-scratch draws a teacher would accept as the body (type 
 | albedo | 0.76 | 0.0854 – 0.813 | 0.87 | ok |
 | atmosphere | NONE | NONE 100%, N2_CH4 0% | 0.99 | ok |
 | pressure_bar | 0 | 0 – 0 | 0.50 | ok |
-| surface_temp_k | 38 | 33.4 – 49.7 | 0.20 | ok |
 | largest_basin_frac | 0 | 0.153 – 1.17 | 0.01 | edge |
 | origin | captured | native 51%, impact_debris 45%, captured 4% | 0.04 | miss |

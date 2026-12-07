@@ -24,13 +24,10 @@ from .history import plan_satellites, roll_events
 from .model import Body, Star, StarSystem
 from .procgen import SeededRandom
 
-# Mean surface temperatures (K): planets from NASA's Planetary Fact Sheet (giants at the 1-bar
-# level); moons are rounded mission-era means and only good to ~10%.
+# Planet temperature yardsticks from NASA's Planetary Fact Sheet (giants at 1 bar).
 TEXTBOOK_SURFACE_TEMPERATURE_K = {
     "Mercury": 440, "Venus": 737, "Earth": 288, "Mars": 210,
     "Jupiter": 165, "Saturn": 134, "Uranus": 76, "Neptune": 72,
-    "Luna": 250, "Io": 110, "Europa": 102, "Ganymede": 110, "Callisto": 134,
-    "Titan": 94, "Enceladus": 75, "Triton": 38,
 }
 
 # Largest impact basin with relief, as a fraction of the body's diameter. Caloris 1550 km; Mead 270 km;
@@ -116,13 +113,13 @@ def grade_category(prop: str, real: str, draws: Sequence[str]) -> Grade:
 
 def resembles(real: Body, draw: Body, closed_book: bool) -> bool:
     """Would the teacher accept this draw as the body? Type (closed book), mass within ×2, radius
-    within ×1.25, same atmosphere type, surface temperature within 15% of the textbook."""
-    textbook_t = TEXTBOOK_SURFACE_TEMPERATURE_K[real.name]
+    within ×1.25, same atmosphere type, and (planets only) temperature within 15%."""
+    textbook_t = TEXTBOOK_SURFACE_TEMPERATURE_K.get(real.name)
     return ((not closed_book or draw.type_code == real.type_code)
             and 0.5 <= draw.mass_kg / real.mass_kg <= 2
             and 0.8 <= draw.radius_km / real.radius_km <= 1.25
             and draw.atmosphere.kind == real.atmosphere.kind
-            and abs(draw.climate.surface_temperature_k - textbook_t) <= 0.15 * textbook_t)
+            and (textbook_t is None or abs(draw.climate.surface_temperature_k - textbook_t) <= 0.15 * textbook_t))
 
 
 @dataclass(frozen=True)
@@ -144,8 +141,9 @@ def _grade_common(real: Body, draws: list[Body], closed_book: bool) -> list[Grad
         grade_numeric("albedo", real.albedo, [d.albedo for d in draws]),
         grade_category("atmosphere", real.atmosphere.kind, [d.atmosphere.kind for d in draws]),
         grade_numeric("pressure_bar", real.atmosphere.surface_pressure_bar, [d.atmosphere.surface_pressure_bar for d in draws]),
-        grade_numeric("surface_temp_k", TEXTBOOK_SURFACE_TEMPERATURE_K[real.name], [d.climate.surface_temperature_k for d in draws]),
     ]
+    if (textbook_t := TEXTBOOK_SURFACE_TEMPERATURE_K.get(real.name)) is not None:
+        grades.append(grade_numeric("surface_temp_k", textbook_t, [d.climate.surface_temperature_k for d in draws]))
     if real.surface is not None:
         textbook = TEXTBOOK_LARGEST_BASIN[real.name]
         grades.append(grade_numeric("largest_basin_frac", textbook if textbook >= MIN_BASIN_FRACTION else 0.0,
@@ -253,7 +251,8 @@ def run(draws: int = 200) -> list[Result]:
 def report(results: list[Result], draws: int) -> str:
     lines = [f"# Sol exam ({draws} draws per body)", "",
              "Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, "
-             "mass ×2, radius ×1.25, same atmosphere type, surface temperature ±15%).", "",
+             "mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). "
+             "Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.", "",
              "| Body | Open book | Closed book | Misses (open book) |", "|---|---|---|---|"]
     by_name: dict[str, dict[bool, Result]] = {}
     for r in results:

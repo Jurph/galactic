@@ -527,13 +527,21 @@ def _inner_orbits(rng: SeededRandom, star: Star, count: int) -> list[float]:
         return []
     first_day, last_day = population.period_bounds(star.temperature_k)
     year_days = orbital_period_days(AU_KM, star.mass_kg)
-    min_au, max_au = ((days / year_days)**(2 / 3) for days in (first_day, last_day))
-    dust_scale = math.sqrt(star.luminosity_solar)
-    low, high = max(min_au, 0.05 * dust_scale), min(max_au, 0.4 * dust_scale)
-    if low >= high:
-        low, high = min_au, max_au
+    max_au = (last_day / year_days)**(2 / 3)
+    use_epos = count > 1 and 3900 <= star.temperature_k < 7300
+    if not use_epos:
+        min_au = (first_day / year_days)**(2 / 3)
+        dust_scale = math.sqrt(star.luminosity_solar)
+        low, high = max(min_au, 0.05 * dust_scale), min(max_au, 0.4 * dust_scale)
+        if low >= high:
+            low, high = min_au, max_au
     while True:
-        orbits = [rng.uniform(low, high)]
+        if use_epos:
+            period = population.epos_first_period(rng, max(first_day, 2.0), last_day)
+            first_orbit = (period / year_days)**(2 / 3)
+        else:
+            first_orbit = rng.uniform(low, high)
+        orbits = [first_orbit]
         for _ in range(count - 1):
             distance = next_semi_major_axis(rng, orbits[-1])
             if distance >= max_au:

@@ -21,8 +21,8 @@ Source research for the two below, with verified DOIs and quotes, is in `docs/re
   Hsu and Kunimoto & Matthews now set radii at already placed in-grid orbits, with Parc mass–radius
   fits and a separate Doppler giant mass draw. Still unresolved: draw the period distribution rather
   than condition on existing orbits, use Bryson et al. 2021 where applicable for low instellation,
-  replace the inner-edge prior using Mulders et al. 2015, and replace the out-of-grid type and mass
-  fallback. Assess MRExo as a host-conditioned alternative for cool dwarfs (Kanodia et al. 2019).
+  extend the EPOS inner-edge calibration beyond F/G/K multis, and replace the out-of-grid type and
+  mass fallback. Assess MRExo as a host-conditioned alternative for cool dwarfs (Kanodia et al. 2019).
 - **Extend incidence beyond the calibrated populations** ([3.2], [2.4.6]; GENERATION §3.2, §2.4.6).
   Yang supplies the inner count; Fulton supplies pooled F/G/K giant rates; Mignon supplies cold M-dwarf
   rates in cells with HARPS detections. Still unresolved: cold low-mass planets outside those cells

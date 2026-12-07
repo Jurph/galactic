@@ -185,11 +185,17 @@ rates. No cold Earth-mass population, upper-limit-only rate, or >10,000 d extrap
 Other out-of-grid planets and remnant survivors remain unmodeled. An empty system means neither
 modeled component drew a planet, not that the surveys rule out all planets around that star.
 
-3.3 **Inner edge.** First semi-major axis `U(0.05, 0.4)·√L` AU: inner disks scale with the luminosity
-that sets dust sublimation [5]; the 0.05–0.4 AU range is `[TODO - find source for the inner-planet
-distance range]`.
-For the calibrated inner component, restrict the prior to the radius grid's orbit range; if the two
-ranges do not overlap, use the grid's range.
+3.3 **Inner edge.** F/G/K inner systems (3900 ≤ T_eff < 7300 K) with at least two planets start from
+the EPOS multi-planet fit [97], Eq. (3), Table 2: probability per `d ln P` proportional to
+`(P/12 d)^1.6` below 12 d and `(P/12 d)^−0.9` above. Use the fitted comparison range, 2–400 d,
+intersected with the host's radius grid; convert to distance with Kepler's law. Whole-chain
+conditioning (§3.4) can shift the realized first periods toward shorter values at higher counts.
+The fit used planets of 0.5–6 R⊕; using it before the radius draw is an architecture approximation.
+It is not a measurement of the ratio to the dust-sublimation radius.
+
+For singleton inner systems and other hosts, keep `U(0.05, 0.4)·√L` AU [5]. For modeled inner
+systems, intersect that fallback with the radius grid; if disjoint, use the grid's range.
+`[TODO - calibrate innermost periods for the remaining hosts and singleton systems]`.
 
 3.4 **Spacing.** After each planet, the next goes out by a dimensionless spacing
 `D = 2(a₂ − a₁)/(a₂ + a₁)` drawn log-normal, `log₁₀ D ~ N(−0.39, 0.18)`: EPOS's best fit to Kepler DR25
@@ -370,9 +376,11 @@ frost-albedo range]`.
 
 4.9 **Tidal state.**
 
-4.9.1 Locked to the star (`pg.is_tidally_locked`): `a` < 0.05 AU always; < 0.15 AU if older than
-1 Gyr; < 0.5 AU if older than 5 Gyr and below 2 M⊕. Locking time ∝ a⁶/M★² [53]; the thresholds ignore
-star mass: `[TODO - find source for star-locking distance thresholds and scale them with M★]`.
+4.9.1 Locked to the star (`pg.is_tidally_locked`): scale all three solar-mass thresholds by
+`(M★/M☉)^⅓`, from the low-order timescale `t_lock ∝ a⁶/M★²` at fixed spin and planet properties [53].
+At one solar mass: `a` < 0.05 AU always; < 0.15 AU if older than 1 Gyr; < 0.5 AU if older than
+5 Gyr and below 2 M⊕. This scaling preserves the previous calibration; the absolute thresholds,
+dissipation, and spin-orbit resonances are `[TODO - calibrate the star-locking model]`.
 
 4.9.2 Despun (not locked, solid): `a < 0.8·(M★/M☉)^⅓` AU. Calibrated so Mercury and Venus are despun and
 Earth is not [53]; `[TODO - find source for the 0.8 AU despinning limit]`.
@@ -694,14 +702,14 @@ Rings are catalog values for Saturn (with Cassini Division and Encke Gap), Jupit
 Moon draws roll a fresh parent history and satellite plan and build the planned moon nearest the real
 orbit.
 
-10.2 Each draw is scored on mass, radius, density, albedo, atmosphere kind, pressure, surface
-temperature and largest live basin; planets also on rotation, tilt, major-moon count, largest-moon
-share, moon/planet mass ratio, massive rings and retrograde majors. Planet temperature references
-come from NASA fact sheets [81]; moon temperatures are approximate yardsticks, not a homogeneous set
-of area- and time-averaged measurements. The generator compares its nominal climate temperature
-(`surface_temperature_k`, §6.4), not an arithmetic mean over mapped surface temperatures.
+10.2 Each draw is scored on mass, radius, density, albedo, atmosphere kind, pressure and largest live
+basin; planets also on temperature, rotation, tilt, major-moon count, largest-moon share, moon/planet
+mass ratio, massive rings and retrograde majors. Planet temperature references come from NASA fact
+sheets [81]. Moon temperatures are excluded: the nominal climate temperature (`surface_temperature_k`,
+§6.4) is not comparable to the heterogeneous observational temperature yardsticks.
 
 10.3 Numeric grades are the real value's percentile in the ensemble: ok within 5–95%, edge within
 1–99%, else miss. Categorical grades: ok if ≥ 25% of draws match, edge ≥ 5%. "Likeness" counts
-closed-book draws that match type, mass (×2), radius (×1.25), atmosphere kind and temperature (±15%).
+draws that match mass (×2), radius (×1.25), atmosphere kind, type (closed book only), and
+temperature (planets only, ±15%).
 The report is `reports/sol-exam.md`.

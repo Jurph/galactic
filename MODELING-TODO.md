@@ -11,7 +11,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 | Critical | ≥ 100 | 12 |
 | High | 50–99 | 8 |
 | Medium | 10–49 | 45 |
-| Low | < 10 | 49 |
+| Low | < 10 | 48 |
 
 ## Critical
 
@@ -24,7 +24,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
     populations still need an incidence and multiplicity model.
 
 - **Innermost orbit / dust rim [3.3]** → `body.orbit.semi_major_axis` (131 downstream)
-  - unsupported: «candidate `a1/R_sub` log-uniform 1–10 (median ~3), with M-dwarf truncation/evaporation floor» (1.5, best Monnier & Millan-Gabet 2002)
+  - The EPOS 2–400 d fit covers the first orbit for F/G/K inner multis. A first-orbit or dust-rim model for other hosts and singleton systems remains open.
 
 - **Fallback types by insolation outside the Kepler period grids [4.1.1]** → `body.type_draw` (116 downstream)
   - unsupported: «Fraction of planets by type (TE terrestrial, SE super-Earth, IG ice giant, GG gas giant) at orbital distance <0.1 AU: rocky/stripped .75–.95» (1.5, best Dressing & Charbonneau 2015)
@@ -120,7 +120,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - unsupported: «field rate negligible over 4.5 Gyr, dense birth clusters can strip outer moons» (0.9, best arXiv:2410.19292)
   - unsupported: «specify cluster model rather than 40 km/s alone» (1.4, best arXiv:2410.19292)
 
-- **Tidal locking by distance/star mass [4.9.1]** → `body.spin.tidal_lock` (22 downstream)
+- **Absolute tidal-locking thresholds and dissipation [4.9.1]** → `body.spin.tidal_lock` (22 downstream)
   - unsupported: «Q/k₂ log-uniform 10²–10⁵; `P_sync=1−exp(-t_age/t_sync)`» (1.3, best Barnes 2017)
 
 - **Internal/absorbed heat [6.2.3]** → `giant.internal_temperature` (21 downstream)
@@ -181,9 +181,6 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - unsupported: «Hazard sum plate+volcanic+cryovolcanic+impact» (1.1, best Kleer et al. 2017)
   - unsupported: «Earth-like τ .1–.3 Gyr, stagnant lid >1 Gyr unless active» (1.3, best Hiesinger et al. 2000)
   - partial: «Io <~1 Ma surface ages» (2.0, best Kleer et al. 2017)
-
-- **Global-mean Moon/Europa/Callisto temperatures [10.2]** → `exam.body` (3 downstream)
-  - Choose a matched model/observation statistic before replacing values. Nominal climate, spatial/temporal mean, and mission brightness temperatures are not interchangeable.
 
 - **Molecular ring contrast [1.1]** → `galaxy.gas_density` (2 downstream)
   - Marasco et al. [109] find CO-traced H₂ peaks at 4.5 and 6.4 kpc. The 5 kpc location is a rounded proxy; the radial width and a consistent tracer contrast remain open.

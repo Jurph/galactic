@@ -38,8 +38,8 @@ Solar System anchor; record which it is when citing.
 
 - Yang calibrates multiplicity for Kepler-like systems; outside its host temperature range we still
   use uniform counts. What are the host and planet counts outside the calibrated survey domains? [3.2]
-- We generate the innermost planet at 0.05–0.4 AU × √L. We need to know *What is the true observed
-  ratio of innermost-planet distance to the dust-sublimation radius?* [3.3]
+- EPOS calibrates innermost periods for Kepler-like F/G/K multis. What sets the first orbit for the
+  remaining hosts and singleton systems, and how does it relate to the dust-sublimation radius? [3.3]
 
 ## Planet draws (§4)
 
@@ -72,9 +72,8 @@ Solar System anchor; record which it is when citing.
   surface age and radiation dose?* [4.7.2; Sol exam]
 - Eccentricity uses Kepler size fits and a cold RV prior where applicable. What are the intrinsic
   distributions outside those domains, and how do eccentricities couple to system architecture? [4.8]
-- We generate star-locking at fixed 0.05/0.15/0.5 AU thresholds, the same for every star mass. We need
-  to know *What is the true observed ratio of tidally locked planets by distance and star mass?*
-  [4.9.1]
+- Star-locking distances now scale with stellar mass, but the solar-mass thresholds are heuristic.
+  What constrains their absolute values and the role of planetary dissipation and spin state? [4.9.1]
 - We generate despun planets inside 0.8 AU × (M★/M☉)^⅓. We need to know *What is the true observed
   ratio of despun planets to free rotators, by distance?* [4.9.2]
 - We generate despun planets' tilts damped toward ~0°, flipped 30% of the time. We need to know *What is
@@ -179,6 +178,3 @@ Solar System anchor; record which it is when citing.
 - We label the origins of Saturn's mid-sized moons and of Phobos and Deimos `unknown` in the catalog,
   because the literature contests them. We need to know *What are the true origins of Saturn's
   mid-sized moons, and of Phobos and Deimos?* The JAXA MMX Phobos sample should settle Mars's. [9.5]
-- The Sol exam compares nominal climate temperatures to heterogeneous moon references. What
-  temperature statistic and matching observations should the exam use for Luna, Europa and
-  Callisto? [10.2]

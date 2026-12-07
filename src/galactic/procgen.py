@@ -1569,7 +1569,8 @@ def is_tidally_locked(
     Based on tidal locking timescale (Murray & Dermott 1999):
     t_lock ≈ (ω * a^6 * I * Q) / (3 * G * M_star^2 * k_2 * R^5)
 
-    Simplified: planets very close to star (<0.1 AU) are usually locked.
+    The heuristic distance thresholds are calibrated at one solar mass and scaled at fixed locking time.
+    Planet radius is not used by this approximation.
 
     Args:
         orbital_distance_au: Orbital distance in AU
@@ -1581,23 +1582,14 @@ def is_tidally_locked(
     Returns:
         True if likely tidally locked
     """
-    # Simplified heuristic (full calculation requires Q, k2, moment of inertia)
-    # Murray & Dermott 1999: t_lock ∝ a^6 / M_star^2
-
-    # Very close planets (<0.05 AU) are almost certainly locked
-    if orbital_distance_au < 0.05:
+    # At fixed age and planet properties, t_lock ∝ a^6 / M_star^2 gives a ∝ M_star^(1/3).
+    scale = (star_mass_kg / 1.989e30) ** (1 / 3)
+    if orbital_distance_au < 0.05 * scale:
         return True
-
-    # Close planets (0.05-0.15 AU) likely locked for old systems
-    if orbital_distance_au < 0.15 and system_age_years > 1e9:  # 1 billion years
+    if orbital_distance_au < 0.15 * scale and system_age_years > 1e9:
         return True
-
-    # Moderate distance (0.15-0.5 AU) maybe locked for very old systems
-    if orbital_distance_au < 0.5 and system_age_years > 5e9:  # 5 billion years
-        # Also depends on planet mass (larger = harder to lock)
-        earth_masses = planet_mass_kg / 5.972e24
-        if earth_masses < 2.0:  # Small planets lock easier
-            return True
+    if orbital_distance_au < 0.5 * scale and system_age_years > 5e9:
+        return planet_mass_kg < 2.0 * 5.972e24
 
     return False
 

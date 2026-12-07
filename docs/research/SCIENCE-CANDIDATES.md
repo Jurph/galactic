@@ -120,6 +120,8 @@ Do not turn a candidate range into a claim that the requested observed ratio has
 
 - **§1.1:** [Marasco et al., Fig. 10](https://doi.org/10.1051/0004-6361/201731054) find CO-traced
   H₂ peaks at 4.5 and 6.4 kpc. The 5 kpc component is a proxy, not evidence for the candidate 3× contrast.
+- **§3.3:** Adopted [Mulders et al. (2018), Table 2](https://doi.org/10.3847/1538-3881/aac5ea) for
+  F/G/K inner multis. This constrains innermost periods, not their ratio to the dust rim.
 - **§4.8:** [Naef et al.](https://doi.org/10.1051/0004-6361:20010853) report `e = 0.927` for HD 80606 b.
   Reject a universal ceiling, but do not use a single system to choose the generator's tail.
   Adopted: [Gilbert et al. (2025), Table 3](https://doi.org/10.1073/pnas.2405295122) for Kepler-like
@@ -129,6 +131,9 @@ Do not turn a candidate range into a claim that the requested observed ratio has
   spacings and inclinations; their multiplicity trend alone is not a sampling law.
   [Sagear & Ballard (2023)](https://doi.org/10.1073/pnas.2217398120) split M dwarfs by **observed**
   transit multiplicity, not intrinsic count; those fits were not applied to generated M dwarfs.
+- **§4.9.1:** At fixed locking time and planet properties, the low-order tidal law implies a
+  distance scale proportional to stellar mass to the one-third power. This does not calibrate the
+  absolute thresholds, dissipation or spin-orbit resonances.
 - **§6.4.4:** [Hayne et al.](https://doi.org/10.1038/s41550-020-1198-9) use **maximum** temperature below
   110 K for lunar cold traps. This does not validate a general annual-mean threshold.
 - **§6.4.6:** [Katz et al.](https://doi.org/10.1029/2002GC000433) model hydrous mantle melting as a function
@@ -136,6 +141,9 @@ Do not turn a candidate range into a claim that the requested observed ratio has
 - **§6.5.1:** [Wisdom, Eq. (1)](https://doi.org/10.1016/j.icarus.2007.09.002) directly supports the
   existing exponents at fixed eccentricity and `k₂/Q` in the low-e synchronous limit. It does not
   validate Io's dissipation factors for other moons.
+
+**§10.2 decision:** Drop moon temperatures from the Sol exam instead of substituting unlike
+temperature statistics. Planet temperature grades are unchanged.
 
 ## Literature-review verdicts (2026-12-06)
 

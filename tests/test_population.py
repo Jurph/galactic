@@ -4,7 +4,7 @@ import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet, generate_system_around
-from galactic.population import cold_m_dwarfs, draw, inner_planet_count, kepler_eccentricity, rv_eccentricity
+from galactic.population import cold_m_dwarfs, draw, epos_first_period, inner_planet_count, kepler_eccentricity, rv_eccentricity
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -158,3 +158,17 @@ def test_uncovered_inner_orbits_keep_the_previous_draw(host_mass: float, distanc
                                age_years=1e9, with_moons=False, system_eccentricity=system_eccentricity)
 
     assert planet(True) == planet(False)
+
+
+def test_epos_first_period_uses_probability_per_log_period():
+    rng = SeededRandom(3, "EPOS")
+    periods = [epos_first_period(rng, 2, 400) for _ in range(8000)]
+    assert all(2 <= period < 400 for period in periods)
+    below_break = sum(period < 12 for period in periods) / len(periods)
+    assert below_break == pytest.approx(0.357, abs=0.02)
+
+
+@pytest.mark.parametrize(("first", "last"), [(2.0, 8.0), (24.0, 100.0)])
+def test_epos_first_period_can_be_restricted_to_one_side_of_the_break(first, last):
+    rng = SeededRandom(3, "Restricted EPOS")
+    assert all(first <= epos_first_period(rng, first, last) < last for _ in range(128))

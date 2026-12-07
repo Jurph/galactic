@@ -231,3 +231,17 @@ def rv_eccentricity(rng: SeededRandom, limit: float) -> float:
     if pick < e_weight:
         return -math.log1p(-pick / exponential) / rate
     return sigma * math.sqrt(-2 * math.log1p(-(pick - e_weight) / rayleigh))
+
+
+def epos_first_period(rng: SeededRandom, first_day: float, last_day: float) -> float:
+    """Mulders et al. (2018), Eq. 3 and Table 2: broken power law in d ln P."""
+    pivot, rising, falling = 12.0, 1.6, -0.9
+    low, high = first_day / pivot, last_day / pivot
+    left = low**rising
+    right = max(low, 1.0)**falling
+    short_weight = (min(high, 1.0)**rising - left) / rising if low < 1 else 0.0
+    long_weight = (high**falling - right) / falling if high > 1 else 0.0
+    pick = rng.uniform(0, short_weight + long_weight)
+    if pick < short_weight or not long_weight:
+        return pivot * (left + rising * pick)**(1 / rising)
+    return pivot * (right + falling * (pick - short_weight))**(1 / falling)

@@ -1048,3 +1048,16 @@ class TestProceduralGenerationCoverage:
             star_type="G",
         )
         assert "atmosphere_type" in atmo
+
+
+@pytest.mark.parametrize(("solar_cut", "age", "planet_mass"), [
+    (0.05, 1e8, 5.972e24),
+    (0.15, 2e9, 5.972e24),
+    (0.5, 6e9, 5.972e24),
+])
+def test_tidal_lock_cutoff_scales_with_stellar_mass(solar_cut, age, planet_mass):
+    for mass_solar, scale in [(0.125, 0.5), (1.0, 1.0), (8.0, 2.0)]:
+        edge = solar_cut * scale
+        star_mass = mass_solar * 1.989e30
+        assert is_tidally_locked(edge * 0.999, planet_mass, 6371, star_mass, age)
+        assert not is_tidally_locked(edge * 1.001, planet_mass, 6371, star_mass, age)
