@@ -1,6 +1,6 @@
 # Modeling TODO
 
-Candidate priors in [SCIENCE-CANDIDATES.md](SCIENCE-CANDIDATES.md) that no cited source states outright. Scores and method are in [reports/citation-support.md](reports/citation-support.md). Each item needs a derivation, a simulation, or an explicit modeling choice recorded as such, or a new source that scores it ≥ 2.5. When an item is settled either way, delete it here and update the candidate row.
+Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md) that no cited source states outright. Scores and method are in [citation-support.md](docs/research/citation-support.md). Each item needs a derivation, a simulation, or an explicit modeling choice recorded as such, or a new source that scores it ≥ 2.5. When an item is settled either way, delete it here and update the candidate row.
 
 **Unsupported:** best source score < 1.5; no cited source states it. **Partial:** 1.5–2.5; a source supports part, and the rest is our inference. Bracketed numbers point into [SCIENCE-TODO.md](SCIENCE-TODO.md) and [GENERATION.md](GENERATION.md).
 

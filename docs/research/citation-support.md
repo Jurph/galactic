@@ -1,6 +1,6 @@
 # Citation support report
 
-Every claim in [SCIENCE-CANDIDATES.md](../SCIENCE-CANDIDATES.md) scored against every source cited in its row (review of 2026-12-06).
+Every claim in [SCIENCE-CANDIDATES.md](SCIENCE-CANDIDATES.md) scored against every source cited in its row (review of 2026-12-06). The ranked work list built from it is [MODELING-TODO.md](../../MODELING-TODO.md).
 
 **Method.** Each row's candidate answer was split into claims at semicolons. Each source's existence was checked against Crossref by script; a DOI that does not resolve to the cited work scores 0. TypeSafe Jev (`jev-1.14.0`) scored each claim–source pair on the rubric below from the source's title and abstract (OpenAlex, Semantic Scholar, arXiv, publisher page, or NASA ADS). Pairs scoring below 2.5 were re-scored on the 8 full-text passages (arXiv HTML) that best match the claim's terms and numbers. Seven low-confidence pairs near the 1.5 boundary went to a reasoning agent, whose score was kept only when its verbatim quote matched the source text. A claim's support is its best score across sources.
 
