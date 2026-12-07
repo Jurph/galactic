@@ -8,13 +8,13 @@ from galactic.atlas import PRESETS, Atlas, ensure_built, find, nearby_sectors
 from galactic.atmospheres import oxygen_atmosphere
 from galactic.galaxy import MILKY_WAY
 from galactic.procgen import SeededRandom, generate_planet_type
-from galactic.stars import kroupa_mass, main_sequence_star, sector_of, sector_stars, sun_position_pc
+from galactic.stars import RealStar, kroupa_mass, main_sequence_star, sector_of, sector_stars, sun_position_pc
 
 
 def test_sectors_are_the_same_every_time_and_hold_the_local_census():
     sector = sector_of(sun_position_pc())
     first, again = sector_stars(sector), sector_stars(sector)
-    assert first == again and 40 < len(first) < 200  # ~0.1 stars/pc³ in a 10 pc cube
+    assert first == again and 40 < len(first) < 200  # CNS5's ~0.080 stars/pc³ in a 10 pc cube
     sun = main_sequence_star("Sun", 1.0)
     assert sun.spectral_class == "G" and sun.luminosity_solar == pytest.approx(1.0)
     rng = SeededRandom(3, "imf")
@@ -23,7 +23,10 @@ def test_sectors_are_the_same_every_time_and_hold_the_local_census():
 
 
 def test_massive_old_stars_have_left_the_main_sequence():
-    records = sector_stars(sector_of(sun_position_pc()))
+    sun = sun_position_pc()
+    sector = sector_of((sun[0] + 40, sun[1], sun[2]))
+    records = [r for r in sector_stars(sector) if not isinstance(r, RealStar)]
+    assert records
     assert all(r.remnant == (r.age_gyr > 10 * r.mass_solar / r.star().luminosity_solar) for r in records)
     handed_out = [r for _, stars in nearby_sectors(sun_position_pc(), 20, MILKY_WAY) for _, r in stars]
     assert handed_out and not any(r.remnant for r in handed_out)  # searches only see main-sequence stars

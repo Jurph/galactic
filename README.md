@@ -6,8 +6,9 @@ where its oceans and ice caps lie, what hit it over billions of years, which moo
 how its rings darken with age. A browser front end draws the results in the style of 1990s
 pre-rendered space games: dithered, palette-limited, ray-traced per pixel.
 
-The galaxy is the Milky Way at full size: about 10¹¹ stars, each generated on demand from its
-coordinates, so the same star always has the same planets. Systems you open are cached locally.
+The galaxy is the Milky Way at full size: 10,848 catalog stars—including the complete 25 pc census and
+4,848 exoplanet hosts—at measured positions, with the rest generated on demand. About 10¹¹ stars remain
+addressable, and the same star always has the same planets. Systems you open are cached locally.
 
 - **How generation works, step by step, with references:** [`GENERATION.md`](GENERATION.md)
 - **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)
@@ -117,6 +118,7 @@ All run from the project folder with `uv run python -m galactic.<tool>`.
 | `galactic.serve` | The local server behind the browser views (above). |
 | `galactic.find <preset>` | Finds the nearest systems matching a preset and caches them. Presets: `earth-like`, `habitable`, `magma`, `ringed-giant`, `triton`, `oxygen-desert`, `interesting` (ranked by rarity). Options: `--count`, `--radius-pc`, `--near "GX 828+0+2-17"` or `--near x,y,z`, `--export file.js`, `--list`. |
 | `galactic.exam [--draws 200] [--out report.md]` | The **Sol exam**: generates each Solar System planet and major moon from scratch many times and grades how often the result resembles the real body. The committed report is `reports/sol-exam.md`. |
+| `galactic.real_exam [--out report.md]` | Reproduces all 6,455 committed exoplanets, verifies every supplied mass, radius and orbit value, and reports minimum-mass reclassification. The committed report is `reports/real-planets-exam.md`. |
 | `galactic.export prototypes/bodies.js` | Regenerates the bundled example systems used by the pages when opened as files. |
 | `galactic.rebuild` | Brings the atlas up to date after a change to the physics (below). |
 | `galactic.realstars build` / `remerge` | Downloads the real-star sources (IAU names, CNS5, Gaia DR3, Hipparcos, NASA Exoplanet Archive; about 20 minutes, needs the network) and writes `data/real-stars.csv`, `data/real-planets.csv` and `data/real-stars-report.md`. `remerge` redoes the merge offline from the last download. See [`REAL-STARS.md`](REAL-STARS.md). |
@@ -142,7 +144,7 @@ stored systems become *stale*; none are deleted. Then:
 
 ```
 src/galactic/
-  stars.py        the star layer: every star in a 10 pc sector, seeded by its coordinates
+  stars.py        real catalogs plus every generated star in a 10 pc sector, seeded by its coordinates
   galaxy.py       the Milky Way model: disk, bulge, arms, gas, metallicity, night-sky setting
   generate.py     the cascade: star → planets → physical properties → moons
   procgen.py      planet populations and physical draws (inherited from the earlier `solar` project)
@@ -156,10 +158,10 @@ src/galactic/
   catalog.py      the Solar System and catalog systems, built by the same cascade with known values
   atlas.py        the SQLite cache of explored systems, search presets, the body index
   serve.py        the local web server; rebuild.py, migrations.py: keeping the atlas current
-  find.py, exam.py, export.py   command-line tools
+  find.py, exam.py, real_exam.py, export.py   command-line tools and validation exams
 prototypes/       the browser views and their shared renderer
-data/             the star catalog (milkyway-v005.xml) and the atlas (created on first run)
-reports/          the latest Sol exam report
+data/             the XML system catalog, real-star/exoplanet CSVs and atlas (created on first run)
+reports/          the latest Sol and real-exoplanet exam reports
 tests/            pytest suite
 ```
 

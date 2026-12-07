@@ -13,7 +13,7 @@ from pathlib import Path
 from .atlas import Atlas, _build, default_path
 from .generate import generate_system_for
 from .find import star_by_code
-
+from .stars import ReplacedStar
 
 def _read_atlas(path: Path) -> list[str]:
     with sqlite3.connect(path) as db:
@@ -22,25 +22,39 @@ def _read_atlas(path: Path) -> list[str]:
 
 def _records(path: Path):
     records = []
+    replacements = []
+    retired = []
     for code in _read_atlas(path):
         try:
-            records.append(star_by_code(code))
+            record = star_by_code(code)
+            if record.remnant:
+                retired.append(code)
+            else:
+                records.append(record)
+        except ReplacedStar as exc:
+            replacements.append((code, exc.replacement.code))
         except (SystemExit, ValueError, IndexError) as exc:
-            print(f"skipping {code}: {exc}", file=sys.stderr)
-    return records
+            retired.append(code)
+            print(f"retiring {code}: {exc}", file=sys.stderr)
+    return records, replacements, retired
 
 
 def rebuild(path: Path, workers: int | None = None, all_systems: bool = False, vacuum: bool = False) -> tuple[int, int]:
     """Refresh stale rows in place, preserving the discovered code set."""
     path = Path(path)
-    records = _records(path)
+    records, replacements, retired = _records(path)
     with Atlas(path) as atlas:
+        for code, replacement in replacements:
+            atlas.mark_replaced(code, replacement)
+        for code in retired:
+            atlas.mark_retired(code)
+        atlas.db.commit()
         stale = set(atlas.stale_codes())
     records = [r for r in records if all_systems or r.code in stale]
     if not records:
         if vacuum:
             _vacuum(path)
-        return 0, 0
+        return 0, len(replacements) + len(retired)
     completed = 0
     with Atlas(path) as atlas:
         pool_workers = workers or max(1, (os.cpu_count() or 1) - 1)

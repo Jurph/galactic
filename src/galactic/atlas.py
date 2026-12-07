@@ -27,7 +27,7 @@ from pathlib import Path
 from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
 from .model import Body, StarSystem
-from .stars import StarRecord, sector_stars, sectors_by_distance, sun_position_pc
+from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 BASELINE_SYSTEMS = 300  # systems nearest the Sun that set how common each feature is
@@ -103,7 +103,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS systems (
     code TEXT PRIMARY KEY, x REAL, y REAL, z REAL, star_class TEXT, temperature_k REAL,
     mass_solar REAL, age_gyr REAL, metallicity_dex REAL, bodies TEXT NOT NULL, model BLOB,
-    name TEXT, age_years REAL, model_version TEXT);
+    name TEXT, age_years REAL, model_version TEXT, replaced_by TEXT);
 CREATE TABLE IF NOT EXISTS feature_counts (feature TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS bodies (
@@ -187,7 +187,7 @@ def default_path(spec: GalaxySpec = MILKY_WAY) -> Path:
 
 
 def model_version() -> str:
-    """Hash only generator dependencies; server/cache schema changes retain physical models."""
+    """Hash generator code and the catalog inputs that determine generated physical models."""
     digest = hashlib.sha1()
     dependencies = (
         "generate.py", "procgen.py", "atmospheres.py", "bombardment.py", "climate.py",
@@ -195,6 +195,8 @@ def model_version() -> str:
     )
     for name in dependencies:
         digest.update((Path(__file__).parent / name).read_bytes())
+    for name in ("real-stars.csv", "real-planets.csv"):
+        digest.update((DATA_DIR / name).read_bytes())
     return digest.hexdigest()[:16]
 
 
@@ -212,7 +214,10 @@ class Atlas:
         self.db.execute("PRAGMA busy_timeout=30000")
         self.db.executescript(SCHEMA)
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(systems)")}
-        for name, definition in (("model", "BLOB"), ("name", "TEXT"), ("age_years", "REAL"), ("model_version", "TEXT")):
+        for name, definition in (
+            ("model", "BLOB"), ("name", "TEXT"), ("age_years", "REAL"),
+            ("model_version", "TEXT"), ("replaced_by", "TEXT"),
+        ):
             if name not in columns:
                 self.db.execute(f"ALTER TABLE systems ADD COLUMN {name} {definition}")
         stored = self.db.execute("SELECT value FROM meta WHERE key='model_version'").fetchone()
@@ -248,6 +253,28 @@ class Atlas:
         row = self.db.execute("SELECT model FROM systems WHERE code = ?", (code,)).fetchone()
         return decode_model(row[0]) if row and row[0] else None
 
+    def replacement(self, code: str) -> str | None:
+        row = self.db.execute("SELECT replaced_by FROM systems WHERE code = ?", (code,)).fetchone()
+        return row[0] if row else None
+
+    def mark_replaced(self, code: str, replacement: str) -> None:
+        """Retire a generated atlas row while retaining its code and user-given names."""
+        self.db.execute(
+            """UPDATE systems SET bodies='[]', model=NULL, model_version=?, replaced_by=?
+               WHERE code=?""",
+            (MODEL_VERSION, replacement, code),
+        )
+        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (code,))
+
+    def mark_retired(self, code: str) -> None:
+        """Retire a cached system whose star is no longer eligible for planetary generation."""
+        self.db.execute(
+            """UPDATE systems SET bodies='[]', model=NULL, model_version=?, replaced_by=NULL
+               WHERE code=?""",
+            (MODEL_VERSION, code),
+        )
+        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (code,))
+
     def systems(self) -> list[dict]:
         """Compact library metadata derived from persisted body summaries.
 
@@ -260,7 +287,8 @@ class Atlas:
         for code, name, display_name, spectral_class, age_years, metallicity_dex, x, y, z, bodies_json in self.db.execute(
             """SELECT s.code, COALESCE(s.name, json_extract(s.model, '$.name')), n.name, s.star_class,
                       COALESCE(s.age_years, json_extract(s.model, '$.age_years')), s.metallicity_dex, s.x, s.y, s.z, s.bodies
-               FROM systems s LEFT JOIN names n ON n.system_code = s.code AND n.body = s.code
+               FROM systems s LEFT JOIN names n
+                 ON n.system_code = s.code AND n.body = COALESCE(s.name, s.code)
                WHERE s.model IS NOT NULL ORDER BY s.code"""
         ):
             bodies = [BodySummary(**body) for body in json.loads(bodies_json or "[]")]
@@ -282,7 +310,7 @@ class Atlas:
             })
         return rows
 
-    def store_model(self, record: StarRecord, system: object, bodies: list[BodySummary] | None = None) -> None:
+    def store_model(self, record: StarLike, system: object, bodies: list[BodySummary] | None = None) -> None:
         self.store(record, bodies if bodies is not None else summarize(system), system=system)
 
     def summary(self, code: str) -> list[BodySummary] | None:
@@ -293,28 +321,29 @@ class Atlas:
         """Metadata for already-built systems in a bounded radius, without generation."""
         rows = []
         cx, cy, cz = center
-        for code, x, y, z, star_class, temperature, mass, age, feh in self.db.execute(
-            "SELECT code,x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex "
+        for code, name, x, y, z, star_class, temperature, mass, age, feh in self.db.execute(
+            "SELECT code,COALESCE(name,code),x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex "
             "FROM systems WHERE model IS NOT NULL AND x BETWEEN ? AND ? AND y BETWEEN ? AND ? "
             "AND z BETWEEN ? AND ?",
             (cx - radius, cx + radius, cy - radius, cy + radius, cz - radius, cz + radius),
         ):
             distance = math.dist((x, y, z), center)
             if distance <= radius:
-                rows.append({"code": code, "x": x, "y": y, "z": z, "distance_pc": distance,
+                rows.append({"code": code, "name": name, "x": x, "y": y, "z": z, "distance_pc": distance,
                              "class": star_class, "teff": round(temperature), "mass": mass,
                              "age": age, "feh": feh})
         return rows
 
-    def store(self, record: StarRecord, bodies: list[BodySummary], system: object | None = None) -> None:
+    def store(self, record: StarLike, bodies: list[BodySummary], system: object | None = None) -> None:
         self.insert(prepare(record, bodies, system))
 
     def insert(self, prepared: Prepared) -> None:
         """Write a prepared system (built and encoded elsewhere, e.g. in a pool worker)."""
         self.db.execute(
             """INSERT OR REPLACE INTO systems
-               (code,x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex,bodies,model,name,age_years,model_version)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", prepared.row)
+               (code,x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex,bodies,model,name,
+                age_years,model_version,replaced_by)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)""", prepared.row)
         self.db.execute("DELETE FROM bodies WHERE system_code = ?", (prepared.code,))
         self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", prepared.body_rows)
 
@@ -346,13 +375,17 @@ class Atlas:
         self.db.execute("DELETE FROM names WHERE system_code = ? AND body = ?", (system_code, body))
 
     def star_names(self, codes: list[str]) -> dict[str, str]:
-        """Given names of the stars (procgen star name = system code) among `codes`."""
+        """Given names of the stars among `codes`, including catalog stars whose name differs from the code."""
         out = {}
         for start in range(0, len(codes), 500):
             chunk = codes[start:start + 500]
             out.update(self.db.execute(
-                f"SELECT system_code, name FROM names WHERE body = system_code AND system_code IN ({','.join('?' * len(chunk))})",
-                chunk).fetchall())
+                f"""SELECT n.system_code, n.name FROM names n
+                    JOIN systems s ON s.code = n.system_code
+                    WHERE n.body = COALESCE(s.name, s.code)
+                    AND n.system_code IN ({','.join('?' * len(chunk))})""",
+                chunk,
+            ).fetchall())
         return out
 
 
@@ -366,7 +399,7 @@ class Prepared:
     body_rows: list[tuple]
 
 
-def prepare(record: StarRecord, bodies: list[BodySummary], system: object | None = None) -> Prepared:
+def prepare(record: StarLike, bodies: list[BodySummary], system: object | None = None) -> Prepared:
     star = record.star()
     payload = asdict(system) if system is not None and not isinstance(system, dict) else system
     model_blob = encode_model(payload) if payload is not None else None
@@ -377,13 +410,13 @@ def prepare(record: StarRecord, bodies: list[BodySummary], system: object | None
     return Prepared(record.code, bodies, row, body_rows(payload, record.code) if payload is not None else [])
 
 
-def _build(record: StarRecord) -> Prepared:
+def _build(record: StarLike) -> Prepared:
     """Worker: one system through the full cascade, encoded for storage (top level for a process pool)."""
     system = generate_system_for(record)
     return prepare(record, summarize(system), system)
 
 
-def ensure_built(atlas: Atlas, records: list[StarRecord], pool: ProcessPoolExecutor | None = None) -> dict[str, list[BodySummary]]:
+def ensure_built(atlas: Atlas, records: list[StarLike], pool: ProcessPoolExecutor | None = None) -> dict[str, list[BodySummary]]:
     """Summaries for these stars, building (in the pool, if given) only the ones the atlas hasn't seen."""
     out = {r.code: s for r in records if (s := atlas.summary(r.code)) is not None}
     missing = [r for r in records if r.code not in out]
@@ -397,7 +430,7 @@ def ensure_built(atlas: Atlas, records: list[StarRecord], pool: ProcessPoolExecu
 
 
 def nearby_sectors(center: tuple[float, float, float], radius_pc: float,
-                   spec: GalaxySpec) -> Iterable[tuple[float, list[tuple[float, StarRecord]]]]:
+                   spec: GalaxySpec) -> Iterable[tuple[float, list[tuple[float, StarLike]]]]:
     """(sector's nearest distance, its main-sequence stars within radius_pc with their distances), nearest
     sectors first."""
     for sector_distance, sector in sectors_by_distance(center, radius_pc):
@@ -456,7 +489,7 @@ class Preset:
     name: str
     description: str
     match: Callable[[BodySummary], bool]
-    star_ok: Callable[[StarRecord], bool] = lambda r: True
+    star_ok: Callable[[StarLike], bool] = lambda r: True
     ranked: bool = False  # rank by surprise within the radius instead of stopping at the nearest matches
 
 
@@ -483,7 +516,7 @@ PRESETS = {p.name: p for p in (
 
 @dataclass(frozen=True)
 class Match:
-    record: StarRecord
+    record: StarLike
     distance_pc: float
     bodies: tuple[BodySummary, ...]  # the bodies that matched (all, for ranked presets)
     score: float
@@ -502,9 +535,9 @@ def find(preset: Preset, *, near: tuple[float, float, float] | None = None, coun
     examined = 0
     # Stars wait in a heap by distance. One is safe to judge once it's nearer than every unvisited sector,
     # so judging safe stars in heap order visits them nearest-first and the first N matches are the N nearest.
-    heap: list[tuple[float, str, StarRecord]] = []
+    heap: list[tuple[float, str, StarLike]] = []
     sectors = iter(nearby_sectors(center, radius_pc, atlas.spec))
-    next_sector: tuple[float, list[tuple[float, StarRecord]]] | None = next(sectors, None)
+    next_sector: tuple[float, list[tuple[float, StarLike]]] | None = next(sectors, None)
 
     def safe() -> bool:
         return bool(heap) and (next_sector is None or heap[0][0] <= next_sector[0])

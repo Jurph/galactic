@@ -35,7 +35,9 @@ from .orbits import (
     subsolar_latitude_deg, terminator_width_deg, tidally_despun,
 )
 from .procgen import SeededRandom
-from .stars import StarRecord, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature
+from .stars import (
+    KnownPlanet, RealStar, StarLike, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature,
+)
 from .surface import (
     ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, resurfacing_rate, tidal_heating_relative_to_io,
 )
@@ -76,6 +78,13 @@ def classified_planet_type(drawn_type: str, mass_kg: float) -> str:
     if drawn_type in {"SI", "TE", "SE"}:
         return "TE" if mass_kg < 2.0 * M_EARTH else "SE"
     return drawn_type
+
+
+def generation_spectral_class(star: Star) -> str:
+    """The nearest main-sequence class for tables that have no white- or brown-dwarf row."""
+    if star.spectral_class in "OBAFGKM":
+        return star.spectral_class
+    return "M" if star.spectral_class in {"L", "T", "Y"} else "G"
 
 
 def rocky_radius_km(rng: SeededRandom, mass_kg: float, iron_fraction: float) -> float:
@@ -263,8 +272,9 @@ def generate_planet(
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
+    generation_class = generation_spectral_class(star)
     ptype = inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
-        rng, d_eq, star.spectral_class, metallicity_dex))
+        rng, d_eq, generation_class, metallicity_dex))
     props = pg.PLANET_PROPERTIES_BY_TYPE[ptype]
     raw_composition = pg.generate_composition(rng, ptype)
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
@@ -282,13 +292,13 @@ def generate_planet(
 
     def draw_atmosphere() -> Atmosphere:
         if ptype in GAS_TYPES:
-            kind = pg.determine_atmosphere_type(rng, ptype, d_eq, 0.0, first_teq, star.spectral_class)
+            kind = pg.determine_atmosphere_type(rng, ptype, d_eq, 0.0, first_teq, generation_class)
         else:
             kind = solid_atmosphere_type(
                 rng, planet_type=ptype, insolation_earth=star.luminosity_solar / distance_au**2,
                 star_temperature_k=star.temperature_k, luminosity_solar=star.luminosity_solar,
                 escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass, radius),
-                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=star.spectral_class,
+                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=generation_class,
                 water_coverage=composition.water_coverage, age_years=age_years)
         return build_atmosphere(rng, kind, mass, radius, first_teq)
 
@@ -494,18 +504,21 @@ def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
     return generate_system_around(seed, name, star, age_years=age, galaxy=setting)
 
 
-def generate_system_around(seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting,
-                           metallicity_dex: float = 0.0) -> StarSystem:
+def generate_system_around(
+    seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting,
+    metallicity_dex: float = 0.0, body_prefix: str | None = None,
+) -> StarSystem:
     """Planets for a given star: count drawn, each planet through the cascade, the next placed by EPOS's
     spacing draw (`next_semi_major_axis`)."""
     rng = SeededRandom(seed, f"{name}/planets")
-    count = rng.randint(1, 6) if star.spectral_class == "M" else rng.randint(3, 9)
+    count = rng.randint(1, 6) if generation_spectral_class(star) == "M" else rng.randint(3, 9)
     # Inner edge scales with dust sublimation (∝ √L).
     distance = rng.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
     planets = []
+    prefix = body_prefix or name
     for index in range(count):
         planet_rng = SeededRandom(seed, f"{name}/{index}")
-        planet = generate_planet(planet_rng, star, distance, f"{name} {PLANET_LETTERS[index]}",
+        planet = generate_planet(planet_rng, star, distance, f"{prefix} {PLANET_LETTERS[index]}",
                                  age_years=age_years, stellar_density=galaxy.stellar_density,
                                  metallicity_dex=metallicity_dex)
         planets.append(planet)
@@ -514,8 +527,110 @@ def generate_system_around(seed: int, name: str, star: Star, *, age_years: float
                       metallicity_dex=metallicity_dex)
 
 
-def generate_system_for(record: StarRecord, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
+def _known_planet_type(planet: KnownPlanet, mass_earth: float | None, fallback: str) -> str:
+    radius = planet.radius_earth
+    if (radius is not None and radius >= 8.0) or (mass_earth is not None and mass_earth > 0.41 * 317.83):
+        return "GG"
+    if (radius is not None and radius >= 2.5) or (mass_earth is not None and mass_earth > 25.0):
+        return "IG"
+    if mass_earth is not None:
+        return "TE" if mass_earth < 2.0 else "SE"
+    if radius is not None:
+        return "TE" if radius < 1.5 else "SE"
+    return fallback
+
+
+def _planet_distance_au(rng: SeededRandom, planet: KnownPlanet, star: Star) -> tuple[float, bool]:
+    if planet.semi_major_axis_au is not None:
+        return planet.semi_major_axis_au, False
+    if planet.period_days is not None:
+        period_s = planet.period_days * 86400
+        distance_m = (G * star.mass_kg * (period_s / (2 * math.pi)) ** 2) ** (1 / 3)
+        return distance_m / (AU_KM * 1000), True
+    inner = 0.05 * math.sqrt(star.luminosity_solar)
+    outer = DISK_EDGE_AU * (star.mass_kg / M_SUN) ** 0.7
+    return log_uniform(rng, inner, max(inner * 1.01, outer)), True
+
+
+def _known_planet(
+    record: RealStar, planet: KnownPlanet, galaxy: GalacticSetting, *, with_moons: bool = True,
+) -> Body:
+    rng = SeededRandom(record.seed, f"known/{planet.name}")
+    star = record.star()
+    distance, distance_estimated = _planet_distance_au(rng, planet, star)
+    mass_earth = planet.mass_earth
+    mass_estimated = False
+    if mass_earth is not None and planet.mass_provenance == "Msini":
+        if planet.inclination_deg is None:
+            cosine = rng.uniform(0, 1)
+            sin_inclination = math.sqrt(1 - cosine**2)
+        else:
+            sin_inclination = abs(math.sin(math.radians(planet.inclination_deg)))
+        mass_earth /= max(0.2, sin_inclination)
+        mass_estimated = True
+    fallback_type = pg.generate_planet_type(
+        rng, insolation_equivalent_au(star, distance),
+        generation_spectral_class(star), record.metallicity_dex,
+    )
+    known = {
+        "type_code": _known_planet_type(planet, mass_earth, fallback_type),
+        "mass_kg": mass_earth * M_EARTH if mass_earth is not None else None,
+        "radius_km": planet.radius_earth * R_EARTH_KM if planet.radius_earth is not None else None,
+        "orbital_period_days": planet.period_days,
+        "eccentricity": planet.eccentricity,
+    }
+    body = generate_planet(
+        rng, star, distance, planet.name, age_years=record.age_gyr * 1e9, known=known,
+        with_moons=with_moons, stellar_density=galaxy.stellar_density,
+        metallicity_dex=record.metallicity_dex,
+    )
+    extra = []
+    if distance_estimated:
+        extra.append("orbital_distance_au")
+    if mass_estimated:
+        extra.append("mass_kg (M sin i / sin i)")
+    return replace(body, estimated=tuple(dict.fromkeys((*body.estimated, *extra))))
+
+
+def _clear_of_known(candidate: Body, known: list[Body], star: Star) -> bool:
+    for planet in known:
+        mean_axis = (candidate.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
+        mutual_hill = mean_axis * ((candidate.mass_kg + planet.mass_kg) / (3 * star.mass_kg)) ** (1 / 3)
+        if abs(candidate.heliocentric_distance_au - planet.heliocentric_distance_au) < 10 * mutual_hill:
+            return False
+    return True
+
+
+def _rename_candidate(planet: Body, name: str) -> Body:
+    moons = tuple(replace(moon, name=f"{name} {ROMAN[index]}", parent=name)
+                  for index, moon in enumerate(planet.moons))
+    return replace(planet, name=name, moons=moons)
+
+
+def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
+    setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
+    star = record.star()
+    generated = generate_system_around(
+        record.seed, record.code, star, age_years=record.age_gyr * 1e9, galaxy=setting,
+        metallicity_dex=record.metallicity_dex, body_prefix=record.display_name,
+    )
+    known = [_known_planet(record, planet, setting) for planet in record.known_planets]
+    stellar_surface_au = 1.2 * star.radius_km / AU_KM
+    candidates = [
+        planet for planet in generated.planets
+        if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > stellar_surface_au
+        and _clear_of_known(planet, known, star)
+    ]
+    candidates = [_rename_candidate(planet, f"{record.display_name} candidate {index}")
+                  for index, planet in enumerate(candidates, 1)]
+    planets = tuple(sorted((*known, *candidates), key=lambda planet: planet.heliocentric_distance_au))
+    return replace(generated, name=record.display_name, planets=planets)
+
+
+def generate_system_for(record: StarLike, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
     """The planetary system of a star-layer record: its star, age and metallicity, its place's sky."""
+    if isinstance(record, RealStar):
+        return generate_real_system(record, spec)
     if record.remnant:
         raise ValueError(f"{record.code} has left the main sequence; remnant systems are not modelled yet")
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)

@@ -25,6 +25,8 @@ from .procgen import SeededRandom
 
 LY_PER_KPC = 3261.56
 PC_PER_LY = 1 / 3.26156
+LEGACY_CATALOG_SUN_RADIUS_KPC = 27000 / LY_PER_KPC
+LEGACY_CATALOG_SUN_HEIGHT_PC = 65 * PC_PER_LY
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,9 +47,9 @@ class GalaxySpec:
     arm_phase_deg: float
     gas_ring_kpc: float  # molecular ring radius
     disk_edge_kpc: float  # stars are generated out to here
-    sun_radius_kpc: float  # the reference position every density is normalized to
+    sun_radius_kpc: float  # measured Galactic-centre distance; every density is normalized here
     sun_height_pc: float
-    local_stars_per_pc3: float  # main-sequence star density at the reference position
+    local_stars_per_pc3: float  # CNS5 star and brown-dwarf density at the reference position
     metallicity_gradient_dex_per_kpc: float
     metallicity_scatter_dex: float
     disk_age_gyr: float  # star formation runs from then until now
@@ -75,10 +77,10 @@ MILKY_WAY = GalaxySpec(
     # No cut-off out to 20 kpc in Gaia DR2 (Chrobáková et al. 2020 [99]); disk stars detected beyond
     # 31 kpc (López-Corredoira et al. 2018 [100]). Generation stops at that farthest detection.
     gas_ring_kpc=5.0, disk_edge_kpc=31.0,
-    sun_radius_kpc=27000 / LY_PER_KPC,  # the catalog's Sol (galactocentric x = 27,000 ly)
-    sun_height_pc=65 * PC_PER_LY,
-    # ~0.1 main-sequence stars per pc³ near the Sun, most of them M dwarfs (RECONS census; Henry et al. 2018).
-    local_stars_per_pc3=0.1,
+    sun_radius_kpc=8.275,  # GRAVITY Collaboration 2022 [89]
+    sun_height_pc=20.8,  # Bennett & Bovy 2019 [90]
+    # CNS5: 5,908 stars and brown dwarfs in the 25 pc census sphere [88].
+    local_stars_per_pc3=0.080,
     # Cepheids trace −0.06 dex/kpc (Luck & Lambert 2011); stars of one place scatter by ~0.2 dex
     # (Nordström et al. 2004), with little age–metallicity relation.
     metallicity_gradient_dex_per_kpc=-0.06, metallicity_scatter_dex=0.2,
@@ -138,7 +140,11 @@ def setting_at(radius_kpc: float, azimuth_deg: float, height_pc: float, spec: Ga
 
 
 def setting_from_catalog(x_ly: float, y_ly: float, z_ly: float, spec: GalaxySpec = MILKY_WAY) -> GalacticSetting:
-    return setting_at(math.hypot(x_ly, y_ly) / LY_PER_KPC, math.degrees(math.atan2(y_ly, x_ly)), z_ly * PC_PER_LY, spec)
+    """Translate the XML catalog's legacy galactocentric frame to the current measured solar position."""
+    x_kpc = x_ly / LY_PER_KPC + spec.sun_radius_kpc - LEGACY_CATALOG_SUN_RADIUS_KPC
+    y_kpc = y_ly / LY_PER_KPC
+    height_pc = z_ly * PC_PER_LY + spec.sun_height_pc - LEGACY_CATALOG_SUN_HEIGHT_PC
+    return setting_at(math.hypot(x_kpc, y_kpc), math.degrees(math.atan2(y_kpc, x_kpc)), height_pc, spec)
 
 
 def draw_setting(rng: SeededRandom, spec: GalaxySpec = MILKY_WAY) -> GalacticSetting:

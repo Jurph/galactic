@@ -46,9 +46,9 @@ code, mass, radius, full composition, atmosphere kind and pressure, orbital semi
 temperature. The body name is excluded, so physically identical bodies look identical, and renderers
 seed terrain noise from it.
 
-0.3 **Model version.** The atlas stores a `model_version` per system: a hash of the physics source files.
-A row whose version differs from the running code is regenerated on request (`serve.py`) or by
-`rebuild.py`; see the README.
+0.3 **Model version.** The atlas stores a `model_version` per system: a hash of the physics source files
+and the two committed real-star/exoplanet CSVs. A row whose version differs from the running code is
+regenerated on request (`serve.py`) or by `rebuild.py`; see the README.
 
 ## 1. The galaxy (`galaxy.py`)
 
@@ -65,8 +65,8 @@ A row whose version differs from the running code is regenerated on request (`se
 | arms: width, reference radius, phase | 0.4 kpc, 4 kpc, 20° | `[TODO - find source for spiral-arm width, reference radius and phase]` |
 | gas ring radius | 5 kpc | `[TODO - find source for the 5 kpc molecular ring radius]` |
 | disk extent | 31 kpc | exponential with no cut-off to 20 kpc [99]; disk stars detected beyond 26 kpc (99.7%) and 31 kpc (95.4%) [100]; generation stops at the farthest detection |
-| solar radius, height | 27,000 ly = 8.28 kpc; 65 ly = 19.9 pc | [2] |
-| local main-sequence density | 0.1 stars pc⁻³ | [9] |
+| solar radius, height | 8.275 kpc; 20.8 pc | GRAVITY Collaboration [89]; Bennett & Bovy [90] |
+| local stellar density | 0.080 stars pc⁻³ | CNS5's completeness-corrected 25 pc census [88] |
 | radial metallicity gradient | −0.06 dex kpc⁻¹ | [10] |
 | metallicity scatter | 0.2 dex | [11] |
 | disk age | 10 Gyr | [2] |
@@ -104,17 +104,20 @@ neighbourhood has `stellar_density = gas_density = 1`.
 glowing in Hα. The exponent 1.4 is the Kennicutt–Schmidt star-formation law [12]; the 0.25 normalization
 is `[TODO - find source for the emission-nebula normalization 0.25]`.
 
-1.3.5 Catalog systems convert heliocentric coordinates (light years) with `setting_from_catalog`:
-`R = √(x² + y²)/3261.56` kpc, azimuth `atan2(y, x)`, `z = z_ly/3.26156` pc.
+1.3.5 XML catalog systems translate their legacy galactocentric coordinates (light years) by the
+difference between the XML's old solar reference (27,000 ly, 65 ly) and the measured `R₀`, `z₀`, then
+use `R = √(x² + y²)`, azimuth `atan2(y, x)`. This keeps Sol exactly at the density reference.
 
 ## 2. Stars (`stars.py`)
 
 2.1 **Sectors.** The galaxy is tiled in 10 pc cubes. `sector_of(x, y, z)` floors each coordinate / 10;
 the sector code is `GX ix+iy+iz`. A sector whose centre lies beyond the disk edge is empty.
 
-2.2 **Star count.** Sector stream `SeededRandom(spec.seed, "sector/ix/iy/iz")`. Mean count =
-`0.1 pc⁻³ × stellar_density(R, z) × 1000 pc³` [9]. The count is Poisson: exact product-of-uniforms for
-means ≤ 30, otherwise `max(0, round(N(mean, √mean)))`.
+2.2 **Generated-star count.** The unchanged candidate stream draws a Poisson count with mean
+`0.1 pc⁻³ × stellar_density(R, z) × 1000 pc³` [9], preserving existing `GX` codes. Outside 25 pc each
+candidate independently survives with probability `0.080/0.1`, matching CNS5's local density [88].
+The Poisson draw is exact product-of-uniforms for means ≤ 30, otherwise
+`max(0, round(N(mean, √mean)))`.
 
 2.3 **Per star**, in draw order:
 
@@ -150,10 +153,23 @@ K ≥ 3700, else M [7].
 `generate_system_for` refuses it (`ValueError`), so remnants have no planets in the atlas. Remnant
 systems are `[TODO - find source for white-dwarf planetary-system survival and model them]`.
 
+2.5 **Real stars.** `data/real-stars.csv` contributes IAU-named stars, every known exoplanet host and
+the CNS5 census [88, 91, 92, 93]. Inside 25 pc only catalog stars are returned. Beyond 25 pc each
+catalog star removes the surviving generated star in its sector nearest in log mass, so total density
+does not double-count it. Permanent codes are HIP, Gaia DR3 or frozen catalog keys; aliases include
+proper names and catalog IDs.
+
+2.6 **Catalog stellar properties.** Measured mass, temperature, radius, luminosity, age and
+metallicity win. Missing temperature comes from spectral type, then B−V through Ballesteros [94];
+mass/radius/luminosity use the measured values plus the main-sequence relations (§2.4), or luminosity-
+class/white-dwarf priors where needed. Missing age uses the disk-age prior and missing metallicity the
+radial gradient. Every derived field is listed in `Star.estimated` with per-field provenance.
+
 ## 3. The system (`generate.generate_system_around`)
 
-3.1 **Entry.** `generate_system_for(record)` gets the galactic setting at the star's position (§1.3) and
-calls `generate_system_around(seed, code, star, age, galaxy, metallicity)`.
+3.1 **Entry.** `generate_system_for(record)` gets the galactic setting at the star's position.
+Procedural records call `generate_system_around(seed, code, star, age, galaxy, metallicity)`; real
+records take the catalog path in §9.6.
 
 3.2 **Planet count.** `randint(1, 6)` for M dwarfs, `randint(3, 9)` otherwise. `[TODO - find source for
 planet multiplicity distributions by spectral class]`.
@@ -173,7 +189,8 @@ periods; wider orbits use it unchanged. Catalog planets with unknown distances u
 would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer
 between stars [32].
 
-3.6 Planets are named `b, c, d, …` in order of distance.
+3.6 Procedural planets are named `b, c, d, …` in order of distance. Filled-in planets around real
+stars use explicit `candidate N` names so catalog letters remain distinct.
 
 ## 4. Planet draws (`generate.generate_planet`)
 
@@ -609,6 +626,26 @@ Triton captured [63] with a 4550 Myr tidal-melt reset [69, 70, 71]; Charon impac
 Rings are catalog values for Saturn (with Cassini Division and Encke Gap), Jupiter, Uranus and Neptune
 [68, 81].
 
+9.6 `data/real-stars.csv` and `data/real-planets.csv` are the offline output of
+`python -m galactic.realstars build`; their sources and cross-match rules are in `REAL-STARS.md`.
+`generate_system_for(RealStar)` uses the measured star and creates one catalog body per archive planet.
+
+9.7 Supplied mass, radius, semi-major axis, period and eccentricity override draws exactly. Missing
+mass and radius use §4.2 and §4.4 and remain marked estimated. A missing semi-major axis is derived from
+the supplied period and stellar mass; if both are absent it is drawn within the scaled disk.
+
+9.8 A radial-velocity `M sin i` mass is divided by a deterministic isotropic `sin i` draw, capped at
+`sin i = 0.2`; the correction is marked estimated. Planet type follows catalog mass/radius: TE below
+2 M⊕, SE above, IG through 0.41 Jupiter masses, then GG [85].
+
+9.9 The ordinary generated architecture fills observational gaps. A candidate is retained only when
+it lies at least ten mutual Hill radii from every known planet. For catalog giants, generated
+candidates whose periapsis is inside `1.2 R★` are also dropped; known planets are never dropped.
+
+9.10 Components of catalog multiple stars remain separate systems. Catalog white dwarfs use measured
+stellar properties and the ordinary planet generator; binary dynamics and a dedicated remnant-survival
+prior are not yet modeled.
+
 ## 10. The Sol exam (`exam.py`)
 
 10.1 For each Solar System planet and eight major moons, 200 draws are generated at the real orbit:
@@ -624,3 +661,8 @@ major-moon count, largest-moon share, moon/planet mass ratio, massive rings and 
 1–99%, else miss. Categorical grades: ok if ≥ 25% of draws match, edge ≥ 5%. "Likeness" counts
 closed-book draws that match type, mass (×2), radius (×1.25), atmosphere kind and temperature (±15%).
 The report is `reports/sol-exam.md`.
+
+10.4 The real-planet exam (`real_exam.py`) builds every committed archive planet with predicted moons
+disabled and requires each supplied mass, radius and orbit value to propagate exactly. Missing values
+must be marked estimated; `M sin i` values must receive the bounded inclination correction. Results are
+in `reports/real-planets-exam.md`.

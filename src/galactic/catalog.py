@@ -150,9 +150,11 @@ def _known_body(node: ET.Element, rng: SeededRandom, *, is_moon: bool, temperatu
 def _star(node: ET.Element) -> Star:
     temperature = _float(node, "temperature_k") or 5778.0
     spectral = (node.findtext("type") or "G")[0]
-    return Star(node.findtext("name") or "?", spectral, temperature, _float(node, "mass_kg") or 1.989e30,
-                _float(node, "radius_km") or 696340.0, _float(node, "luminosity_solar") or 1.0,
-                blackbody_rgb(temperature))
+    return Star(
+        node.findtext("name") or "?", spectral, temperature, _float(node, "mass_kg") or 1.989e30,
+        _float(node, "radius_km") or 696340.0, _float(node, "luminosity_solar") or 1.0,
+        blackbody_rgb(temperature), source="catalog",
+    )
 
 
 def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tuple[StarSystem, ...]:

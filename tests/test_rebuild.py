@@ -6,9 +6,12 @@ import sqlite3
 
 from galactic.atlas import MODEL_VERSION, Atlas, ensure_built, nearby_sectors
 from galactic.galaxy import MILKY_WAY
+from galactic.generate import generate_system_for
 from galactic.migrations import register
 from galactic.rebuild import check, rebuild
-from galactic.stars import sun_position_pc
+from galactic.stars import (
+    _procedural_sector_stars, replacement_for, sector_of, sector_stars, sun_position_pc,
+)
 
 
 def test_rebuild_preserves_codes_refreshes_version_and_bodies(tmp_path):
@@ -132,3 +135,36 @@ def test_in_place_rebuild_resumes_without_side_files(tmp_path, monkeypatch):
     with Atlas(path) as atlas:
         assert atlas.count() == len(records)
         assert atlas.db.execute("SELECT COUNT(*) FROM bodies").fetchone()[0] > 0
+
+
+def test_rebuild_retires_replaced_codes_without_deleting_their_names(tmp_path):
+    path = tmp_path / "replaced.sqlite"
+    sector = sector_of(sun_position_pc())
+    original = next(star for star in _procedural_sector_stars(sector) if not star.remnant)
+    replacement = replacement_for(original.code)
+    assert replacement is not None
+    with Atlas(path) as atlas:
+        atlas.store_model(original, generate_system_for(original))
+        atlas.put_name(original.code, original.code, "Old Friend", "user")
+        atlas.db.execute("UPDATE systems SET model_version=NULL")
+        atlas.db.commit()
+    assert rebuild(path, workers=1) == (0, 1)
+    with Atlas(path) as atlas:
+        assert atlas.model(original.code) is None
+        assert atlas.replacement(original.code) == replacement.code
+        assert atlas.given_names(original.code)[original.code] == ("Old Friend", "user")
+        assert atlas.summary(original.code) == []
+
+
+def test_rebuild_retires_remnant_systems_instead_of_trying_to_generate_them(tmp_path):
+    path = tmp_path / "remnant.sqlite"
+    sun = sun_position_pc()
+    sector = sector_of((sun[0] + 40, sun[1], sun[2]))
+    remnant = next(star for star in sector_stars(sector) if star.remnant)
+    with Atlas(path) as atlas:
+        atlas.store(remnant, [])
+        atlas.db.commit()
+    assert rebuild(path, workers=1) == (0, 1)
+    with Atlas(path) as atlas:
+        assert atlas.model(remnant.code) is None
+        assert not atlas.is_stale(remnant.code)

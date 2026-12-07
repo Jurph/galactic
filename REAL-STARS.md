@@ -1,9 +1,10 @@
 # Real stars: design
 
-Status: phase 1 (data) built; phases 2–4 designed. Goal: place as many real, named stars as possible at their
-real positions with their real ages, metallicities and spectra, give each known exoplanet host its
-known planets (approximately the right type, mass and orbit), and keep the generated galaxy everywhere
-else. Citations `[n]` refer to [bibliography.md](bibliography.md).
+Status: complete. The committed catalogs are integrated into the star layer, system generator, atlas,
+finder and browser views. Goal: place as many real, named stars as possible at their real positions with
+their real ages, metallicities and spectra, give each known exoplanet host its known planets
+(approximately the right type, mass and orbit), and keep the generated galaxy everywhere else.
+Citations `[n]` refer to [bibliography.md](bibliography.md).
 
 ## Decisions
 
@@ -12,7 +13,7 @@ else. Citations `[n]` refer to [bibliography.md](bibliography.md).
 | Scope | IAU-named stars, every exoplanet host, and the complete census within 25 pc (CNS5). |
 | Real and generated stars near Sol | Inside 25 pc only real stars exist. Beyond it each real star replaces one generated star in its sector. |
 | Planets of real systems | Known planets from the archive, plus generated planets in dynamically stable gaps. |
-| Binaries, giants, white dwarfs | First version: each star of a multiple system becomes its own system; giants and white dwarfs take their measured temperature, radius and luminosity with no special planet rules. Both recorded in TODO.md. |
+| Binaries, giants, white dwarfs | Each component of a multiple system is its own system. Catalog giants and white dwarfs use measured stellar properties; generated fill-in planets intersecting a giant's photosphere are dropped. Dedicated binary dynamics and white-dwarf survival priors remain future physical models. |
 
 ## 1. Sources
 
@@ -124,8 +125,10 @@ Pole.
   absolute G magnitude (G and distance) on the main sequence; mass, radius and luminosity from the
   temperature and luminosity class; metallicity from the radial gradient [10, 11] and age uniform
   over the disk age as generated stars draw them. All marked estimated.
-- **Not yet modelled** (first version, in TODO.md): multiple stars (each component is its own
-  system), engulfment of inner planets by giants, white-dwarf planetary systems.
+- **Unusual stars**: each catalog component remains its own system; catalog giants and white dwarfs
+  use their measured stellar properties. Generated fill-in planets whose periapsis lies inside
+  `1.2 R★` are dropped. Known planets are never discarded. Binary dynamics and a dedicated
+  white-dwarf planet-survival prior remain open science work in `TODO.md`.
 
 ## 6. Atlas and names
 
@@ -137,18 +140,23 @@ Pole.
 
 ## 7. Validation
 
-- **Neighbourhood census**: inside 25 pc, star counts by spectral class equal CNS5's, and the
-  generated density at 25–50 pc matches CNS5's 0.080 stars pc⁻³ within Poisson noise.
+- **Neighbourhood census**: `tests/test_realstars.py` proves every star inside 25 pc comes from the
+  real catalog and that the sector result equals the catalog census; generated stars begin outside it.
+  Beyond 25 pc the unchanged 0.1 pc⁻³ candidate draw is deterministically thinned to 0.080 pc⁻³ before
+  real stars replace mass-matched generated candidates.
 - **Coordinates**: `tests/test_realstars.py` places Sirius, Betelgeuse, α Centauri A, Sgr A* and the
   Galactic Centre at their published Galactic coordinates within 0.01°, and checks the frame's axes.
-- **Real-planet exam** (alongside the Sol exam): every known planet is reproduced within the archive's
-  uncertainties; report the share of RV planets whose drawn true mass moved them to another type.
+- **Real-planet exam**: `python -m galactic.real_exam` reproduced all 6,455 known planets around 4,848
+  hosts with zero catalog-value failures. Of 891 minimum-mass planets, 10 (1.12%) changed generated
+  type after the deterministic inclination correction. Full results are in
+  `reports/real-planets-exam.md`.
 
-## 8. Phases
+## 8. Completed phases
 
-1. **Data** (built): the pipeline, the two CSVs, the build report, NOTICE credits, the coordinate
-   tests. No generator change.
-2. **Stars**: `RealStar`, the 25 pc replacement and sector substitution, the density constant,
-   galaxy chart and finder support. Atlas rebuild.
-3. **Planets**: known planets, true masses, filled-in planets, the real-planet exam. Atlas rebuild.
-4. **Unusual stars**: multiple systems, giants' engulfment, white dwarfs.
+1. **Data**: the pipeline, two committed CSVs, build report, NOTICE credits and coordinate tests.
+2. **Stars**: `RealStar`, catalog-only 25 pc census, sector substitution, measured density, chart and
+   finder support, and atlas replacement redirects.
+3. **Planets**: known values, true-mass correction, stable filled-in planets and the real-planet exam.
+4. **Unusual stars**: separate multiple components, measured giant/white-dwarf properties and giant
+   photosphere filtering. More detailed binary and remnant evolution stays in `TODO.md`, not this
+   integration ticket.
