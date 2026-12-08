@@ -13,7 +13,7 @@ Citations `[n]` refer to [bibliography.md](bibliography.md).
 | Scope | IAU-named stars, every exoplanet host, and the complete census within 25 pc (CNS5). |
 | Real and generated stars near Sol | Inside 25 pc only real stars exist. Beyond it each real star replaces one generated star in its sector. |
 | Planets of real systems | Known planets from the archive, plus generated planets in dynamically stable gaps. |
-| Binaries, giants, white dwarfs | Each component of a multiple system is its own system. Catalog giants and white dwarfs use measured stellar properties; generated fill-in planets intersecting a giant's photosphere are dropped. Dedicated binary dynamics and white-dwarf survival priors remain future physical models. |
+| Binaries, giants, white dwarfs | Each component of a multiple system is its own system; components that share a catalog name take their component letter (`GJ 820 A`). Catalog giants and white dwarfs use measured stellar properties; generated fill-in planets intersecting a giant's photosphere are dropped. Dedicated binary dynamics and white-dwarf survival priors remain future physical models. |
 
 ## 1. Sources
 

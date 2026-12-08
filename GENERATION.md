@@ -741,9 +741,10 @@ the supplied period and stellar mass; if both are absent it is drawn within the 
 when it lies at least ten mutual Hill radii from every known planet. For catalog giants, generated
 fill-ins whose periapsis is inside `1.2 R★` are also dropped; known planets are never dropped.
 
-9.10 Components of catalog multiple stars remain separate systems. Catalog white dwarfs use measured
-stellar properties and the ordinary planet generator; binary dynamics and a dedicated remnant-survival
-prior are not yet modeled.
+9.10 Components of catalog multiple stars remain separate systems. Components that share a catalog name
+take their component letter (`GJ 820 A`, `GJ 820 B`), and their planets are named after it. Catalog
+white dwarfs use measured stellar properties and the ordinary planet generator; binary dynamics and a
+dedicated remnant-survival prior are not yet modeled.
 
 ## 10. The Sol exam (`exam.py`)
 

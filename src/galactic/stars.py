@@ -20,6 +20,7 @@ import csv
 import hashlib
 import math
 import re
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
@@ -395,7 +396,12 @@ def real_stars(spec: GalaxySpec = MILKY_WAY) -> tuple[RealStar, ...]:
     planets = known_planets()
     sun_x, sun_y, sun_z = sun_position_pc(spec)
     result = []
-    for row in _table_rows(REAL_STARS_CSV):
+    rows = _table_rows(REAL_STARS_CSV)
+    # Binary components often share one catalog name (GJ 820 for 61 Cyg A and B); their letters keep
+    # every system name, and the planet names built from it, distinct.
+    base_names = [row["iau_name"] or row["name"] or row["host_name"] or row["code"] for row in rows]
+    shared = {name for name, count in Counter(base_names).items() if count > 1}
+    for row, base_name in zip(rows, base_names):
         distance = float(row["distance_pc"])
         l_rad, b_rad = math.radians(float(row["l_deg"])), math.radians(float(row["b_deg"]))
         x = sun_x - distance * math.cos(b_rad) * math.cos(l_rad)
@@ -414,7 +420,8 @@ def real_stars(spec: GalaxySpec = MILKY_WAY) -> tuple[RealStar, ...]:
         result.append(RealStar(
             code=code, sector=sector_of((x, y, z)), x_pc=x, y_pc=y, z_pc=z, mass_solar=mass,
             age_gyr=age, metallicity_dex=metallicity, seed=_stable_seed(code),
-            proper_name=row["iau_name"] or row["name"] or row["host_name"] or code, iau_name=row["iau_name"],
+            proper_name=f"{base_name} {row['component']}" if base_name in shared and row["component"] else base_name,
+            iau_name=row["iau_name"],
             temperature_k_value=temperature, radius_solar_value=radius,
             luminosity_solar_value=luminosity, spectral_type=row["spectral_type"], catalog_ids=ids,
             provenance=provenance, estimated=estimated, known_planets=planets.get(code, ()),

@@ -208,6 +208,13 @@ def test_real_star_fill_ins_use_the_normal_planet_names():
     ]
 
 
+def test_binary_components_that_share_a_catalog_name_get_their_component_letters():
+    first, second = star_by_key("HIP 104214"), star_by_key("HIP 104217")
+    assert (first.display_name, second.display_name) == ("GJ 820 A", "GJ 820 B")
+    assert (generate_system_for(first).name, generate_system_for(second).name) == ("GJ 820 A", "GJ 820 B")
+    assert star_by_key("GJ 820 B") == second
+
+
 def test_catalog_giants_and_white_dwarfs_keep_unusual_stellar_properties():
     giant = star_by_key("Betelgeuse")
     white_dwarf = next(star for star in real_stars() if star.white_dwarf)
