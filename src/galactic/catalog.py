@@ -138,6 +138,8 @@ def _known_body(node: ET.Element, rng: SeededRandom, *, is_moon: bool, temperatu
         known["orbital_period_days"] = _float(node, "orbital_period_hours") / 24
     if not is_moon:
         known["orbital_period_days"] = _float(node, "orbital_period_days")
+        if node.findtext("name") == "Mercury":
+            known["spin_orbit_ratio"] = 1.5  # measured sidereal 3:2 spin–orbit resonance
     atmosphere = node.find("atmosphere")
     if atmosphere is not None and mass and radius:
         kind = atmosphere.findtext("atmosphere_type") or "NONE"

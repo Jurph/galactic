@@ -179,8 +179,10 @@ function orbitPoint(o, E) {
   const y2 = y1 * Math.cos(inc), z = y1 * Math.sin(inc);
   return [x1 * Math.cos(node) - y2 * Math.sin(node), x1 * Math.sin(node) + y2 * Math.cos(node), z];
 }
+const meanAnomalyNow = o => rad(o.longitude_at_epoch_deg - o.longitude_of_periapsis_deg)
+  + 2 * Math.PI * orbitClock / displayPeriodS(o.period_days);
 function anomalyNow(o) {
-  const M = rad(o.longitude_at_epoch_deg - o.longitude_of_periapsis_deg) + 2 * Math.PI * orbitClock / displayPeriodS(o.period_days);
+  const M = meanAnomalyNow(o);
   return eccentricAnomaly(((M % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), o.eccentricity);
 }
 // √ compression applied along each radius, so an orbit keeps its tilt and its lopsidedness.
@@ -249,6 +251,7 @@ function drawSprite(b, pos, cv) {
   const tile = Math.round(clamp(2 * r / tileScale(b), 3, 384));
   if (s.x + tile < 0 || s.y + tile < 0 || s.x - tile > map.width || s.y - tile > map.height) return;
   const body = b.kind === 'star' ? b : { ...b, helioLon: Math.atan2(pos[1], pos[0]) * 180 / Math.PI };
+  if (b.spin?.spin_orbit_ratio) body.meanAnomaly = meanAnomalyNow(b.orbit);
   renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, K: b.kind === 'star' ? knobs : spriteKnobs(pos, cv) });
   blitRendered(mctx, tile, tile, Math.round(s.x - tile / 2), Math.round(s.y - tile / 2));
   drawn.push({ b, x: s.x, y: s.y, r: Math.max(r, 3), depth: s.depth });

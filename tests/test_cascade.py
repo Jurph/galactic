@@ -28,6 +28,8 @@ def test_sol_has_measured_orbits_and_its_dwarf_planets(catalog):
     assert pluto.climate.surface_temperature_k == pytest.approx(40, abs=8)
     mercury = find_body(catalog, "Mercury")
     assert not {"eccentricity", "inclination_deg", "longitude_at_epoch_deg"} & set(mercury.estimated)
+    assert mercury.spin.spin_orbit_ratio == 1.5 and mercury.spin.tidal_lock == "none"
+    assert mercury.climate.profile_axis == "latitude"
 
 
 def test_earth_has_temperate_oceans_polar_ice_and_life(catalog):

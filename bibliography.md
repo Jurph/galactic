@@ -147,7 +147,7 @@ otherwise title and venue.
 ## Orbits, tides and moons
 
 - **[53] Murray, C. D. & Dermott, S. F. (1999).** *Solar System Dynamics.* Cambridge University Press. Used in:
-  `procgen.py` (tidal locking timescale).
+  `orbits.py` (circular-orbit tidal torque budget).
 - **[54] Domingos, R. C., Winter, O. C. & Yokoyama, T. (2006).** Stable satellites around extrasolar giant
   planets. *MNRAS* 373, 1227. Used in: `procgen.py` (stable fraction of the Hill radius).
 - **[55] Standish, E. M. (JPL Solar System Dynamics).** Keplerian Elements for Approximate Positions of the
@@ -335,3 +335,15 @@ otherwise title and venue.
 - **[122] Pearl, J. C., Conrath, B. J., Hanel, R. A., et al. (1990).** The albedo, effective
   temperature, and energy balance of Uranus, as determined from Voyager IRIS data. *Icarus* 84, 12–28.
   [DOI](https://doi.org/10.1016/0019-1035(90)90155-3). Used in: Sol exam (emitted effective temperature).
+- **[123] Leconte, J., Chabrier, G., Baraffe, I. & Levrard, B. (2010).** Is tidal heating sufficient
+  to explain bloated exoplanets? *A&A* 516, A64. [DOI](https://doi.org/10.1051/0004-6361/201014337).
+  Used in: orbit-averaged gravitational torque eccentricity functions.
+- **[124] Tyler, R. H. (2021).** On the Tidal History and Future of the Earth–Moon Orbital System.
+  *PSJ* 2, 70. [DOI](https://doi.org/10.3847/PSJ/abe53f).
+  Used in: Earth-order ocean dissipation anchor, not the coverage scaling.
+- **[125] Leconte, J., Wu, H., Menou, K. & Murray, N. (2015).** Asynchronous rotation of Earth-mass
+  planets in the habitable zone of lower-mass stars. *Science* 347, 632–635.
+  [DOI](https://doi.org/10.1126/science.1258686). Used in: atmospheric thermal torque and fitted responses.
+- **[126] Goldreich, P. & Peale, S. (1966).** Spin-orbit coupling in the solar system.
+  *AJ* 71, 425. [DOI](https://doi.org/10.1086/109947). Used in: spin–orbit capture probability
+  from energy balance at the separatrix.

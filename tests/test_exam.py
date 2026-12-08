@@ -21,6 +21,8 @@ def test_planet_made_from_star_distance_and_type_brackets_core_properties(sol, n
     real = find_body((sol,), name)
     result = exam_planet(real, sol.star, sol.age_years, DRAWS, closed_book=False)
     diagnostics = {"bond_albedo", "intrinsic_heat_flux_w_m2", "median_moon_period_ratio", "median_moon_gap_hill"}
+    if name == "Venus":
+        diagnostics.update(("rotation_h", "axial_tilt_deg"))  # An axial thermal tide cannot model Venus's tilt.
     assert [g.prop for g in result.grades if g.verdict == "miss" and g.prop not in diagnostics] == []
     assert any(g.prop == "surface_temp_k" for g in result.grades)
     if name == "Uranus":

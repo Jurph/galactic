@@ -49,6 +49,10 @@ class SeededRandom:
         self.rng = random.Random(seed)
         self._seed = seed
 
+    def fork(self, name: str) -> "SeededRandom":
+        """Create a named child stream without advancing this stream."""
+        return SeededRandom(self._seed, name)
+
     def uniform(self, a: float, b: float) -> float:
         """Generate uniform random float in [a, b)."""
         return self.rng.uniform(a, b)
@@ -1554,44 +1558,6 @@ def calculate_hill_sphere_radius_km(
     hill_radius_km = orbital_distance_km * (1 - eccentricity) * (mass_ratio ** (1 / 3))
 
     return hill_radius_km
-
-
-def is_tidally_locked(
-    orbital_distance_au: float,
-    planet_mass_kg: float,
-    planet_radius_km: float,
-    star_mass_kg: float,
-    system_age_years: float,
-) -> bool:
-    """
-    Estimate if planet is tidally locked to star.
-
-    Based on tidal locking timescale (Murray & Dermott 1999):
-    t_lock ≈ (ω * a^6 * I * Q) / (3 * G * M_star^2 * k_2 * R^5)
-
-    The heuristic distance thresholds are calibrated at one solar mass and scaled at fixed locking time.
-    Planet radius is not used by this approximation.
-
-    Args:
-        orbital_distance_au: Orbital distance in AU
-        planet_mass_kg: Planet mass in kg
-        planet_radius_km: Planet radius in km
-        star_mass_kg: Star mass in kg
-        system_age_years: System age in years
-
-    Returns:
-        True if likely tidally locked
-    """
-    # At fixed age and planet properties, t_lock ∝ a^6 / M_star^2 gives a ∝ M_star^(1/3).
-    scale = (star_mass_kg / 1.989e30) ** (1 / 3)
-    if orbital_distance_au < 0.05 * scale:
-        return True
-    if orbital_distance_au < 0.15 * scale and system_age_years > 1e9:
-        return True
-    if orbital_distance_au < 0.5 * scale and system_age_years > 5e9:
-        return planet_mass_kg < 2.0 * 5.972e24
-
-    return False
 
 
 def calculate_geostationary_orbit_km(

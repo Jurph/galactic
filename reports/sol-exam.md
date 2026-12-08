@@ -9,10 +9,12 @@ Triton is not examined individually: draws do not condition on a rare, massive c
 
 Jupiter and Uranus spacing grades compare the median adjacent period ratio and median gap in mutual Hill radii among moons at least 200 km in radius, excluding captures. Draws with no eligible pair are omitted from spacing only; moon counts are graded separately. Spacing does not diagnose resonance or stability and does not enter likeness.
 
+Rotation grades expose limits of the torque model: resonance capture uses fixed orbits and a nominal permanent figure, while ocean and atmospheric responses are approximate.
+
 | Body | Open book | Closed book | Misses (open book) |
 |---|---|---|---|
-| Mercury | 18% | 0% | bond_albedo |
-| Venus | 45% | 10% | — |
+| Mercury | 18% | 0% | bond_albedo, axial_tilt_deg |
+| Venus | 45% | 10% | rotation_h, axial_tilt_deg |
 | Earth | 25% | 2% | — |
 | Mars | 12% | 0% | — |
 | Jupiter | 14% | 8% | — |
@@ -49,12 +51,12 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 0 | 0 – 87.7 | 0.37 | ok |
 | bond_albedo | 0.068 | 0.0789 – 0.785 | 0.01 | miss |
 | surface_temp_k | 440 | 433 – 998 | 0.72 | ok |
-| largest_basin_frac | 0.32 | 0 – 1.11 | 0.54 | ok |
-| rotation_h | 1.41e+03 | 714 – 5.75e+03 | 0.32 | ok |
-| axial_tilt_deg | 0.034 | 0.127 – 180 | 0.01 | edge |
-| major_moons | 0 | 0 – 1 | 0.43 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.38 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0106 | 0.38 | ok |
+| largest_basin_frac | 0.32 | 0 – 1.12 | 0.56 | ok |
+| rotation_h | 1.41e+03 | 30.2 – 1.43e+03 | 0.95 | ok |
+| axial_tilt_deg | 0.034 | 1.5 – 143 | 0.01 | miss |
+| major_moons | 0 | 0 – 1 | 0.42 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.39 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0144 | 0.39 | ok |
 | massive_rings | False | False 100% | 1.00 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -70,11 +72,11 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | bond_albedo | 0.77 | 0.693 – 0.8 | 0.68 | ok |
 | surface_temp_k | 737 | 632 – 782 | 0.66 | ok |
 | largest_basin_frac | 0 | 0 – 0.242 | 0.37 | ok |
-| rotation_h | 5.83e+03 | 1.85e+03 – 1.43e+04 | 0.54 | ok |
-| axial_tilt_deg | 177 | 0.0668 – 180 | 0.75 | ok |
+| rotation_h | 5.83e+03 | 1.58 – 69 | 1.00 | miss |
+| axial_tilt_deg | 177 | 3.49 – 151 | 1.00 | miss |
 | major_moons | 0 | 0 – 1 | 0.28 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.13 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0208 | 0.13 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.14 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0206 | 0.14 | ok |
 | massive_rings | False | False 100% | 1.00 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -90,8 +92,8 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | bond_albedo | 0.294 | 0.201 – 0.466 | 0.32 | ok |
 | surface_temp_k | 288 | 248 – 321 | 0.84 | ok |
 | largest_basin_frac | 0 | 0 – 0.199 | 0.41 | ok |
-| rotation_h | 23.9 | 5.3 – 112 | 0.51 | ok |
-| axial_tilt_deg | 23.4 | 4.05 – 126 | 0.30 | ok |
+| rotation_h | 23.9 | 1.67 – 62.9 | 0.80 | ok |
+| axial_tilt_deg | 23.4 | 3.61 – 126 | 0.30 | ok |
 | major_moons | 1 | 0 – 1 | 0.77 | ok |
 | largest_moon_share | 1 | 0 – 1 | 0.81 | ok |
 | moon_mass_ratio | 0.0123 | 0 – 0.0255 | 0.87 | ok |
@@ -110,7 +112,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | bond_albedo | 0.25 | 0.0889 – 0.461 | 0.34 | ok |
 | surface_temp_k | 210 | 194 – 221 | 0.61 | ok |
 | largest_basin_frac | 0.49 | 0 – 1.1 | 0.82 | ok |
-| rotation_h | 24.6 | 6.19 – 118 | 0.46 | ok |
+| rotation_h | 24.6 | 1.98 – 99.6 | 0.69 | ok |
 | axial_tilt_deg | 25.2 | 1.43 – 114 | 0.53 | ok |
 | major_moons | 0 | 0 – 1 | 0.35 | ok |
 | largest_moon_share | 0.88 | 0 – 1 | 0.61 | ok |
@@ -129,7 +131,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 8.4 | 0.709 – 9.62 | 0.81 | ok |
 | bond_albedo | 0.503 | 0.309 – 0.503 | 0.94 | ok |
 | surface_temp_k | 165 | 143 – 306 | 0.45 | ok |
-| rotation_h | 9.93 | 9.69 – 17.4 | 0.07 | ok |
+| rotation_h | 9.93 | 9.43 – 17.7 | 0.10 | ok |
 | axial_tilt_deg | 3.13 | 1.55 – 31.1 | 0.16 | ok |
 | major_moons | 4 | 2 – 6 | 0.53 | ok |
 | largest_moon_share | 0.377 | 0.236 – 0.993 | 0.47 | ok |
@@ -151,7 +153,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 3.55 | 0.912 – 9.27 | 0.32 | ok |
 | bond_albedo | 0.41 | 0.312 – 0.502 | 0.55 | ok |
 | surface_temp_k | 134 | 112 – 303 | 0.34 | ok |
-| rotation_h | 10.7 | 9.57 – 17.7 | 0.20 | ok |
+| rotation_h | 10.7 | 9.33 – 17.8 | 0.22 | ok |
 | axial_tilt_deg | 26.7 | 1.15 – 33 | 0.90 | ok |
 | major_moons | 6 | 3 – 7 | 0.87 | ok |
 | largest_moon_share | 0.957 | 0.247 – 0.99 | 0.78 | ok |
@@ -171,7 +173,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 8.58 | 0.668 – 9.41 | 0.91 | ok |
 | bond_albedo | 0.3 | 0.349 – 0.604 | 0.00 | miss |
 | surface_temp_k | 76 | 70.7 – 123 | 0.29 | ok |
-| rotation_h | 17.2 | 13.4 – 19.7 | 0.69 | ok |
+| rotation_h | 17.2 | 2.27 – 20.9 | 0.76 | ok |
 | axial_tilt_deg | 97.8 | 3.16 – 109 | 0.93 | ok |
 | major_moons | 5 | 2 – 6 | 0.82 | ok |
 | largest_moon_share | 0.375 | 0.254 – 0.683 | 0.45 | ok |
@@ -193,7 +195,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 9.24 | 0.706 – 9.71 | 0.91 | ok |
 | bond_albedo | 0.29 | 0.383 – 0.612 | 0.00 | miss |
 | surface_temp_k | 72 | 58.5 – 103 | 0.59 | ok |
-| rotation_h | 16.1 | 13.4 – 19.7 | 0.45 | ok |
+| rotation_h | 16.1 | 3.35 – 21.6 | 0.67 | ok |
 | axial_tilt_deg | 28.3 | 3.37 – 121 | 0.58 | ok |
 | major_moons | 2 | 2 – 7 | 0.05 | edge |
 | largest_moon_share | 0.995 | 0.255 – 0.685 | 0.99 | edge |
@@ -304,12 +306,12 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 0 | 0 – 50.9 | 0.09 | ok |
 | bond_albedo | 0.068 | 0.0752 – 0.712 | 0.04 | edge |
 | surface_temp_k | 440 | 436 – 883 | 0.14 | ok |
-| largest_basin_frac | 0.32 | 0 – 0.523 | 0.91 | ok |
-| rotation_h | 1.41e+03 | 13.3 – 4.8e+03 | 0.84 | ok |
-| axial_tilt_deg | 0.034 | 0.447 – 179 | 0.00 | miss |
-| major_moons | 0 | 0 – 4 | 0.09 | ok |
-| largest_moon_share | 0 | 0 – 1 | 0.07 | ok |
-| moon_mass_ratio | 0 | 0 – 2.90e-04 | 0.07 | ok |
+| largest_basin_frac | 0.32 | 0 – 0.594 | 0.90 | ok |
+| rotation_h | 1.41e+03 | 5.35 – 735 | 0.99 | miss |
+| axial_tilt_deg | 0.034 | 2.02 – 119 | 0.00 | miss |
+| major_moons | 0 | 0 – 4 | 0.08 | ok |
+| largest_moon_share | 0 | 0 – 1 | 0.06 | ok |
+| moon_mass_ratio | 0 | 0 – 3.54e-03 | 0.06 | ok |
 | massive_rings | False | False 94%, True 6% | 0.94 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -325,12 +327,12 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 92 | 0 – 91.9 | 0.95 | edge |
 | bond_albedo | 0.77 | 0.061 – 0.797 | 0.91 | ok |
 | surface_temp_k | 737 | 318 – 746 | 0.94 | ok |
-| largest_basin_frac | 0 | 0 – 1.18 | 0.21 | ok |
-| rotation_h | 5.83e+03 | 13.9 – 1.42e+04 | 0.68 | ok |
-| axial_tilt_deg | 177 | 0.142 – 180 | 0.77 | ok |
-| major_moons | 0 | 0 – 4 | 0.18 | ok |
+| largest_basin_frac | 0 | 0 – 1.12 | 0.21 | ok |
+| rotation_h | 5.83e+03 | 2.69 – 43.1 | 1.00 | miss |
+| axial_tilt_deg | 177 | 3.58 – 132 | 1.00 | miss |
+| major_moons | 0 | 0 – 4 | 0.19 | ok |
 | largest_moon_share | 0 | 0 – 1 | 0.15 | ok |
-| moon_mass_ratio | 0 | 0 – 0.0197 | 0.15 | ok |
+| moon_mass_ratio | 0 | 0 – 0.0169 | 0.15 | ok |
 | massive_rings | False | False 96%, True 4% | 0.95 | ok |
 | retrograde_major_moon | False | False 100% | 1.00 | ok |
 
@@ -347,8 +349,8 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | bond_albedo | 0.294 | 0.0747 – 0.582 | 0.39 | ok |
 | surface_temp_k | 288 | 258 – 348 | 0.56 | ok |
 | largest_basin_frac | 0 | 0 – 0.672 | 0.29 | ok |
-| rotation_h | 23.9 | 7.64 – 69.5 | 0.64 | ok |
-| axial_tilt_deg | 23.4 | 2.27 – 138 | 0.46 | ok |
+| rotation_h | 23.9 | 2.17 – 41.2 | 0.84 | ok |
+| axial_tilt_deg | 23.4 | 2.27 – 138 | 0.47 | ok |
 | major_moons | 1 | 0 – 5 | 0.49 | ok |
 | largest_moon_share | 1 | 0 – 1 | 0.86 | ok |
 | moon_mass_ratio | 0.0123 | 0 – 0.0192 | 0.93 | ok |
@@ -368,7 +370,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | bond_albedo | 0.25 | 0.115 – 0.544 | 0.21 | ok |
 | surface_temp_k | 210 | 192 – 269 | 0.34 | ok |
 | largest_basin_frac | 0.49 | 0 – 1 | 0.85 | ok |
-| rotation_h | 24.6 | 6.93 – 114 | 0.66 | ok |
+| rotation_h | 24.6 | 1.74 – 76.2 | 0.79 | ok |
 | axial_tilt_deg | 25.2 | 1.67 – 114 | 0.58 | ok |
 | major_moons | 0 | 0 – 5 | 0.24 | ok |
 | largest_moon_share | 0.88 | 0 – 1 | 0.69 | ok |
@@ -388,7 +390,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 8.4 | 0 – 9.67 | 0.86 | ok |
 | bond_albedo | 0.503 | 0.26 – 0.592 | 0.80 | ok |
 | surface_temp_k | 165 | 118 – 249 | 0.82 | ok |
-| rotation_h | 9.93 | 9.65 – 47.9 | 0.08 | ok |
+| rotation_h | 9.93 | 2.46 – 31.4 | 0.26 | ok |
 | axial_tilt_deg | 3.13 | 1.03 – 107 | 0.10 | ok |
 | major_moons | 4 | 0 – 5 | 0.65 | ok |
 | largest_moon_share | 0.377 | 0 – 1 | 0.43 | ok |
@@ -410,7 +412,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 3.55 | 0 – 9.31 | 0.41 | ok |
 | bond_albedo | 0.41 | 0.199 – 0.569 | 0.52 | ok |
 | surface_temp_k | 134 | 86.6 – 279 | 0.69 | ok |
-| rotation_h | 10.7 | 9.58 – 47.7 | 0.12 | ok |
+| rotation_h | 10.7 | 4 – 23 | 0.34 | ok |
 | axial_tilt_deg | 26.7 | 1.42 – 107 | 0.71 | ok |
 | major_moons | 6 | 0 – 6 | 0.92 | ok |
 | largest_moon_share | 0.957 | 0 – 1 | 0.80 | ok |
@@ -430,7 +432,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 8.58 | 0 – 9.17 | 0.91 | ok |
 | bond_albedo | 0.3 | 0.133 – 0.597 | 0.12 | ok |
 | surface_temp_k | 76 | 59.7 – 265 | 0.32 | ok |
-| rotation_h | 17.2 | 9.93 – 39 | 0.68 | ok |
+| rotation_h | 17.2 | 4.93 – 39 | 0.73 | ok |
 | axial_tilt_deg | 97.8 | 0.96 – 94 | 0.95 | edge |
 | major_moons | 5 | 0 – 9 | 0.59 | ok |
 | largest_moon_share | 0.375 | 0 – 0.968 | 0.58 | ok |
@@ -452,7 +454,7 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | pressure_bar | 9.24 | 0 – 9.24 | 0.95 | ok |
 | bond_albedo | 0.29 | 0.114 – 0.803 | 0.36 | ok |
 | surface_temp_k | 72 | 34.3 – 195 | 0.70 | ok |
-| rotation_h | 16.1 | 7.41 – 76.6 | 0.45 | ok |
+| rotation_h | 16.1 | 4.37 – 76.6 | 0.52 | ok |
 | axial_tilt_deg | 28.3 | 1.33 – 80.7 | 0.79 | ok |
 | major_moons | 2 | 0 – 9 | 0.56 | ok |
 | largest_moon_share | 0.995 | 0 – 0.977 | 0.96 | edge |

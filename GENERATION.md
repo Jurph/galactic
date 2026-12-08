@@ -402,26 +402,37 @@ frost-albedo range]`.
 
 4.9 **Tidal state.**
 
-4.9.1 Locked to the star (`pg.is_tidally_locked`): scale all three solar-mass thresholds by
-`(M★/M☉)^⅓`, from the low-order timescale `t_lock ∝ a⁶/M★²` at fixed spin and planet properties [53].
-At one solar mass: `a` < 0.05 AU always; < 0.15 AU if older than 1 Gyr; < 0.5 AU if older than
-5 Gyr and below 2 M⊕. This scaling preserves the previous calibration; the absolute thresholds,
-dissipation, and spin-orbit resonances are `[TODO - calibrate the star-locking model]`.
+4.9.1 On a fixed orbit, the gravitational torque follows the orbit-averaged constant-time-lag
+eccentricity functions [123]. At zero eccentricity the slope is normalized to effective `k₂/Q`
+of `10⁻³` (solids) or `10⁻⁵` (giants) at a 24-hour spin–orbit beat. The moment of inertia is
+`I = k M R²`, with `k = 0.33` or `0.25`. Eccentricity changes both the damping rate and the torque-free
+spin rate; the latter can be faster than synchronous without being a discrete resonance.
 
-4.9.2 Despun (not locked, solid): `a < 0.8·(M★/M☉)^⅓` AU. Calibrated so Mercury and Venus are despun and
-Earth is not [53]; `[TODO - find source for the 0.8 AU despinning limit]`.
+4.9.2 Liquid water adds an Earth-order ocean loss term [124]: effective `k₂/Q ≈ 0.02` at 71% ocean,
+scaled by liquid coverage from the pre-tidal climate. This is a coverage proxy, not a calculation
+of basin resonances, depths, or ocean history. Isolated planetary spin uses the star's tide; moons
+use the parent and their time since formation or capture (§8.4).
 
-4.10 **Spin** (`orbits.generate_spin`). Pole longitude `U(0°, 360°)`.
+4.9.3 Thermal tides in modeled N₂- and CO₂-dominated planetary atmospheres can oppose gravitational
+tides. Use the pressure quadrupole and response frequency from [125] with pressure/flux interpolation;
+the torque changes sign with the spin–orbit beat and falls off at high beat frequencies. The simple
+axial thermal model uses mean-distance flux, not eccentric or oblique atmospheric harmonics.
 
-4.10.1 Locked: period = orbital period, tilt `|N(0, 1.5°)|`.
+4.9.4 The spin evolves toward the stable equilibrium accessible from its current rate; transverse
+spin damps on the gravitational timescale. A solid reaches 1:1 only if both the equilibrium and the
+spin lie within a nominal resonance width from `(B−A)/C = 10⁻⁴`; a giant is only labeled synchronous
+at numerical agreement. For modest initial obliquity, solids spinning down can also capture into
+3:2, 2:1, 5:2, 3:1, 7:2 or 4:1. Test each crossed resonance in descending spin order. Its
+half-width comes from the eccentric orbit's triaxial torque harmonic; skip passages too fast
+for libration. A seeded Goldreich–Peale energy-balance draw [126] compares the local dissipative
+slope with the secular torque bias. Captures persist on the fixed orbit until a giant impact
+resets the spin. They do not get the fixed-dayside climate. This planar calculation does not
+model migration, time-varying eccentricity, or escape driven by evolving interiors.
 
-4.10.2 Despun: period = orbital period × `logU(0.3, 3)`; tilt `|N(0, 1°)|`, flipped to `180° − tilt`
-30% of the time (Venus) [81]. Damping toward the Cassini state is `[TODO - find source for Cassini-state
-obliquity damping of despun planets]`.
-
-4.10.3 Free rotators: GG `U(9, 18)` h, IG `U(13, 20)` h, solids log-normal around 24 h (σ = 0.9),
-clamped 4–6000 h; tilt `min(60°, |N(0, 15°)|)` primordial obliquity [81]. `[TODO - find source for
-free-rotator period and primordial obliquity distributions]`.
+4.10 **Initial spin** (`orbits.generate_spin`). Pole longitude `U(0°, 360°)`. GG `U(9, 18)` h,
+IG `U(13, 20)` h, solids log-normal around 24 h (σ = 0.9), clamped 4–6000 h; tilt
+`min(60°, |N(0, 15°)|)` [81]. `[TODO - find source for free-rotator period and primordial
+obliquity distributions]`. Published catalog spin values override modeled ones.
 
 4.11 **Hill radius** `r_H = a(1 − e)·(M/3M★)^⅓` (`pg.calculate_hill_sphere_radius_km`) [53, 54].
 
@@ -462,10 +473,10 @@ rate]`.
 plus 20 rogue planets per star [80] at 40 km s⁻¹ through `0.3·r_H`, over the system age. The 40 km s⁻¹
 speed and 0.3 r_H stripping depth are `[TODO - find source for flyby speed and moon-stripping depth]`.
 
-5.6 **Impacts tip the spin** (`history.apply_impacts_to_spin`, free rotators only; tides reset locked and
-despun bodies). Spin angular momentum `L = k·M·R²·ω` (k = 0.33 solid, 0.25 giant [81]). Each giant impact
-adds `m_imp·v_esc·R·√U` along an isotropic random direction; the new pole gives tilt and pole longitude.
-A Mars-sized impactor can flip an Earth [58, 66].
+5.6 **Impacts change the spin** (`history.apply_impacts_to_spin`). Each giant impact adds an isotropic
+kick `m_imp·v_esc·R·√U` to `Iω`; the vector sum sets the period and pole, with spin capped at the
+spherical breakup rate. Tides act between impacts, so a late hit can knock a body out of synchronism.
+The crater population does not supply a separate net spin torque.
 
 ## 6. Assembly (`generate.assemble`)
 
@@ -700,8 +711,9 @@ tables]`.
 (Titan [81]); `[TODO - find source for moon atmosphere chances]`.
 
 8.4 Orbit around the planet: Kepler period [53], eccentricity Rayleigh σ = 0.01 capped 0.3, inclination
-`|N(0, 1°)|` unless planned. Locked to the parent inside 60 planet radii (Moon ~60 R⊕, Iapetus ~59 R♄
-[81]); free irregulars spin log-normal around 10 h.
+`|N(0, 1°)|` unless planned. Initial spin is log-normal around 10 h; the parent's torque (§4.9)
+acts from formation or capture to the present, at the current semimajor axis. Native moons and
+catalog moons without a formation date use the system age as an available-time estimate.
 
 8.5 The moon runs the full assembly (§6), with tidal heating from its parent and, for disruptive
 captures, a surface clock that starts when tidal melting ended (Triton [69, 70, 71]).

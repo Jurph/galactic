@@ -33,6 +33,7 @@ from dataclasses import dataclass, replace
 
 from .bombardment import VARIETY_DENSITY, Target, flyby_mean, sample_encounters
 from .model import Event, Rings, Spin
+from .orbits import G, MOMENT_OF_INERTIA_FACTOR
 from .procgen import SeededRandom
 
 JUPITER_MASS_KG = 1.898e27
@@ -75,6 +76,7 @@ class MoonPlan:
     variety: str | None = None  # None: procgen picks by parent and distance
     inclination_deg: float | None = None  # > 90 is retrograde
     tidal_melt_myr: float | None = None  # when circularization tides stopped melting it (Triton)
+    formation_myr: float = 0.0  # when this moon formed or was captured by the current parent
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,8 +118,10 @@ def roll_events(rng: SeededRandom, *, planet_type: str, target: Target, hill_rad
 
     for _ in range(poisson(rng, GIANT_IMPACT_RATE.get(planet_type, 0.0))):
         ratio = log_uniform(rng, *IMPACTOR_MASS_RATIO["rocky" if family == "rocky" else planet_type])
-        events.append(Event("giant_impact", log_uniform(rng, 5, 150), "native", ratio * mass_kg, "R",
-                            f"impactor {ratio:.3f} planet masses"))
+        time_myr = log_uniform(rng, 5, 150)
+        if time_myr <= age_myr:
+            events.append(Event("giant_impact", time_myr, "native", ratio * mass_kg, "R",
+                                f"impactor {ratio:.3f} planet masses"))
 
     # Captures: Hill-sphere passes by major bodies (the captured orbit has to fit inside it), kept with an
     # efficiency that favors slow ones.
@@ -144,8 +148,10 @@ def roll_events(rng: SeededRandom, *, planet_type: str, target: Target, hill_rad
 
     if planet_type == "GG" and rng.uniform(0, 1) < 1 - min(0.9, max(0.25, mass_kg / JUPITER_MASS_KG)):
         # No inner disk cavity to halt migration: moons spiral in, the last one survives (Sasaki et al. 2010).
-        events.append(Event("moon_loss", rng.uniform(1, 10), "internal", 0.0, "I",
-                            "native moons migrated into the planet; the last survived"))
+        time_myr = rng.uniform(1, 10)
+        if time_myr <= age_myr:
+            events.append(Event("moon_loss", time_myr, "internal", 0.0, "I",
+                                "native moons migrated into the planet; the last survived"))
 
     if planet_type in ("GG", "IG"):
         for _ in range(poisson(rng, DESTABILIZATION_RATE * age_myr / 4600)):
@@ -160,33 +166,36 @@ def roll_events(rng: SeededRandom, *, planet_type: str, target: Target, hill_rad
     return tuple(sorted(events, key=lambda e: e.time_myr))
 
 
-MOMENT_OF_INERTIA_FACTOR = {"solid": 0.33, "giant": 0.25}  # Earth 0.33, Jupiter 0.25, Uranus 0.23
-
-
 def apply_impacts_to_spin(rng: SeededRandom, spin: Spin, events: tuple[Event, ...], mass_kg: float,
                           radius_km: float, *, giant: bool) -> Spin:
     """Each giant impact adds its angular momentum (impactor mass × escape speed × impact parameter,
     uniform over the disk) to the spin's: a Mars-sized hit flips an Earth, Jupiter barely notices an
-    Earth-mass one. Tidally locked or despun bodies are reset by tides afterwards, so callers skip them."""
+    Earth-mass one. The vector sum changes both the period and pole."""
     radius_m = radius_km * 1000
-    escape = math.sqrt(2 * 6.674e-11 * mass_kg / radius_m)
-    omega = 2 * math.pi / (abs(spin.rotation_period_hours) * 3600)
-    spin_l = MOMENT_OF_INERTIA_FACTOR["giant" if giant else "solid"] * mass_kg * radius_m**2 * omega
+    escape = math.sqrt(2 * G * mass_kg / radius_m)
+    inertia = MOMENT_OF_INERTIA_FACTOR["giant" if giant else "solid"] * mass_kg * radius_m**2
+    spin_l = inertia * math.tau / (spin.rotation_period_hours * 3600)
+    breakup = math.sqrt(G * mass_kg / radius_m**3)
     tilt, longitude = math.radians(spin.axial_tilt_deg), math.radians(spin.pole_longitude_deg)
     angular = [spin_l * math.sin(tilt) * math.cos(longitude), spin_l * math.sin(tilt) * math.sin(longitude),
                spin_l * math.cos(tilt)]
+    hit = False
     for event in events:
         if event.kind != "giant_impact":
             continue
+        hit = True
         impact_l = event.mass_kg * escape * radius_m * math.sqrt(rng.uniform(0, 1))
         z = rng.uniform(-1, 1)
         azimuth = rng.uniform(0, 2 * math.pi)
         direction = [math.sqrt(1 - z * z) * math.cos(azimuth), math.sqrt(1 - z * z) * math.sin(azimuth), z]
         angular = [a + impact_l * d for a, d in zip(angular, direction)]
-    pole = _normalize(angular)
-    new_tilt = math.degrees(math.acos(max(-1.0, min(1.0, pole[2]))))
-    new_longitude = math.degrees(math.atan2(pole[1], pole[0])) % 360
-    return replace(spin, axial_tilt_deg=new_tilt, pole_longitude_deg=new_longitude)
+    if not hit:
+        return spin
+    x, y, z = angular
+    transverse = math.hypot(x, y)
+    omega = min(breakup, max(math.hypot(transverse, z) / inertia, math.ulp(breakup)))
+    return Spin(math.tau / (omega * 3600), math.degrees(math.atan2(transverse, z)),
+                math.degrees(math.atan2(y, x)) % 360, "none")
 
 
 def _cross(a: list[float], b: list[float]) -> list[float]:
@@ -243,14 +252,15 @@ def with_resonance_gaps(rings: Rings | None, moons: list[tuple[float, float]], p
     return replace(rings, gaps=tuple(gaps[:MAX_RING_GAPS]))
 
 
-def _native_moons(rng: SeededRandom, planet_type: str, mass_kg: float, lost: bool) -> list[MoonPlan]:
+def _native_moons(rng: SeededRandom, planet_type: str, mass_kg: float, loss: Event | None) -> list[MoonPlan]:
     if planet_type not in ("GG", "IG"):
         return []  # solid planets' moons come from impacts and captures
     budget = mass_kg * log_uniform(rng, *SATELLITE_MASS_RATIO)
-    if lost:  # Saturn: one survivor holds nearly everything; a long tail of mid-sized moons
+    if loss is not None:  # Saturn: one survivor holds nearly everything; a long tail of mid-sized moons
         moons = [MoonPlan(rng.uniform(15, 25), "native", budget * rng.uniform(0.85, 0.98))]
         for _ in range(rng.randint(2, 6)):
-            moons.append(MoonPlan(rng.uniform(3, 12), "ring_spawned", budget * log_uniform(rng, 3e-4, 0.03)))
+            moons.append(MoonPlan(rng.uniform(3, 12), "ring_spawned", budget * log_uniform(rng, 3e-4, 0.03),
+                                  formation_myr=loss.time_myr))
     else:  # Jupiter: a resonant chain of comparable moons; ice giants: a few modest ones
         count = rng.randint(3, 5) if planet_type == "GG" else rng.randint(2, 5)
         weights = [rng.uniform(0.4 if planet_type == "GG" else 0.2, 1.0) for _ in range(count)]
@@ -270,8 +280,8 @@ def plan_satellites(
     age_myr = age_years / 1e6
     family = _family(planet_type)
     hill_planet_radii = hill_radius_km / radius_km
-    lost = any(e.kind == "moon_loss" for e in events)
-    moons = _native_moons(rng, planet_type, mass_kg, lost)
+    loss = next((e for e in events if e.kind == "moon_loss"), None)
+    moons = _native_moons(rng, planet_type, mass_kg, loss)
     rings: list[Rings] = []
     final_events: list[Event] = []
 
@@ -281,8 +291,7 @@ def plan_satellites(
         rings.append(make_rings(origin, composition, mass, age_myr - event_time,
                                 planet_radius_km=radius_km, planet_density_kg_m3=density_kg_m3))
 
-    if lost:
-        loss = next(e for e in events if e.kind == "moon_loss")
+    if loss is not None:
         ring("stripped_mantle", "ice", log_uniform(rng, 3e18, 1e20), loss.time_myr)
 
     for event in events:
@@ -290,7 +299,8 @@ def plan_satellites(
             ratio = event.mass_kg / mass_kg
             if family == "rocky" and ratio >= MOON_FORMING_IMPACT_RATIO and rng.uniform(0, 1) < 0.6:
                 moons = [m for m in moons if m.origin != "impact_debris"]  # a later impact resets the last disk
-                moons.append(MoonPlan(rng.uniform(10, 60), "impact_debris", event.mass_kg * rng.uniform(0.02, 0.15), "R"))
+                moons.append(MoonPlan(rng.uniform(10, 60), "impact_debris", event.mass_kg * rng.uniform(0.02, 0.15),
+                                      "R", formation_myr=event.time_myr))
             elif planet_type == "IG" and ratio >= MOON_FORMING_IMPACT_RATIO:
                 budget = mass_kg * log_uniform(rng, *IMPACT_DISK_MASS_RATIO)
                 weights = [rng.uniform(0.2, 1.0) for _ in range(rng.randint(3, 5))]
@@ -298,7 +308,8 @@ def plan_satellites(
                 moons = [m for m in moons if m.origin == "captured"]
                 for weight in weights:
                     if budget * weight / sum(weights) >= MIN_MAJOR_MOON_KG:
-                        moons.append(MoonPlan(distance, "impact_debris", budget * weight / sum(weights)))
+                        moons.append(MoonPlan(distance, "impact_debris", budget * weight / sum(weights),
+                                              formation_myr=event.time_myr))
                     distance *= rng.uniform(1.4, 1.9)
                 if rng.uniform(0, 1) < 0.5:
                     ring("impact_debris", "dust", log_uniform(rng, 1e13, 1e16), event.time_myr)
@@ -313,16 +324,18 @@ def plan_satellites(
                 # 2009): its surface clock starts when that ends.
                 melted = event.time_myr + log_uniform(rng, 100, 1000)
                 moons = [MoonPlan(rng.uniform(10, 20), "captured", event.mass_kg, event.variety, rng.uniform(140, 170),
-                                  tidal_melt_myr=min(melted, age_myr))]
+                                  tidal_melt_myr=min(melted, age_myr), formation_myr=event.time_myr)]
                 for _ in range(rng.randint(1, 4)):
-                    moons.append(MoonPlan(rng.uniform(2.2, 5), "reaccreted", log_uniform(rng, 1e17, 5e19)))
+                    moons.append(MoonPlan(rng.uniform(2.2, 5), "reaccreted", log_uniform(rng, 1e17, 5e19),
+                                          formation_myr=event.time_myr))
                 ring("capture_debris", "dust", log_uniform(rng, 1e14, 1e17), event.time_myr)
                 final_events.append(replace(event, kind="disruptive_capture",
                                             note=event.note + "; native moons destroyed, debris re-accreted"))
             else:
                 retrograde = rng.uniform(0, 1) < 0.4
                 moons.append(MoonPlan(hill_planet_radii * rng.uniform(0.1, 0.4), "captured", event.mass_kg,
-                                      event.variety, rng.uniform(100, 170) if retrograde else rng.uniform(5, 60)))
+                                      event.variety, rng.uniform(100, 170) if retrograde else rng.uniform(5, 60),
+                                      formation_myr=event.time_myr))
                 final_events.append(event)
         elif event.kind == "partial_capture":
             # A new debris disk sweeps the same low orbits: older moonlets are ground up or absorbed.
@@ -330,7 +343,7 @@ def plan_satellites(
             pieces = rng.randint(1, 2)
             for _ in range(pieces):
                 moons.append(MoonPlan(rng.uniform(2, 7), "disruption_debris", event.mass_kg / pieces,
-                                      event.variety, abs(rng.gauss(0, 1.5))))
+                                      event.variety, abs(rng.gauss(0, 1.5)), formation_myr=event.time_myr))
             final_events.append(event)
         elif event.kind == "near_encounter":
             distant = [m for m in moons if m.semi_major_axis_planet_radii > 0.2 * hill_planet_radii]

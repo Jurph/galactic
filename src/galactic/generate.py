@@ -26,14 +26,14 @@ from . import population
 from . import procgen as pg
 from .atmospheres import solid_atmosphere_type
 from .bombardment import Target, bombard, embryo_impact
-from .climate import derive_climate, derive_sky
+from .climate import TRACE_FRACTION, WATER_TRIPLE_POINT_BAR, derive_climate, derive_sky
 from .galaxy import MILKY_WAY, GalaxySpec, draw_setting, setting_at
 from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events, with_resonance_gaps
 from .model import Atmosphere, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem
 from .orbits import (
-    AU_KM, EARTH_IRRADIANCE_W_M2, G, generate_spin, irradiance_w_m2, moon_tidal_lock,
-    orbital_period_days, planet_tidal_lock, planetshine_ratio, rayleigh, star_angular_diameter_deg,
-    subsolar_latitude_deg, terminator_width_deg, tidally_despun,
+    AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin, irradiance_w_m2,
+    orbital_period_days, planetshine_ratio, rayleigh, star_angular_diameter_deg,
+    subsolar_latitude_deg, terminator_width_deg,
 )
 from .procgen import SeededRandom
 from .stars import (
@@ -166,6 +166,48 @@ class _Inputs:
         if self.is_catalog:
             self.estimated.append(key)
         return draw()
+
+    def spin(self, initial: Spin, evolved: Spin, budget: TidalSpinBudget) -> Spin:
+        measured_period = self.known.get("rotation_period_hours")
+        # A modeled synchronous state cannot override an observed period or explicit non-lock.
+        lock = self.pick("tidal_lock", lambda: evolved.tidal_lock if measured_period is None else "none")
+        resonance = self.known.get("spin_orbit_ratio") if measured_period is not None else evolved.spin_orbit_ratio
+        if lock != "none":
+            fallback_period, fallback_tilt = budget.period_hours, 0.0
+        elif evolved.tidal_lock != "none":
+            fallback_period, fallback_tilt = initial.rotation_period_hours, initial.axial_tilt_deg
+        else:
+            fallback_period, fallback_tilt = evolved.rotation_period_hours, evolved.axial_tilt_deg
+        return Spin(
+            self.pick("rotation_period_hours", lambda: fallback_period),
+            self.pick("axial_tilt_deg", lambda: fallback_tilt),
+            self.pick("pole_longitude_deg", lambda: evolved.pole_longitude_deg),
+            lock,
+            resonance if lock == "none" else None,
+        )
+
+    def resonance_rng(self, rng: SeededRandom, budget: TidalSpinBudget) -> SeededRandom | None:
+        if budget.triaxiality and budget.eccentricity and self.known.get("rotation_period_hours") is None:
+            return rng.fork("spin-orbit capture")
+        return None
+
+
+def _spin_budget(
+    orbit: Orbit, mass: float, radius: float, star: Star, parent: Body | None,
+    distance_au: float, albedo: float, atmosphere: Atmosphere, composition: Composition,
+    initial_spin: Spin, *, giant: bool = False,
+) -> TidalSpinBudget:
+    # Fix the liquid inventory at its pre-tidal climate to avoid a spin/climate feedback loop.
+    ocean = 0.0
+    if (not giant and atmosphere.kind != "H2_HE" and composition.water_coverage > TRACE_FRACTION
+            and atmosphere.surface_pressure_bar >= WATER_TRIPLE_POINT_BAR):
+        teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, albedo)
+        ocean = derive_climate(teq, atmosphere, composition, locked_to_star=False,
+                               axial_tilt_deg=initial_spin.axial_tilt_deg, solid_surface=True).ocean_fraction
+    flux = irradiance_w_m2(star, distance_au) if parent is None and not giant and atmosphere.present else 0.0
+    return TidalSpinBudget.for_orbit(orbit, mass, radius, parent.mass_kg if parent else star.mass_kg,
+                                    target="parent" if parent else "star", giant=giant,
+                                    ocean_fraction=ocean, atmosphere=atmosphere, stellar_flux=flux)
 
 
 def view_seed(*parts: Any) -> int:
@@ -352,15 +394,13 @@ def generate_planet(
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
-    lock = inputs.pick("tidal_lock", lambda: planet_tidal_lock(distance_au, mass, radius, star, age_years))
-    drawn_spin = generate_spin(rng, kind="planet", type_code=ptype, lock=lock, orbital_period_days_=orbit.period_days,
-                               despun=tidally_despun(distance_au, star, ptype))
-    spin = Spin(
-        rotation_period_hours=inputs.pick("rotation_period_hours", lambda: drawn_spin.rotation_period_hours),
-        axial_tilt_deg=inputs.pick("axial_tilt_deg", lambda: drawn_spin.axial_tilt_deg),
-        pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
-        tidal_lock=lock,
-    )
+    initial_spin = generate_spin(rng, kind="planet", type_code=ptype)
+    giant = ptype in GAS_TYPES
+    budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
+                          atmosphere, composition, initial_spin, giant=giant)
+    resonance_rng = inputs.resonance_rng(rng, budget)
+    spin = initial_spin
+    last_spin_change = 0.0
     hill = pg.calculate_hill_sphere_radius_km(mass, star.mass_kg, distance_au, orbit.eccentricity)
     # Encounter history: catalog planets carry the published one; procgen rolls its own.
     events: tuple[Event, ...] = history
@@ -369,8 +409,14 @@ def generate_planet(
                                 heliocentric_distance_au=distance_au, age_years=age_years,
                                 stellar_density=stellar_density, icy=composition.ice >= 0.3)
         events = roll_events(rng, planet_type=ptype, target=target, hill_radius_km=hill)
-        if lock == "none" and not tidally_despun(distance_au, star, ptype):  # tides would undo the kicks
-            spin = apply_impacts_to_spin(rng, spin, events, mass, radius, giant=ptype in GAS_TYPES)
+        for event in events:
+            if event.kind == "giant_impact":
+                impact_year = event.time_myr * 1e6
+                spin = budget.evolve(spin, impact_year - last_spin_change, resonance_rng=resonance_rng)
+                spin = apply_impacts_to_spin(rng, spin, (event,), mass, radius, giant=giant)
+                last_spin_change = impact_year
+    spin = inputs.spin(initial_spin, budget.evolve(spin, age_years - last_spin_change,
+                                                  resonance_rng=resonance_rng), budget)
     planet = assemble(
         rng=rng, name=name, kind="planet", type_code=ptype, source="catalog" if inputs.is_catalog else "procgen",
         star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
@@ -413,7 +459,7 @@ def generate_moon(
     rng: SeededRandom, planet: Body, star: Star, semi_major_axis_km: float, name: str, *,
     age_years: float, mass_kg: float | None = None, variety: str | None = None, origin: str = "native",
     inclination_deg: float | None = None, known: dict[str, Any] | None = None, stellar_density: float = 1.0,
-    tidal_melt_myr: float | None = None,
+    tidal_melt_myr: float | None = None, formation_myr: float = 0.0,
 ) -> Body:
     """A moon at a given orbit. History plans supply mass, origin and, for captured vagrants, the
     composition class of the reservoir they came from; otherwise procgen's tables draw them."""
@@ -443,14 +489,11 @@ def generate_moon(
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
-    lock = inputs.pick("tidal_lock", lambda: moon_tidal_lock(semi_major_axis_km, planet.radius_km))
-    drawn_spin = generate_spin(rng, kind="moon", type_code=variety, lock=lock, orbital_period_days_=orbit.period_days)
-    spin = Spin(
-        rotation_period_hours=inputs.pick("rotation_period_hours", lambda: drawn_spin.rotation_period_hours),
-        axial_tilt_deg=inputs.pick("axial_tilt_deg", lambda: drawn_spin.axial_tilt_deg),
-        pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
-        tidal_lock=lock,
-    )
+    initial_spin = generate_spin(rng, kind="moon", type_code=variety)
+    budget = _spin_budget(orbit, mass, radius, star, planet, distance_au, albedo,
+                          atmosphere, composition, initial_spin)
+    spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years - formation_myr * 1e6,
+                                                  resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     moon = assemble(
         rng=rng, name=name, kind="moon", type_code=variety, source="catalog" if inputs.is_catalog else "procgen",
         star=star, parent=planet, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
@@ -488,13 +531,11 @@ def generate_dwarf_planet(
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
-    drawn_spin = generate_spin(rng, kind="moon", type_code=variety, lock="none", orbital_period_days_=orbit.period_days)
-    spin = Spin(
-        rotation_period_hours=inputs.pick("rotation_period_hours", lambda: drawn_spin.rotation_period_hours),
-        axial_tilt_deg=inputs.pick("axial_tilt_deg", lambda: drawn_spin.axial_tilt_deg),
-        pole_longitude_deg=inputs.pick("pole_longitude_deg", lambda: drawn_spin.pole_longitude_deg),
-        tidal_lock="none",
-    )
+    initial_spin = generate_spin(rng, kind="moon", type_code=variety)
+    budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
+                          atmosphere, composition, initial_spin)
+    spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years,
+                                                  resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     return assemble(
         rng=rng, name=name, kind="planet", type_code="DW", source="catalog", star=star, parent=None,
         mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo, composition=composition,
@@ -514,7 +555,7 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
             moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
             f"{planet.name} {ROMAN[index]}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
             stellar_density=stellar_density, origin=spec.origin, inclination_deg=spec.inclination_deg,
-            tidal_melt_myr=spec.tidal_melt_myr))
+            tidal_melt_myr=spec.tidal_melt_myr, formation_myr=spec.formation_myr))
     return tuple(moons)
 
 

@@ -54,6 +54,7 @@ class Spin:
     axial_tilt_deg: float  # obliquity to the orbital plane, 0–180
     pole_longitude_deg: float  # ecliptic longitude the north pole leans toward
     tidal_lock: TidalLock
+    spin_orbit_ratio: float | None = None  # higher prograde resonance, in turns per orbit
 
 
 @dataclass(frozen=True, slots=True)

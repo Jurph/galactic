@@ -71,15 +71,12 @@ Solar System anchor; record which it is when citing.
   surface age and radiation dose?* [4.7.2; Sol exam]
 - Eccentricity uses Kepler size fits and a cold RV prior where applicable. What are the intrinsic
   distributions outside those domains, and how do eccentricities couple to system architecture? [4.8]
-- Star-locking distances now scale with stellar mass, but the solar-mass thresholds are heuristic.
-  What constrains their absolute values and the role of planetary dissipation and spin state? [4.9.1]
-- We generate despun planets inside 0.8 AU × (M★/M☉)^⅓. We need to know *What is the true observed
-  ratio of despun planets to free rotators, by distance?* [4.9.2]
-- We generate despun planets' tilts damped toward ~0°, flipped 30% of the time. We need to know *What is
-  the true observed ratio of retrograde to prograde despun planets?* [4.10.2]
-- We generate free-rotator spin periods and primordial tilts from Solar System-shaped tables. We need
-  to know *What is the true observed distribution of rotation periods and obliquities among
-  free-rotating planets?* [4.10.3]
+- What do frequency-dependent interiors and Solar System measurements constrain about tidal
+  dissipation? The ocean coverage proxy does not resolve ocean resonances, and the atmospheric
+  response uses a limited set of climate models. What constrains these responses, triaxiality,
+  and whether capture persists after orbital or interior evolution? [4.9]
+- We draw initial spin periods and tilts from Solar System-shaped distributions. What constrains
+  primordial rotation and obliquity by body type? [4.10]
 
 ## Encounter history (§5)
 

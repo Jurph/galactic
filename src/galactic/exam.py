@@ -272,7 +272,8 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
                              mass_kg=spec.mass_kg if spec else None, variety=spec.variety if spec else None,
                              origin=spec.origin if spec else "unknown",
                              inclination_deg=spec.inclination_deg if spec else None, known=known,
-                             tidal_melt_myr=spec.tidal_melt_myr if spec else None)
+                             tidal_melt_myr=spec.tidal_melt_myr if spec else None,
+                             formation_myr=spec.formation_myr if spec else 0.0)
 
     def extra(real: Body, bodies: list[Body]) -> list[Grade]:
         if real.origin in (None, "unknown"):
@@ -311,6 +312,8 @@ def report(results: list[Result], draws: int) -> str:
              "in mutual Hill radii among moons at least 200 km in radius, excluding captures. Draws "
              "with no eligible pair are omitted from spacing only; moon counts are graded separately. "
              "Spacing does not diagnose resonance or stability and does not enter likeness.", "",
+             "Rotation grades expose limits of the torque model: resonance capture uses fixed orbits and a "
+             "nominal permanent figure, while ocean and atmospheric responses are approximate.", "",
              "| Body | Open book | Closed book | Misses (open book) |", "|---|---|---|---|"]
     by_name: dict[str, dict[bool, Result]] = {}
     for r in results:

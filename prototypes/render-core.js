@@ -158,6 +158,13 @@ function viewGeometry(b, K, hours, cloudHours = hours) {
   else if (spin.tidal_lock === 'parent') {                            // same face to the parent planet
     const around = rad(b.orbit.longitude_at_epoch_deg) + 2 * Math.PI * hours / (b.orbit.period_days * 24);
     meridian = [Math.cos(around + Math.PI), Math.sin(around + Math.PI), 0];
+  } else if (spin.spin_orbit_ratio) {
+    // Use the chart's unwrapped mean anomaly so half-integer resonances alternate faces at periapsis.
+    const peri = rad(b.orbit.longitude_of_periapsis_deg);
+    const mean = b.meanAnomaly ?? (rad(b.orbit.longitude_at_epoch_deg) - peri
+                                  + 2 * Math.PI * hours / (b.orbit.period_days * 24));
+    const angle = peri + Math.PI + spin.spin_orbit_ratio * mean;
+    meridian = [Math.cos(angle), Math.sin(angle), 0];
   } else {
     const ref = Math.abs(pole[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
     meridian = rotateAbout(ref, pole, rad(b.view_seed % 360) + 2 * Math.PI * hours / spin.rotation_period_hours);
