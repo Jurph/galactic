@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+import galactic.exam as exam
 from galactic.catalog import find_body, load_catalog
 from galactic.exam import exam_moon, exam_planet, resembles, run
 
@@ -16,10 +17,11 @@ def sol():
 
 
 @pytest.mark.parametrize("name", ["Venus", "Mars", "Jupiter", "Uranus"])
-def test_planet_made_from_star_distance_and_type_brackets_non_albedo_properties(sol, name):
+def test_planet_made_from_star_distance_and_type_brackets_core_properties(sol, name):
     real = find_body((sol,), name)
     result = exam_planet(real, sol.star, sol.age_years, DRAWS, closed_book=False)
-    assert [g.prop for g in result.grades if g.verdict == "miss" and g.prop != "bond_albedo"] == []
+    diagnostics = {"bond_albedo", "intrinsic_heat_flux_w_m2"}
+    assert [g.prop for g in result.grades if g.verdict == "miss" and g.prop not in diagnostics] == []
     assert any(g.prop == "surface_temp_k" for g in result.grades)
     if name == "Uranus":
         assert next(g for g in result.grades if g.prop == "bond_albedo").real == "0.3"
@@ -53,3 +55,15 @@ def test_exam_skips_triton_without_dropping_neptunes_satellite_grade():
     assert all(result.body != "Triton" for result in results)
     assert {result.closed_book for result in results if result.body == "Neptune"
             and any(g.prop == "retrograde_major_moon" for g in result.grades)} == {False, True}
+
+
+def test_heat_grade_uses_intrinsic_not_total_emitted_flux(sol, monkeypatch):
+    jupiter = find_body((sol,), "Jupiter")
+    giant = replace(jupiter.giant, internal_temperature_k=100, effective_temperature_k=150)
+    monkeypatch.setattr(exam, "generate_planet", lambda *args, **kwargs: replace(jupiter, giant=giant))
+    open_book = exam_planet(jupiter, sol.star, sol.age_years, 2, closed_book=False)
+    heat = next(g for g in open_book.grades if g.prop == "intrinsic_heat_flux_w_m2")
+    assert heat.generated == "5.67 – 5.67"
+    assert float(heat.real) == pytest.approx(7.485, abs=.01)
+    closed_book = exam_planet(jupiter, sol.star, sol.age_years, 2, closed_book=True)
+    assert all(g.prop != heat.prop for g in closed_book.grades)

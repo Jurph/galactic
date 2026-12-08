@@ -464,8 +464,10 @@ H₂/He.
 6.2.2 Methane absorption: `has_methane × smoothstep(80 K → 40 K, T_eq) × (1.0 IG, 0.6 GG)`.
 `[TODO - find source for the methane-colour temperature transition and ice-giant factor]`.
 
-6.2.3 Internal temperature `100 K·(M/M_Jup)^0.3·(age/4.6 Gyr)^−0.3·U(0.6, 1.35)`, calibrated on Jupiter
-and Neptune [50, 81]. `[TODO - find source for the giant cooling-law exponents and spread]`.
+6.2.3 Internal temperature `100 K·(M/M_Jup)^0.3·(age/4.6 Gyr)^−0.3·U(0.6, 1.35)`. This is a
+heuristic, not a fit to giant-planet cooling tracks. The Sol exam checks its predicted intrinsic
+flux in W/m² against Solar System energy budgets (§10.2). `[TODO - find source for the giant
+cooling-law exponents and spread]`.
 
 6.2.4 Effective temperature `T_eff = (T_eq⁴ + T_int⁴)^¼` [50].
 
@@ -728,6 +730,14 @@ albedo model. Values come from the [NASA fact sheets][fact] for Mercury, Venus, 
 Neptune and Luna, and from Cassini-era measurements for [Jupiter][jba], [Saturn][sba], [Titan][tba]
 (2017), and [Enceladus][eba]. Io uses [Simonelli et al. (2001)][iba]; Europa, Ganymede and Callisto
 use bolometric values compiled in the [Cassini CIRS final report][cirs].
+
+Open-book giants also receive an **intrinsic heat flux** grade, using `σ T_int⁴` rather than
+`σ T_eff⁴` (which would count reradiated sunlight). This grade uses the central estimate of
+global mean emitted thermal flux minus absorbed solar flux. The reference values in W/m²
+are Jupiter `7.485 ± 0.163` [116] (Cassini, Table 1), Saturn `2.84 ± 0.20` [117] (orbit-averaged
+Cassini analysis), Uranus `0.078 ± 0.018` [118] (orbit-averaged energy budget), and Neptune
+`0.433 ± 0.046` [119] (Voyager). These are checks at Solar System ages, not a basis for inferring
+a universal cooling law. Closed-book draws may not be giants, so they receive no heat grade.
 
 [fact]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/
 [jba]: https://doi.org/10.1038/s41467-018-06107-2

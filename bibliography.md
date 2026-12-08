@@ -314,3 +314,15 @@ otherwise title and venue.
 - **[115] Reid, M. J., Menten, K. M., Brunthaler, A., et al. (2019).** Trigonometric Parallaxes of
   High-mass Star-forming Regions: Our View of the Milky Way. *ApJ* 885, 131.
   [DOI](https://doi.org/10.3847/1538-4357/ab4a11). Used in: `galaxy.py` (Table 2 spiral-arm fits).
+- **[116] Li, L., Jiang, X., West, R. A., et al. (2018).** Less absorbed solar energy and more
+  internal heat for Jupiter. *Nature Communications* 9, 3709.
+  [DOI](https://doi.org/10.1038/s41467-018-06107-2). Used in: Sol exam (Table 1 intrinsic flux).
+- **[117] Wang, X., Li, L., Jiang, X., et al. (2024).** Cassini spacecraft reveals global energy
+  imbalance of Saturn. *Nature Communications* 15, 5045.
+  [DOI](https://doi.org/10.1038/s41467-024-48969-9). Used in: Sol exam (orbit-averaged intrinsic flux).
+- **[118] Wang, X., Li, L., Roman, M., et al. (2025).** Internal Heat Flux and Energy Imbalance
+  of Uranus. *Geophysical Research Letters* 52, e2025GL115660.
+  [DOI](https://doi.org/10.1029/2025GL115660). Used in: Sol exam (global intrinsic flux).
+- **[119] Pearl, J. C. & Conrath, B. J. (1991).** The albedo, effective temperature, and energy
+  balance of Neptune, as determined from Voyager data. *JGR* 96, 18921–18930.
+  [DOI](https://doi.org/10.1029/91JA01087). Used in: Sol exam (Voyager energy budget).

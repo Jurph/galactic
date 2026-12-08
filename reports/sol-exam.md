@@ -3,6 +3,8 @@
 Likeness = share of from-scratch draws a teacher would accept as the body (type on closed book, mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.
 Albedo grades use bolometric Bond albedo, not catalog brightness.
 
+Intrinsic heat flux (W/m²) is graded only for open-book giants, where the giant type is supplied. The reference is emitted heat minus absorbed sunlight; it does not enter the likeness score.
+
 Triton is not examined individually: draws do not condition on a rare, massive capture. Neptune's satellite system is still graded.
 
 | Body | Open book | Closed book | Misses (open book) |
@@ -121,6 +123,7 @@ Triton is not examined individually: draws do not condition on a rare, massive c
 | moon_mass_ratio | 2.07e-04 | 5.28e-05 – 2.66e-04 | 0.82 | ok |
 | massive_rings | False | False 68%, True 32% | 0.69 | ok |
 | retrograde_major_moon | False | False 98%, True 2% | 0.97 | ok |
+| intrinsic_heat_flux_w_m2 | 7.49 | 0.408 – 150 | 0.47 | ok |
 
 ## Saturn — open book (likeness 10%)
 
@@ -140,6 +143,7 @@ Triton is not examined individually: draws do not condition on a rare, massive c
 | moon_mass_ratio | 2.47e-04 | 5.18e-05 – 2.52e-04 | 0.95 | ok |
 | massive_rings | True | False 70%, True 30% | 0.30 | ok |
 | retrograde_major_moon | False | False 82%, True 18% | 0.82 | ok |
+| intrinsic_heat_flux_w_m2 | 2.84 | 0.662 – 151 | 0.29 | ok |
 
 ## Uranus — open book (likeness 18%)
 
@@ -159,6 +163,7 @@ Triton is not examined individually: draws do not condition on a rare, massive c
 | moon_mass_ratio | 1.04e-04 | 3.38e-05 – 2.53e-04 | 0.58 | ok |
 | massive_rings | False | False 92%, True 8% | 0.92 | ok |
 | retrograde_major_moon | False | False 91%, True 9% | 0.91 | ok |
+| intrinsic_heat_flux_w_m2 | 0.078 | 0.019 – 3.65 | 0.27 | ok |
 
 ## Neptune — open book (likeness 16%)
 
@@ -178,6 +183,7 @@ Triton is not examined individually: draws do not condition on a rare, massive c
 | moon_mass_ratio | 2.09e-04 | 3.87e-05 – 2.60e-04 | 0.91 | ok |
 | massive_rings | False | False 95%, True 5% | 0.95 | ok |
 | retrograde_major_moon | True | False 78%, True 22% | 0.23 | edge |
+| intrinsic_heat_flux_w_m2 | 0.433 | 0.0254 – 1.89 | 0.69 | ok |
 
 ## Luna — open book (likeness 28%)
 

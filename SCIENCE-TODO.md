@@ -101,9 +101,9 @@ Solar System anchor; record which it is when citing.
 - We generate methane coloring that switches on between 80 and 40 K, at full strength for ice giants
   and 0.6× for gas giants. We need to know *What is the true observed ratio of methane absorption in
   ice giants to gas giants, by temperature?* [6.2.2]
-- We generate giant internal heat as 100 K·M^0.3·age^−0.3 with a 0.6–1.35× spread. We need to know
-  *What is the true observed ratio of internal to absorbed heat flux in giants, by mass and age?*
-  [6.2.3]
+- The Sol exam benchmarks intrinsic heat flux for the four giant planets. What cooling tracks
+  constrain how intrinsic flux changes with planet mass, age, and composition, and what scatter
+  remains at fixed inputs? [6.2.3]
 - We generate the 1-bar temperature at 1.33 × T_eff and cores of 10–18 M⊕. We need to know *What is the
   true observed ratio of 1-bar temperature to effective temperature, and of core mass to total mass?*
   [6.3.1]

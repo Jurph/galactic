@@ -38,6 +38,10 @@ TEXTBOOK_BOND_ALBEDO = {
     "Titan": 0.265, "Enceladus": 0.76,
 }
 
+# Global mean thermal emission minus absorbed sunlight. Sources: GENERATION §10.2.
+TEXTBOOK_INTRINSIC_FLUX_W_M2 = {"Jupiter": 7.485, "Saturn": 2.84, "Uranus": 0.078, "Neptune": 0.433}
+STEFAN_BOLTZMANN = 5.670374419e-8  # W m⁻² K⁻⁴
+
 # Largest impact basin with relief, as a fraction of the body's diameter. Caloris 1550 km; Mead 270 km;
 # Vredefort ~300 km; Utopia 3300 km (buried, but a basin; Hellas 2300); South Pole–Aitken 2500 km; Io none;
 # Tyre 140 km; Gilgamesh 585 km (older ones are palimpsests); Valhalla's rings 3800 km; Menrva 425 km;
@@ -195,7 +199,7 @@ def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_boo
     def extra(real: Body, bodies: list[Body]) -> list[Grade]:
         textbook = TEXTBOOK_MOON_SYSTEMS[real.name]
         systems = [moon_system(b) for b in bodies]
-        return [
+        grades = [
             grade_numeric("rotation_h", real.spin.rotation_period_hours, [b.spin.rotation_period_hours for b in bodies]),
             grade_numeric("axial_tilt_deg", real.spin.axial_tilt_deg, [b.spin.axial_tilt_deg for b in bodies]),
             grade_numeric("major_moons", textbook.major_moons, [s.major_moons for s in systems]),
@@ -205,6 +209,13 @@ def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_boo
             grade_category("retrograde_major_moon", str(textbook.retrograde_major_moon),
                            [str(s.retrograde_major_moon) for s in systems]),
         ]
+        if not closed_book and (flux := TEXTBOOK_INTRINSIC_FLUX_W_M2.get(real.name)) is not None:
+            generated = []
+            for body in bodies:
+                assert body.giant is not None  # The open-book prior supplies the giant type.
+                generated.append(STEFAN_BOLTZMANN * body.giant.internal_temperature_k**4)
+            grades.append(grade_numeric("intrinsic_heat_flux_w_m2", flux, generated))
+        return grades
 
     return _exam(real, draw, draws, closed_book, extra)
 
@@ -264,6 +275,8 @@ def report(results: list[Result], draws: int) -> str:
              "mass ×2, radius ×1.25, same atmosphere type, and planet temperature ±15%). "
              "Moon temperatures are not graded: the available yardsticks do not measure a common temperature statistic.",
              "Albedo grades use bolometric Bond albedo, not catalog brightness.", "",
+             "Intrinsic heat flux (W/m²) is graded only for open-book giants, where the giant type is supplied. "
+             "The reference is emitted heat minus absorbed sunlight; it does not enter the likeness score.", "",
              "Triton is not examined individually: draws do not condition on a rare, massive capture. "
              "Neptune's satellite system is still graded.", "",
              "| Body | Open book | Closed book | Misses (open book) |", "|---|---|---|---|"]

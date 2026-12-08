@@ -123,8 +123,9 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 - **Absolute tidal-locking thresholds and dissipation [4.9.1]** → `body.spin.tidal_lock` (22 downstream)
   - unsupported: «Q/k₂ log-uniform 10²–10⁵; `P_sync=1−exp(-t_age/t_sync)`» (1.3, best Barnes 2017)
 
-- **Internal/absorbed heat [6.2.3]** → `giant.internal_temperature` (21 downstream)
-  - partial: «Mature `Fint/Fabs` candidate .02–.3» (2.0, best Wang et al. 2025)
+- **Giant cooling law [6.2.3]** → `giant.internal_temperature` (21 downstream)
+  - The Sol exam benchmarks intrinsic flux in W/m² for all four Solar System giants. Their
+    nearly common age cannot calibrate the age exponent.
   - unsupported: «use age evolution and 0.3–3× scatter rather than .6–1.35 multiplier» (1.1, best Guillot 1999)
 
 - **Regular moons: count/spacing/mass [7.1.3]** → `satellite.native_budget` (21 downstream)
