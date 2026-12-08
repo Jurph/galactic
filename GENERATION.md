@@ -78,8 +78,9 @@ A row whose version differs from the running code is regenerated on request (`se
 `s = hypot(R, z_kpc/q)` and `f(s) = exp(−(s/r_cut)²)/(1 + s/r_core)^α`.
 The central bulge-to-disk density ratio `weight` comes from the adopted mass ratio, the disk
 volume factor `4πh_R²h_z` (kpc units), and the bulge volume factor `4πq ∫ s² f(s) ds`.
-The stellar profile is `D + B`; sector counts normalize it at the Sun. Galaxy View uses the same
-stellar profile on its selected horizontal slice, with illustrative colours, dust, and glow.
+The stellar profile is `D + B`; sector counts normalize it at the Sun. Galaxy View integrates the
+same stellar density along orthographic sightlines through the disk and bulge. The colours, dust
+and glow are illustrative.
 
 1.2.2 Arm proximity: logarithmic spirals. Arm angle at R is `ln(max(R, 0.5)/R_ref)/tan(pitch) + phase`;
 the angular offset to the nearest of the evenly spaced arms is wrapped modulo `2π/count`; perpendicular
