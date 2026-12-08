@@ -300,6 +300,8 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   systems are reloaded from SQLite on return; they are not an ephemeral search-results list.
 - **System Browser**, **View system** and **Sandbox** links preserve the current system and body,
   including standalone catalog examples; a moon's system link focuses its parent planet.
+- The System Browser and rendering sandbox share seamless GIF export. The browser can optionally
+  overlay the system's catalog/procedural name, or its given name when one has been assigned.
 - The sandbox library sorts by **Variety / Habitable worlds / Total bodies / Name / Star class**.
   Variety counts distinct planet/moon types; body counts exclude stars and belt placeholders.
   Feature checkboxes require every selected feature, and an excluded current system stays
