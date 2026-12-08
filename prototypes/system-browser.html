@@ -42,6 +42,10 @@
   #links { display:flex; gap:14px; }
   #hero { display:grid; grid-template-columns:minmax(320px, 640px) minmax(320px, 1fr); gap:16px; align-items:start; }
   #heroCanvas { width:100%; aspect-ratio:4/3; image-rendering:pixelated; border:1px solid var(--line); background:#000; display:block; }
+  #heroVisual { min-width:0; }
+  #gifControls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  #gifControls select { width:auto; }
+  #gifControls label { display:inline-flex; align-items:center; gap:4px; margin:0; }
   #brief { min-width:0; }
   #brief h3:first-child { margin-top:0; color:#fff; }
   #brief table { border-collapse:collapse; width:100%; }
@@ -119,11 +123,15 @@
   <div id="systemSummary"></div>
   <div id="status" role="status" aria-live="polite"></div>
   <section id="worlds" aria-label="Worlds in this system"></section>
-  <section id="hero"><canvas id="heroCanvas" width="640" height="480" aria-label="Selected world"></canvas><div id="brief"></div></section>
+  <section id="hero"><div id="heroVisual"><canvas id="heroCanvas" width="640" height="480" aria-label="Selected world"></canvas>
+    <div id="gifControls"><select id="gifSize" aria-label="GIF size"></select><button id="exportGif" type="button">Export GIF</button>
+      <label><input id="gifSystemName" type="checkbox"> Include system name</label></div></div><div id="brief"></div></section>
 </main>
 
 <script src="bodies.js"></script>
+<script src="vendor/gifenc.iife.js"></script>
 <script src="render-core.js"></script>
+<script src="gif-export.js"></script>
 <script src="system-brief.js"></script>
 <script>
 'use strict';
@@ -137,6 +145,10 @@ const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
 let library = [], current = null, currentSystem = null, bodies = [], selected = 0, cards = [], tileQueue = [];
 let mode = 'systems', finderSerial = 0, finder = { gravity: true, value: 1, tolerance: 15, atmosphere: '', water: '' };
 let selectionSerial = 0, simHours = 0, lastFrame = performance.now();
+let gifSize = 0, gifJob = null;
+$('gifSize').innerHTML = GIF_EXPORT_SIZES.map((size, index) => `<option value="${index}">${size.label}</option>`).join('');
+$('gifSize').onchange = event => { gifSize = +event.target.value; };
+$('exportGif').onclick = () => { if (gifJob) gifJob.cancelled = true; else exportSelectedGif(); };
 
 // ---------------------------------------------------------------------------- resizable panel
 const resizer = $('resizer');
@@ -404,6 +416,39 @@ function selectBody(i) {
   $('viewSystem').href = 'system-view.html?' + params;
   $('openSandbox').href = 'planet-sandbox-v2.html?' + params;
   history.replaceState(null, '', location.pathname + '?' + params);
+  updateGifControls();
+}
+
+function updateGifControls() {
+  const body = bodies[selected], busy = !!gifJob, button = $('exportGif');
+  button.textContent = busy ? 'Cancel GIF' : 'Export GIF';
+  button.disabled = !busy && (!body || body.kind === 'star');
+  button.title = !busy && body?.kind === 'star' ? 'Stars are drawn without rotation: nothing would move.' : '';
+  $('gifSize').disabled = busy;
+  $('gifSystemName').disabled = busy;
+}
+
+async function exportSelectedGif() {
+  const body = bodies[selected];
+  if (!body || body.kind === 'star') return;
+  const job = gifJob = { cancelled: false }, caption = $('gifSystemName').checked ? systemLabel() : '';
+  updateGifControls();
+  try {
+    const result = await encodeBodyGif({
+      body, sizeIndex: gifSize, K: knobs, startHours: simHours, caption,
+      cancelled: () => job.cancelled,
+      onProgress: (stage, current, total) => { $('status').textContent = `GIF ${bodyLabel(body)}: ${stage} ${current}/${total}`; },
+    });
+    if (!result) return;
+    const filename = downloadBodyGif(body, result);
+    $('status').textContent = `GIF ${filename}: ${result.frames} frames, ${result.colors} colors, ${(result.bytes.length / 1048576).toFixed(2)} MB`
+      + (result.mode === 'orbit' ? ' (star-locked: the camera circles the body)' : '');
+  } catch (error) {
+    $('err').textContent = `Cannot export GIF: ${error.message}`;
+  } finally {
+    if (job.cancelled) $('status').textContent = `GIF ${bodyLabel(body)}: cancelled`;
+    gifJob = null; updateGifControls();
+  }
 }
 
 // ---------------------------------------------------------------------------- naming
@@ -454,19 +499,21 @@ function frame(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
   simHours += dt * knobs.timeScale;
   const b = bodies[selected];
-  if (b) {
-    const h = knobs.heroRes, w = Math.round(h * 4 / 3), canvas = $('heroCanvas');
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    renderBody(b, w, h, { bg: 1, hours: simHours });
-    heroCtx.drawImage(glc, 0, 0);
-  }
-  const t0 = performance.now(), tile = knobs.tileRes;
-  if (!tileQueue.length) tileQueue = bodies.map((_, i) => i);
-  while (tileQueue.length && performance.now() - t0 < 12) {
-    const i = tileQueue.shift(), c = cards[i]; if (!c) continue;
-    if (c.canvas.width !== tile) { c.canvas.width = tile; c.canvas.height = tile; }
-    renderBody(bodies[i], tile, tile, { bg: 0, hours: simHours });
-    c.ctx.drawImage(glc, 0, 0);
+  if (!gifJob) {
+    if (b) {
+      const h = knobs.heroRes, w = Math.round(h * 4 / 3), canvas = $('heroCanvas');
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      renderBody(b, w, h, { bg: 1, hours: simHours });
+      heroCtx.drawImage(glc, 0, 0);
+    }
+    const t0 = performance.now(), tile = knobs.tileRes;
+    if (!tileQueue.length) tileQueue = bodies.map((_, i) => i);
+    while (tileQueue.length && performance.now() - t0 < 12) {
+      const i = tileQueue.shift(), c = cards[i]; if (!c) continue;
+      if (c.canvas.width !== tile) { c.canvas.width = tile; c.canvas.height = tile; }
+      renderBody(bodies[i], tile, tile, { bg: 0, hours: simHours });
+      c.ctx.drawImage(glc, 0, 0);
+    }
   }
   requestAnimationFrame(frame);
 }
