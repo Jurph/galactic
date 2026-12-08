@@ -16,5 +16,16 @@
     if (captioned[i + 1] > captioned[i] * 1.25 && captioned[i + 1] > captioned[i + 2] * 1.1) greenPixels++;
   }
   if (greenPixels < 20) throw Error('System-name caption is not rendered in terminal green');
-  return { systemName: systemLabel(), greenPixels, controlsTop: controlBox.top, imageBottom: imageBox.bottom };
+
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {};
+  let filename;
+  try {
+    filename = downloadBodyGif({ name: 'GX 829-3+1-55 d', display_name: 'Bodai', view_seed: 0x0d2506b0 },
+      { bytes: new Uint8Array(1), seconds: 10, width: 640, height: 480 });
+  } finally {
+    HTMLAnchorElement.prototype.click = click;
+  }
+  if (filename !== 'Bodai-0d2506b0-10s-640x480.gif') throw Error(`GIF filename ignores the given name: ${filename}`);
+  return { systemName: systemLabel(), greenPixels, filename, controlsTop: controlBox.top, imageBottom: imageBox.bottom };
 })();

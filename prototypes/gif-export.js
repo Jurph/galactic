@@ -111,7 +111,7 @@ async function encodeBodyGif({ body, sizeIndex = 0, K, debug = 0, startHours = 0
 function downloadBodyGif(body, result) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([result.bytes], { type: 'image/gif' }));
-  link.download = `${body.name.replace(/[^\w-]+/g, '_')}-${(body.view_seed >>> 0).toString(16).padStart(8, '0')}-${result.seconds}s-${result.width}x${result.height}.gif`;
+  link.download = `${bodyLabel(body).replace(/[^\p{L}\p{N}_-]+/gu, '_')}-${(body.view_seed >>> 0).toString(16).padStart(8, '0')}-${result.seconds}s-${result.width}x${result.height}.gif`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   return link.download;
