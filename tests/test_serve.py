@@ -265,6 +265,44 @@ def test_refresher_waits_for_idle_then_refreshes(monkeypatch, isolated_atlas, te
         _close(server)
 
 
+def test_refresher_retires_unbuildable_stars_and_skips_failures(monkeypatch, isolated_atlas, template):
+    records = {code: StarRecord(code, (0, 0, 0), 1.0, 0, 0, 1, 4, 0, i)
+               for i, code in enumerate(("test-a-retired", "test-b-fails", "test-c-good"))}
+    atlas = serve.Atlas()
+    for record in records.values():
+        atlas.store_model(record, template)
+    atlas.db.execute("UPDATE systems SET model_version=NULL")
+    atlas.db.commit()
+    atlas.db.close()
+    def lookup(code):
+        if code == "test-a-retired":
+            raise ValueError("left the main sequence")
+        return records[code]
+    calls = []
+    def generate(record):
+        if record.code == "test-b-fails":
+            raise RuntimeError("generator bug")
+        calls.append(record.code)
+        return template
+    monkeypatch.setattr(serve, "star_by_code", lookup)
+    monkeypatch.setattr(serve, "generate_system_for", generate)
+    server = GalaxyServer(1)
+    server._last_request = time.monotonic() - 4
+    try:
+        deadline = time.monotonic() + 5
+        while not calls and time.monotonic() < deadline:
+            time.sleep(0.1)
+        time.sleep(1.5)  # another pass must not retry the failed star or rebuild the good one
+        assert calls == ["test-c-good"]
+        with serve.Atlas() as refreshed:
+            state = {code: (model is not None, version) for code, model, version in refreshed.db.execute(
+                "SELECT code, model, model_version FROM systems")}
+        assert state == {"test-a-retired": (False, MODEL_VERSION), "test-b-fails": (True, None),
+                         "test-c-good": (True, MODEL_VERSION)}
+    finally:
+        _close(server)
+
+
 def test_given_names_reach_every_listing(isolated_atlas):
     record = _record(has_planets=True)
     server = GalaxyServer(1, no_refresh=True)

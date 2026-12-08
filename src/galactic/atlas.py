@@ -187,20 +187,21 @@ def default_path(spec: GalaxySpec = MILKY_WAY) -> Path:
     return DATA_DIR / f"atlas-{slug}-{spec.seed}.sqlite"
 
 
+def model_inputs() -> list[Path]:
+    """Files whose bytes determine generated physical models: generator code, occurrence grids and
+    catalog tables."""
+    package = Path(__file__).parent
+    code = ("generate.py", "procgen.py", "atmospheres.py", "bombardment.py", "climate.py",
+            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py")
+    return ([package / name for name in code] + [GRID_DIR / name for name in GRID_FILES]
+            + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv")])
+
+
 def model_version() -> str:
-    """Hash generator code and the catalog inputs that determine generated physical models."""
+    """Hash the model inputs; any change makes every stored system stale."""
     digest = hashlib.sha1()
-    dependencies = (
-        "generate.py", "procgen.py", "atmospheres.py", "bombardment.py", "climate.py",
-        "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py",
-        "population.py",
-    )
-    for name in dependencies:
-        digest.update((Path(__file__).parent / name).read_bytes())
-    for name in GRID_FILES:
-        digest.update((GRID_DIR / name).read_bytes())
-    for name in ("real-stars.csv", "real-planets.csv"):
-        digest.update((DATA_DIR / name).read_bytes())
+    for path in model_inputs():
+        digest.update(path.read_bytes())
     return digest.hexdigest()[:16]
 
 
