@@ -251,7 +251,7 @@ function interpret(b, K, hours, cloudHours = hours) {
   U.uProfileAxis = cl.profile_axis === 'latitude' ? 0 : 1;
   U.uFreeze = CONSTANTS.water_freeze_k; U.uLavaK = CONSTANTS.rock_solidus_k; U.uLavaGlow = K.lavaGlow;
   U.uIceLine = cl.ice_cover_fraction > 0 && cl.ice_line_k != null ? cl.ice_line_k : 0;
-  U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.water_boiling_point_k ? 1 : 0;
+  U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.ocean_fraction > 0 ? 1 : 0;
   U.uHasWater = b.composition.water_coverage > 0.01 ? 1 : 0;
   U.uSnowLand = U.uIceLine > 0 ? 1 : 0;
   U.uCo2Frost = cl.co2_frost_point_k || 0;
@@ -999,10 +999,13 @@ function applyNames(systemName, names) {
     b.display_name = n ? n.name : b.name; b.name_source = n ? n.source : 'default';
   }
 }
+function systemCodeFor(systemName) {
+  return systems.find(system => system.name === systemName)?.code || systemName;
+}
 // Fetch a system's names from the local server; a no-op when the page is opened as a file.
 async function loadNames(systemName) {
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
-  const response = await fetch('/api/names/' + encodeURIComponent(systemName));
+  const response = await fetch('/api/names/' + encodeURIComponent(systemCodeFor(systemName)));
   const data = await response.json();
   if (!response.ok) throw Error(data.error || response.statusText);
   applyNames(systemName, data.names);
@@ -1011,7 +1014,7 @@ async function loadNames(systemName) {
 // Give a body a name (empty clears it). setChildren names its planets/moons after it (Huabian I, …);
 // overwriteChildren also replaces names they already have.
 async function saveName(systemName, bodyName, name, { setChildren = true, overwriteChildren = false } = {}) {
-  const response = await fetch('/api/names/' + encodeURIComponent(systemName), {
+  const response = await fetch('/api/names/' + encodeURIComponent(systemCodeFor(systemName)), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ body: bodyName, name, set_children: setChildren, overwrite_children: overwriteChildren }),
   });

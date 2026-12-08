@@ -329,14 +329,17 @@ function cardLines(b) {
       pad('LUMINOSITY', `${num(b.luminosity_solar)} SOL`), pad('MASS', `${num(b.mass_kg / 1.989e30)} SOL`), pad('RADIUS', `${num(b.radius_km / 695700)} SOL`),
       pad('SYSTEM AGE', `${num(system.age_years / 1e9, 1)} GYR`), pad('PLANETS', `${planets.length}${belts.length ? ` + ${belts.length} BELT` : ''}`)];
   }
+  const retrograde = b.spin.axial_tilt_deg > 90;
   const day = b.spin.tidal_lock !== 'none' ? `LOCKED TO ${b.spin.tidal_lock === 'star' ? 'STAR' : 'PARENT'}`
-    : `${num(Math.abs(b.spin.rotation_period_hours), 1)} H${b.spin.rotation_period_hours < 0 ? ' (RETROGRADE)' : ''}`;
+    : `${num(b.spin.rotation_period_hours, 1)} H${retrograde ? ' (RETROGRADE)' : ''}`;
   const year = b.kind === 'moon' ? `${num(b.orbit.period_days, 1)} D AROUND ${nameOf(system.name, b.parent).toUpperCase()}` : b.orbit.period_days > 730 ? `${num(b.orbit.period_days / 365.25, 1)} YR` : `${num(b.orbit.period_days, 1)} D`;
   const t = b.climate.surface_temperature_k;
   const lines = [`> ${bodyLabel(b).toUpperCase()}`, '',
     pad('CLASS', b.kind === 'moon' ? (MOON_NAMES[b.type_code] || b.type_code) : (TYPE_NAMES[b.type_code] || b.type_code)),
     pad('MASS', `${num(b.mass_kg / 5.972e24, 3)} EARTH`), pad('RADIUS', `${Math.round(b.radius_km)} KM`),
-    pad('GRAVITY', `${num(b.surface_gravity_m_s2 / 9.81)} G`), pad('DAY', day), pad(b.kind === 'moon' ? 'ORBIT' : 'YEAR', year),
+    pad('GRAVITY', `${num(b.surface_gravity_m_s2 / 9.81)} G`), pad('DAY', day),
+    pad('AXIAL TILT', `${num(b.spin.axial_tilt_deg, 1)} DEG${retrograde ? ' (RETROGRADE)' : ''}`),
+    pad(b.kind === 'moon' ? 'ORBIT' : 'YEAR', year),
     pad('SURFACE TEMP', `${Math.round(t)} K / ${Math.round(t - 273.15)} C`),
     pad('ATMOSPHERE', b.atmosphere.kind === 'NONE' ? 'NONE' : `${b.atmosphere.kind.replace('_', '/')} ${num(b.atmosphere.surface_pressure_bar)} BAR`)];
   if (b.kind === 'planet') lines.push(pad('MOONS', String((planets.find(p => p.name === b.name) || { moonList: [] }).moonList.length)));
@@ -469,6 +472,7 @@ whenProgramReady(async () => {
       const response = await fetch('/api/system/' + encodeURIComponent(code));
       const data = await response.json();
       if (!response.ok) throw Error(data.error || response.statusText);
+      data.code = code;
       addSystem(data);
       name = data.name;
       fillSystemSelect();

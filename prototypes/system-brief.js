@@ -42,24 +42,30 @@ function compactDuration(value, unit) {
   const rounded = Math.abs(value) < 10 ? Number(value.toFixed(2)) : Math.round(value);
   return `${rounded}-${unit}`;
 }
+function spinObliquity(b) {
+  const axial = Math.abs(b.spin.axial_tilt_deg);
+  const seasonal = Math.min(axial, 180 - axial);
+  return { axial, seasonal, retrograde: axial > 90 };
+}
 function solarDay(b, parent) {
-  const sidereal = b.spin.rotation_period_hours;
+  const sidereal = Math.abs(b.spin.rotation_period_hours);
   const orbitDays = b.kind === 'moon' ? parent?.orbit?.period_days : b.orbit?.period_days;
   const orbitHours = orbitDays * 24;
-  const frequency = orbitHours && sidereal ? Math.abs(1 / sidereal - 1 / orbitHours) : 0;
+  const { retrograde } = spinObliquity(b);
+  const spinFrequency = sidereal ? (retrograde ? -1 : 1) / sidereal : 0;
+  const frequency = orbitHours && sidereal ? Math.abs(spinFrequency - 1 / orbitHours) : 0;
   const solarHours = frequency ? 1 / frequency : Infinity;
   const solar = solarHours < 48 ? compactDuration(solarHours, 'hour') : compactDuration(solarHours / 24, 'day');
-  const siderealHours = Math.abs(sidereal);
-  const rotation = siderealHours < 48 ? compactDuration(siderealHours, 'hour') : compactDuration(siderealHours / 24, 'day');
-  return `${solar} solar day · ${rotation} ${sidereal < 0 ? 'retrograde ' : ''}rotation`;
+  const rotation = sidereal < 48 ? compactDuration(sidereal, 'hour') : compactDuration(sidereal / 24, 'day');
+  return `${solar} solar day · ${rotation} ${retrograde ? 'retrograde ' : ''}rotation`;
 }
 function seasons(b, parent) {
   if (b.spin.tidal_lock === 'star') return 'Fixed day and night sides';
-  const tilt = Math.abs(b.spin.axial_tilt_deg);
-  const tiltText = tilt < 5 ? 'Negligible axial tilt' : tilt > 30 ? 'Strong axial tilt' : 'Mild axial tilt';
+  const { seasonal } = spinObliquity(b);
+  const tiltText = seasonal < 5 ? 'Negligible seasonal tilt' : seasonal > 30 ? 'Strong seasonal tilt' : 'Mild seasonal tilt';
   const orbit = b.kind === 'moon' ? parent?.orbit : b.orbit;
   const year = orbit?.period_days;
-  let text = `${tiltText}, ${compactDuration(year, 'day')} year`;
+  let text = `${tiltText} (${briefNumber(seasonal)}°), ${compactDuration(year, 'day')} year`;
   if (orbit?.eccentricity > 0.05) {
     const swing = (1 + orbit.eccentricity) ** 2 / (1 - orbit.eccentricity) ** 2;
     text += `, ${briefNumber(swing)}× insolation swing`;
@@ -95,6 +101,7 @@ function systemBrief(b, system) {
   const starName = nameOf(b.system, b.starObj?.name || system?.star?.name) || 'the star';
   const parentName = b.parent ? nameOf(b.system, b.parent) : null;
   const lockedName = b.spin.tidal_lock === 'star' ? starName : parentName;
+  const spin = spinObliquity(b);
   let html = briefSection(bodyType(b), [
     ['Life', s?.biosphere ? 'Biosphere' : c.ocean_fraction > 0.01 ? 'Liquid surface water, no biosphere' : 'No biosphere'],
     ['Landing', b.type_code === 'AB' ? 'Scattered small bodies' : b.giant ? 'No solid landing surface' :
@@ -131,10 +138,11 @@ function systemBrief(b, system) {
     ['Radius', km(b.radius_km)],
     ['Gravity', `${briefNumber(b.surface_gravity_m_s2)} m/s² (${earthRatio(b.surface_gravity_m_s2 / STANDARD_GRAVITY)}g)`],
     ['Escape speed', `${briefNumber(b.escape_velocity_km_s)} km/s`],
+    ['Axial tilt', `${briefNumber(spin.axial)}° · ${spin.retrograde ? `retrograde (${briefNumber(spin.seasonal)}° seasonal tilt)` : 'prograde'}`],
     ['Orbit', `${briefNumber(b.heliocentric_distance_au)} AU from ${starName}${b.parent ? ` · ${km(b.orbit.semi_major_axis_km)} from ${parentName}` : ''}`],
   ]);
   if (s) html += briefSection('Surface survey', [
-    ['Materials', Object.entries(s.materials).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k.replaceAll('_', ' ')} ${percent(v)}`).join(' · ')],
+    ['Materials', Object.entries(s.materials).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k === 'sulfur' ? 'sulfur deposits' : k.replaceAll('_', ' ')} ${percent(v)}`).join(' · ')],
     ['Cratering', craterAbundance(s.crater_density)],
     basinSummary(s.basins) ? ['Large basins', basinSummary(s.basins)] : null,
     ['Surface renewal', s.resurfacing > 0.5 ? 'Active resurfacing' : s.resurfacing > 0.1 ? 'Some resurfacing' : 'Ancient, stable surface'],

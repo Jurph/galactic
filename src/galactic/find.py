@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -21,28 +20,26 @@ from pathlib import Path
 from .atlas import PRESETS, Atlas, Match, find
 from .export import to_js
 from .generate import generate_system_for
-from .stars import StarRecord, sector_stars
+from .stars import ReplacedStar, StarLike, star_by_key
 
 LY_PER_PC = 3.26156
-CODE = re.compile(r"GX (-?\d+)([+-]\d+)([+-]\d+)-(\d+)$")
 
 
-def star_by_code(code: str) -> StarRecord:
-    m = CODE.match(code.strip())
-    if not m:
-        raise SystemExit(f"not a star code: {code!r} (expected like 'GX 828+0+2-17')")
-    ix, iy, iz, k = (int(g) for g in m.groups())
-    stars = sector_stars((ix, iy, iz))
-    if k >= len(stars):
-        raise SystemExit(f"{code}: sector holds only {len(stars)} stars")
-    return stars[k]
+def star_by_code(code: str) -> StarLike:
+    try:
+        return star_by_key(code)
+    except (ValueError, IndexError) as error:
+        raise SystemExit(str(error)) from error
 
 
 def parse_near(text: str | None) -> tuple[float, float, float] | None:
     if not text or text.lower() == "sol":
         return None
-    if text.startswith("GX"):
-        r = star_by_code(text)
+    if "," not in text:
+        try:
+            r = star_by_code(text)
+        except ReplacedStar as error:
+            r = error.replacement
         return (r.x_pc, r.y_pc, r.z_pc)
     x, y, z = (float(v) for v in text.split(","))
     return (x, y, z)
@@ -50,7 +47,8 @@ def parse_near(text: str | None) -> tuple[float, float, float] | None:
 
 def describe(match: Match, rank: int, ranked: bool) -> str:
     r, star = match.record, match.record.star()
-    head = (f"{rank:>2}. {r.code:<22} {match.distance_pc:6.1f} pc ({match.distance_pc * LY_PER_PC:5.0f} ly)  "
+    label = r.code if r.display_name == r.code else f"{r.display_name} [{r.code}]"
+    head = (f"{rank:>2}. {label:<36} {match.distance_pc:6.1f} pc ({match.distance_pc * LY_PER_PC:5.0f} ly)  "
             f"{star.spectral_class} {star.temperature_k:5.0f} K, {r.age_gyr:4.1f} Gyr, [Fe/H] {r.metallicity_dex:+.2f}"
             + (f"  surprise {match.score:5.1f}" if ranked else ""))
     lines = [head]

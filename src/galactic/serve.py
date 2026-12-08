@@ -39,7 +39,7 @@ from .catalog import load_catalog
 from .find import star_by_code
 from .galaxy import MILKY_WAY, arm_paths, gas_portrait, stellar_density
 from .generate import generate_system_for
-from .stars import sun_position_pc
+from .stars import ReplacedStar, sun_position_pc
 
 PROTOTYPES = Path(__file__).resolve().parents[2] / "prototypes"
 MAX_STAR_RADIUS_PC = 40.0
@@ -105,6 +105,9 @@ class GalaxyServer:
                     system = generate_system_for(record)
                     atlas.store_model(record, system)
                     atlas.db.commit()
+                except ReplacedStar as error:
+                    atlas.mark_replaced(code, error.replacement.code)
+                    atlas.db.commit()
                 except (ValueError, IndexError, SystemExit):
                     continue
 
@@ -131,9 +134,10 @@ class GalaxyServer:
         for _, stars in nearby_sectors(center, radius, MILKY_WAY):
             for _, r in stars:
                 star = r.star()
-                rows.append({"code": r.code, "x": r.x_pc, "y": r.y_pc, "z": r.z_pc, "class": star.spectral_class,
-                             "teff": round(star.temperature_k), "lum": star.luminosity_solar, "mass": r.mass_solar,
-                             "age": r.age_gyr, "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
+                rows.append({"code": r.code, "name": r.display_name, "x": r.x_pc, "y": r.y_pc, "z": r.z_pc,
+                             "class": star.spectral_class, "teff": round(star.temperature_k),
+                             "lum": star.luminosity_solar, "mass": r.mass_solar, "age": r.age_gyr,
+                             "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
         with self._atlas() as atlas:
             given = atlas.star_names([row["code"] for row in rows])
             for row in rows:
@@ -151,10 +155,17 @@ class GalaxyServer:
         if code == "Sol":
             return deepcopy(_catalog()["Sol System"])
         with self._db_lock, self._atlas() as atlas:
+            if replacement := atlas.replacement(code):
+                code = replacement
             cached = atlas.model(code)
             if cached is not None and not atlas.is_stale(code):
                 return cached
-            record = star_by_code(code)
+            try:
+                record = star_by_code(code)
+            except ReplacedStar as error:
+                atlas.mark_replaced(code, error.replacement.code)
+                code, record = error.replacement.code, error.replacement
+            code = record.code
             system = generate_system_for(record)
             atlas.store_model(record, system)
             atlas.db.commit()
@@ -216,11 +227,16 @@ class GalaxyServer:
         return {"bodies": result, "total": total}
 
     def _named_system(self, key):
-        """Canonical names key and model payload: catalog systems by name ('Sol' is short for
-        'Sol System'), everything else by star code."""
+        """Canonical names key and model payload for catalog systems and star aliases."""
         key = "Sol System" if key == "Sol" else key
         catalog = _catalog()
-        return key, (deepcopy(catalog[key]) if key in catalog else self.system(key))
+        if key in catalog:
+            return key, deepcopy(catalog[key])
+        try:
+            record = star_by_code(key)
+        except ReplacedStar as error:
+            record = error.replacement
+        return record.code, self.system(record.code)
 
     def names(self, key):
         key, system = self._named_system(key)
@@ -242,11 +258,17 @@ class GalaxyServer:
                                     source=payload.get("source", "user"), **flags)
 
     def star_names(self):
-        """Given names of named stars, by system key, for system pickers. Unnamed stars are absent."""
+        """Catalog and given star names, by system key, for system pickers."""
         stars = {key: system["star"]["name"] for key, system in _catalog().items()}
         with self._atlas() as atlas:
+            system_stars = dict(atlas.db.execute(
+                "SELECT code, COALESCE(name, code) FROM systems WHERE model IS NOT NULL"
+            ))
+            stars.update(system_stars)
+            names = {code: name for code, name in system_stars.items() if name != code}
             rows = atlas.db.execute("SELECT system_code, body, name FROM names").fetchall()
-        return {"names": {code: name for code, body, name in rows if body == stars.get(code, code)}}
+        names.update({code: name for code, body, name in rows if body == stars.get(code, code)})
+        return {"names": names}
 
     def systems(self):
         with self._atlas() as atlas:
@@ -290,7 +312,8 @@ class GalaxyServer:
     def _row(record, bodies, distance):
         star = record.star()
         return {
-            "code": record.code, "x": record.x_pc, "y": record.y_pc, "z": record.z_pc,
+            "code": record.code, "name": record.display_name,
+            "x": record.x_pc, "y": record.y_pc, "z": record.z_pc,
             "distance_pc": distance, "class": star.spectral_class, "teff": round(star.temperature_k),
             "age": record.age_gyr, "mass": record.mass_solar, "feh": record.metallicity_dex,
             "explored": True, "bodies": [asdict(b) for b in bodies[:3]],

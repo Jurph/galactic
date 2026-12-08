@@ -8,7 +8,7 @@
  #legend{margin-top:10px;color:var(--muted);line-height:1.7}#legend span{display:block}#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
  #tip{position:absolute;max-width:270px;padding:5px 8px;background:#101f25;border:1px solid var(--line);color:var(--fg);pointer-events:none;white-space:normal;overflow-wrap:anywhere;z-index:3}
 </style>
-<aside><h1>GALACTIC</h1><small>GALAXY CHART · DRAFT</small><p>A place first. A star when you get closer.</p>
+<aside><h1>GALACTIC</h1><div><small>GALAXY CHART · DRAFT</small></div>
 <button id="home">Galactic centre</button> <button id="sol">Near Sol</button>
 <div id="pivot" aria-live="polite">Pivot: Galactic centre</div>
 <div id="pivotActions"><button id="recenter" disabled>Recenter on selected star</button> <button id="clearPivot">Clear centre</button></div>
@@ -20,8 +20,8 @@
 <label>Worlds <select id="preset"><option value="interesting" selected>Notable features</option><option>earth-like</option><option>habitable</option><option>magma</option><option>ringed-giant</option><option>triton</option><option>oxygen-desert</option></select></label>
 <label>Within <input id="radius" type="number" value="10" min="1" max="100"> pc</label>
 <button id="search">Explore nearby</button><p id="searchNote" role="note"></p><p id="status" role="status">Connecting to local generator…</p><div id="legend"><strong>Highlights</strong><span><i style="background:#8de8c1"></i>liquid water (not life)</span><span><i style="background:#d9a6ff"></i>rings</span><span><i style="background:#ffbd67"></i>molten</span><span><i style="background:#ff7f9f"></i>capture / unusual moon</span><span><i style="background:#a8c7ff"></i>abiotic oxygen</span></div><div id="card">Select a star to inspect it.</div>
-<p>Wheel: zoom around the named pivot<br>Drag: orbit / tilt<br>Shift-drag: pan in the screen plane<br>Click empty space: set pivot at its current height<br>Double-click: dive closer</p><p>Dots: physical star colour; size exaggerated. Highlighted dots explain their reason on hover/click. Sol is a catalog landmark, not a procedural replacement.</p></aside>
-<main id="stage"><canvas id="portrait"></canvas><canvas id="points"></canvas><div id="hint">ILLUSTRATIVE DENSITY PORTRAIT · NOT INDIVIDUAL STARS</div><div id="hud"></div><div id="tip" hidden></div></main>
+<p>Wheel: zoom around the named pivot<br>Drag: orbit / tilt<br>Shift-drag: pan in the screen plane<br>Click empty space: set pivot at its current height<br>Double-click: dive closer</p><p>Star colours are physical; dot sizes are exaggerated. Hover or select a highlight for details. Sol is the catalog landmark.</p></aside>
+<main id="stage"><canvas id="portrait"></canvas><canvas id="points"></canvas><div id="hint">GALAXY OVERVIEW · DOUBLE-CLICK TO ZOOM</div><div id="hud"></div><div id="tip" hidden></div></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), stage=$('stage'), canvas=$('portrait'), overlay=$('points'), ctx=overlay.getContext('2d'), tip=$('tip');
@@ -72,8 +72,7 @@ function restoreState(){
 function updateControls(){
  $('search').disabled=!sun||(!active&&exhausted);
  $('search').textContent=active?'Stop':exhausted?'Area explored':cursor?'Explore more':'Explore nearby';
- $('searchNote').textContent='Bright dots are saved matches; click one to visit. Each pass adds up to 16 new systems or runs about 8 seconds, then pauses.'
-  +($('preset').value==='interesting'?' Notable features: liquid water (not life), captures, retrograde orbits, rings, lava and abiotic oxygen.':'');
+ $('searchNote').textContent='Saved matches appear as bright dots. Each scan adds up to 16 systems or stops after 8 seconds.';
 }
 function setPivot(name){pivotName=name;$('pivot').textContent='Pivot: '+name;dirty=true;}
 function mergeHits(matches,animate){
@@ -92,7 +91,7 @@ async function loadDiscoveries(){
   const data=await api('discoveries?'+new URLSearchParams(s));
   if(serial!==discoveryRequest||key!==scopeKey())return;
   mergeHits(data.matches,false);
-  if(!active)$('status').textContent=hits.length?'Saved matches are lit on the chart.':'No saved matches here yet. Explore nearby to discover some.';
+  if(!active)$('status').textContent=hits.length?`${hits.length} saved matches.`:'No saved matches.';
  }catch(error){if(serial===discoveryRequest)$('status').textContent=`Cannot load discoveries: ${error.message}`;}
 }
 function deleteJob(id,keepalive=false){return api('jobs/'+encodeURIComponent(id),{method:'DELETE',keepalive});}
@@ -339,7 +338,7 @@ function paint(){
  marker({code:'Sol',x:sun[0],y:sun[1],z:sun[2]},'SOL','#a6f4ce');
  for(const hit of hits)marker(hit,'',markerColor(hit));
  if(selected&&selected.code!=='Sol')marker(selected,selected.code,'#ffffff');
- $('hint').textContent=span>100?'3D DENSITY PORTRAIT · CLICK A PLACE, THEN ZOOM':'SEEDED STARS · ONLY THE LOADED SPHERE IS PLOTTED';
+ $('hint').textContent=span>100?'GALAXY OVERVIEW · DOUBLE-CLICK TO ZOOM':'SEEDED STARS';
  $('hud').textContent=`${span>=1000?(span/1000).toFixed(1)+' kpc':span.toFixed(1)+' pc'} across · ${span>1000?'Galaxy':span>100?'Region':'Neighbourhood'}\nPivot: ${pivotName} · ${center.map(v=>v.toFixed(1)).join(', ')} pc · tilt ${Math.round(tilt*180/Math.PI)}°`;
 }
 function frame(){

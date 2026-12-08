@@ -57,6 +57,9 @@ Solar System anchor; record which it is when citing.
   [4.6.2.4]
 - We generate surface pressure uniformly within a range for each atmosphere kind. We need to know
   *What is the true observed distribution of surface pressure within each atmosphere type?* [4.6.3]
+- We select one bulk atmosphere class independently of surface sulfur, oxidation state, ocean chemistry
+  and tidal or volcanic outgassing. We need a source-backed model mapping those conditions to mixed and
+  trace sulfur species (H₂S, SO₂, sulfate aerosols and H₂SO₄) and their pressures. [4.6.2.4, 6.7.2]
 - We generate albedo as a weighted mix of ice 0.75, water 0.08, rock 0.2, iron 0.15 and carbon 0.1. We
   need to know *What is the true observed ratio of each surface material's contribution to a body's
   albedo?* [4.7.1]

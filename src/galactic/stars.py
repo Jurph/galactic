@@ -1,27 +1,29 @@
-"""The star layer: every main-sequence star in the galaxy, made on demand, cheaply.
+"""The star layer: catalog stars plus deterministic procedural stars.
 
-The disk is cut into cubic sectors; each sector's stars follow from a seed derived from its coordinates,
-so the same sector always holds the same stars and nothing is stored. A star record is microseconds of
-work (position, mass, age, metallicity); its planetary system is the full cascade (~100 ms) and is only
-built when something asks (generate.generate_system_around).
+The disk is cut into cubic sectors. Each sector combines committed real stars with an unchanged
+0.1 pc⁻³ procedural candidate stream: inside 25 pc only the CNS5 census survives; outside it candidates
+are thinned to 0.080 pc⁻³ and each catalog star substitutes for a mass-matched generated star. Surviving
+generated codes therefore never shift.
 
-* Counts: the local main-sequence density (~0.1 pc⁻³ at the Sun) times the galaxy's density profile.
-* Masses: Kroupa (2001) initial mass function, dN/dM ∝ M^-1.3 below 0.5 M☉ and M^-2.3 above, from the
-  hydrogen-burning limit (0.08 M☉) to 300 M☉, the highest initial masses measured (R136, Brands et al. 2022;
-  Shenar et al. 2023).
-* Ages: uniform over the disk's star-forming history (a constant star formation rate).
-* Metallicity: the disk's radial gradient plus local scatter.
-* Main-sequence properties from mass: luminosity from the piecewise mass–luminosity relation (Duric 2004),
-  radius from Demircan & Kahraman (1991), temperature from L = 4πR²σT⁴, lifetime ≈ 10 Gyr·M/L. A star
-  older than its lifetime has left the main sequence: it is recorded as a remnant, with no system yet
-  (giants, white dwarfs and binaries are TODO).
+`StarRecord` carries the cheap generated properties. `RealStar` shares its interface and carries
+measured stellar values, aliases, provenance and known planets. A star record is cheap; its planetary
+system is the full generation cascade and is built only on demand.
+
+Procedural masses follow the Kroupa (2001) IMF from the hydrogen-burning limit to 300 M☉. Their
+main-sequence luminosity, radius, temperature and lifetime follow the documented mass relations.
+Catalog values win for real stars; missing values are deterministically estimated and identified.
 """
 
 from __future__ import annotations
 
+import csv
+import hashlib
 import math
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 from .galaxy import MILKY_WAY, GalaxySpec, stellar_density
 from .model import Star
@@ -35,6 +37,25 @@ KROUPA_BREAK, KROUPA_LOW = 0.5, 0.08
 KROUPA_HIGH = 300.0  # initial masses up to ≈300 M☉ in R136 [95, 96]
 KROUPA_ALPHA_LOW, KROUPA_ALPHA_HIGH = 1.3, 2.3
 CLASS_FLOOR_K = (("O", 30000.0), ("B", 10000.0), ("A", 7500.0), ("F", 6000.0), ("G", 5200.0), ("K", 3700.0))
+
+REAL_STARS_CSV = Path(__file__).resolve().parents[2] / "data" / "real-stars.csv"
+REAL_PLANETS_CSV = Path(__file__).resolve().parents[2] / "data" / "real-planets.csv"
+REAL_CENSUS_RADIUS_PC = 25.0
+PROCEDURAL_CANDIDATES_PER_PC3 = 0.1
+M_EARTH_KG = 5.972e24
+R_EARTH_KM = 6371.0
+_TYPE_SPANS_K = {
+    "O": (30000.0, 50000.0), "B": (10000.0, 30000.0), "A": (7500.0, 10000.0),
+    "F": (6000.0, 7500.0), "G": (5200.0, 6000.0), "K": (3700.0, 5200.0),
+    "M": (2400.0, 3700.0), "L": (1300.0, 2400.0), "T": (500.0, 1300.0),
+    "Y": (250.0, 500.0),
+}
+_SPECTRAL_TYPE = re.compile(r"^\s*(?:sd)?([OBAFGKMLTY])\s*([0-9](?:\.[0-9])?)?", re.IGNORECASE)
+_WHITE_DWARF = re.compile(r"^\s*D[A-Z]*", re.IGNORECASE)
+_SUPERGIANT = re.compile(r"(?:^|[\d.\s:])(?:Ia|Iab|Ib)(?![IV])")
+_BRIGHT_GIANT = re.compile(r"(?:^|[\d.\s:])II(?!I)")
+_GIANT = re.compile(r"(?:^|[\d.\s:])III(?!I)")
+_SUBGIANT = re.compile(r"(?:^|[\d.\s:])IV(?!I)")
 
 
 def luminosity_solar(mass_solar: float) -> float:
@@ -88,6 +109,46 @@ def mass_for_temperature(temperature: float) -> float:
     return math.sqrt(low * high)
 
 
+
+
+def _mass_for_luminosity(luminosity: float) -> float:
+    low, high = 0.01, KROUPA_HIGH
+    for _ in range(60):
+        mid = math.sqrt(low * high)
+        low, high = (mid, high) if luminosity_solar(mid) < luminosity else (low, mid)
+    return math.sqrt(low * high)
+
+
+def _temperature_from_type(value: str) -> float | None:
+    match = _SPECTRAL_TYPE.match(value)
+    if not match:
+        return None
+    floor, top = _TYPE_SPANS_K[match.group(1).upper()]
+    subclass = min(9.9, float(match.group(2) or 5.0))
+    return top * (floor / top) ** (subclass / 10)
+
+
+def _temperature_from_bv(color_bv: float) -> float:
+    """Ballesteros's B−V blackbody temperature fit [94]."""
+    return 4600.0 * (1 / (0.92 * color_bv + 1.7) + 1 / (0.92 * color_bv + 0.62))
+
+
+def _number(value: str | None) -> float | None:
+    return float(value) if value not in (None, "") else None
+
+def _positive(value: str | None) -> float | None:
+    number = _number(value)
+    return number if number is not None and number > 0 else None
+
+
+def _integer(value: str | None) -> int | None:
+    return int(value) if value not in (None, "") else None
+
+
+def _stable_seed(value: str) -> int:
+    return int(hashlib.md5(value.encode()).hexdigest(), 16) % 2**31
+
+
 def main_sequence_star(name: str, mass_solar: float) -> Star:
     """A main-sequence star of this mass: luminosity, radius, temperature and class follow."""
     lum, rad = luminosity_solar(mass_solar), radius_solar(mass_solar)
@@ -109,7 +170,7 @@ def kroupa_mass(rng: SeededRandom) -> float:
 
 @dataclass(frozen=True, slots=True)
 class StarRecord:
-    code: str  # catalog code: sector indices and the star's number in it
+    code: str  # permanent atlas key: sector and list index for procedural stars
     sector: tuple[int, int, int]
     x_pc: float  # galactocentric; the Sun sits on +x
     y_pc: float
@@ -124,6 +185,10 @@ class StarRecord:
         return self.age_gyr > lifetime_gyr(self.mass_solar)
 
     @property
+    def display_name(self) -> str:
+        return self.code
+
+    @property
     def radius_kpc(self) -> float:
         return math.hypot(self.x_pc, self.y_pc) / 1000
 
@@ -136,6 +201,255 @@ class StarRecord:
 
     def distance_pc(self, point: tuple[float, float, float]) -> float:
         return math.dist((self.x_pc, self.y_pc, self.z_pc), point)
+
+
+@dataclass(frozen=True, slots=True)
+class KnownPlanet:
+    name: str
+    letter: str
+    mass_earth: float | None
+    mass_provenance: str
+    radius_earth: float | None
+    semi_major_axis_au: float | None
+    period_days: float | None
+    eccentricity: float | None
+    inclination_deg: float | None
+    discovery_method: str
+    discovery_year: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class RealStar(StarRecord):
+    proper_name: str
+    iau_name: str
+    temperature_k_value: float
+    radius_solar_value: float
+    luminosity_solar_value: float
+    spectral_type: str
+    catalog_ids: tuple[tuple[str, str], ...]
+    provenance: tuple[tuple[str, str], ...]
+    estimated: tuple[str, ...]
+    known_planets: tuple[KnownPlanet, ...]
+    system_stars: int
+    giant: bool
+    white_dwarf: bool
+
+    @property
+    def remnant(self) -> bool:
+        return False
+
+    @property
+    def display_name(self) -> str:
+        return self.proper_name
+
+    def star(self) -> Star:
+        match = _SPECTRAL_TYPE.match(self.spectral_type)
+        star_class = "D" if self.white_dwarf else match.group(1).upper() if match else spectral_class(
+            self.temperature_k_value)
+        return Star(
+            self.proper_name, star_class, self.temperature_k_value, self.mass_solar * M_SUN_KG,
+            self.radius_solar_value * R_SUN_KM, self.luminosity_solar_value,
+            blackbody_rgb(self.temperature_k_value), source="catalog", estimated=self.estimated,
+            catalog_ids=self.catalog_ids, provenance=self.provenance,
+        )
+
+
+class ReplacedStar(LookupError):
+    def __init__(self, code: str, replacement: RealStar):
+        self.code = code
+        self.replacement = replacement
+        super().__init__(f"{code} was replaced by {replacement.display_name} ({replacement.code})")
+
+
+def _table_rows(path: Path) -> tuple[dict[str, str], ...]:
+    with path.open(encoding="utf-8", newline="") as source:
+        return tuple(csv.DictReader(line for line in source if not line.startswith("#")))
+
+
+@lru_cache(maxsize=1)
+def known_planets() -> dict[str, tuple[KnownPlanet, ...]]:
+    grouped: dict[str, list[KnownPlanet]] = {}
+    for row in _table_rows(REAL_PLANETS_CSV):
+        grouped.setdefault(row["host_code"], []).append(KnownPlanet(
+            name=row["pl_name"], letter=row["pl_letter"], mass_earth=_number(row["pl_bmasse"]),
+            mass_provenance=row["pl_bmassprov"], radius_earth=_number(row["pl_rade"]),
+            semi_major_axis_au=_number(row["pl_orbsmax"]), period_days=_number(row["pl_orbper"]),
+            eccentricity=_number(row["pl_orbeccen"]), inclination_deg=_number(row["pl_orbincl"]),
+            discovery_method=row["discoverymethod"], discovery_year=_integer(row["disc_year"]),
+        ))
+    return {code: tuple(planets) for code, planets in grouped.items()}
+
+
+def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: float) -> tuple[
+    float, float, float, float, float, tuple[tuple[str, str], ...], tuple[str, ...], bool, bool
+]:
+    code = row["code"]
+    seed = _stable_seed(code)
+    spectral_type = row["spectral_type"]
+    white_dwarf = bool(_WHITE_DWARF.match(spectral_type))
+    giant = bool(_SUPERGIANT.search(spectral_type) or _BRIGHT_GIANT.search(spectral_type)
+                 or _GIANT.search(spectral_type) or _SUBGIANT.search(spectral_type))
+    measured = {
+        "temperature_k": _positive(row["temperature_k"]),
+        "mass_solar": _positive(row["mass_solar"]),
+        "radius_solar": _positive(row["radius_solar"]),
+        "luminosity_solar": _positive(row["luminosity_solar"]),
+        "age_gyr": _positive(row["age_gyr"]),
+        "metallicity_dex": _number(row["metallicity_dex"]),
+    }
+    provenance: list[tuple[str, str]] = []
+    estimated: list[str] = []
+    for field, value in measured.items():
+        if value is not None:
+            provenance.append((field, row.get(f"{field.removesuffix('_value')}_src", "") or "catalog"))
+
+    def estimate(field: str, method: str) -> None:
+        estimated.append(field)
+        provenance.append((field, f"estimated: {method}"))
+
+    temperature = measured["temperature_k"]
+    if temperature is None and spectral_type:
+        temperature = _temperature_from_type(spectral_type)
+        if temperature is not None:
+            estimate("temperature_k", "spectral type")
+    color_bv = _number(row["color_bv"])
+    if temperature is None and color_bv is not None:
+        temperature = _temperature_from_bv(color_bv)
+        estimate("temperature_k", "B-V colour")
+
+    distance = float(row["distance_pc"])
+    luminosity = measured["luminosity_solar"]
+    g_mag = _number(row["g_mag"])
+    if luminosity is None and g_mag is not None:
+        absolute_g = g_mag - 5 * math.log10(distance / 10)
+        luminosity = 10 ** ((4.67 - absolute_g) / 2.5)
+        estimate("luminosity_solar", "absolute Gaia G magnitude")
+
+    mass = measured["mass_solar"]
+    if mass is None:
+        if white_dwarf:
+            mass, method = 0.6, "white-dwarf median"
+        elif spectral_type[:1].upper() in {"L", "T", "Y"}:
+            mass, method = 0.05, "brown-dwarf class"
+        elif _SUPERGIANT.search(spectral_type):
+            mass, method = 10.0, "supergiant luminosity class"
+        elif _BRIGHT_GIANT.search(spectral_type):
+            mass, method = 5.0, "bright-giant luminosity class"
+        elif _GIANT.search(spectral_type):
+            mass, method = 1.5, "giant luminosity class"
+        elif _SUBGIANT.search(spectral_type):
+            mass, method = 1.2, "subgiant luminosity class"
+        elif temperature is not None:
+            mass, method = mass_for_temperature(temperature), "main-sequence temperature"
+        elif luminosity is not None:
+            mass, method = _mass_for_luminosity(luminosity), "main-sequence luminosity"
+        else:
+            mass, method = kroupa_mass(SeededRandom(seed, "mass")), "Kroupa IMF"
+        estimate("mass_solar", method)
+
+    if temperature is None:
+        temperature = 10000.0 if white_dwarf else temperature_k(max(KROUPA_LOW, mass))
+        estimate("temperature_k", "stellar mass")
+
+    radius = measured["radius_solar"]
+    if luminosity is None:
+        if radius is not None:
+            luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4
+            estimate("luminosity_solar", "radius and temperature")
+        elif white_dwarf:
+            radius = 0.012
+            estimate("radius_solar", "white-dwarf median")
+            luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4
+            estimate("luminosity_solar", "radius and temperature")
+        elif giant:
+            radius = (100.0 if _SUPERGIANT.search(spectral_type) else 30.0 if _BRIGHT_GIANT.search(spectral_type)
+                      else 10.0 if _GIANT.search(spectral_type) else 2.5)
+            estimate("radius_solar", "luminosity class")
+            luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4
+            estimate("luminosity_solar", "radius and temperature")
+        else:
+            luminosity = luminosity_solar(mass)
+            estimate("luminosity_solar", "main-sequence mass relation")
+    if radius is None:
+        radius = math.sqrt(luminosity) / (temperature / SUN_TEFF_K) ** 2
+        estimate("radius_solar", "luminosity and temperature")
+
+    age = measured["age_gyr"]
+    if age is None:
+        oldest = spec.disk_age_gyr if giant or white_dwarf else min(
+            spec.disk_age_gyr, max(0.02, 0.95 * lifetime_gyr(max(KROUPA_LOW, mass))))
+        age = SeededRandom(seed, "age").uniform(0.01, oldest)
+        estimate("age_gyr", "disk age prior")
+
+    metallicity = measured["metallicity_dex"]
+    if metallicity is None:
+        metallicity = (spec.metallicity_gradient_dex_per_kpc * (radius_kpc - spec.sun_radius_kpc)
+                       + SeededRandom(seed, "metallicity").gauss(0, spec.metallicity_scatter_dex))
+        estimate("metallicity_dex", "radial gradient and local scatter")
+    return (mass, age, metallicity, temperature, radius, tuple(provenance), tuple(estimated),
+            giant, white_dwarf)
+
+
+@lru_cache(maxsize=4)
+def real_stars(spec: GalaxySpec = MILKY_WAY) -> tuple[RealStar, ...]:
+    planets = known_planets()
+    sun_x, sun_y, sun_z = sun_position_pc(spec)
+    result = []
+    for row in _table_rows(REAL_STARS_CSV):
+        distance = float(row["distance_pc"])
+        l_rad, b_rad = math.radians(float(row["l_deg"])), math.radians(float(row["b_deg"]))
+        x = sun_x - distance * math.cos(b_rad) * math.cos(l_rad)
+        y = sun_y - distance * math.cos(b_rad) * math.sin(l_rad)
+        z = sun_z + distance * math.sin(b_rad)
+        mass, age, metallicity, temperature, radius, provenance, estimated, giant, white_dwarf = (
+            _estimated_star_values(row, spec, math.hypot(x, y) / 1000))
+        luminosity = _positive(row["luminosity_solar"])
+        if luminosity is None:
+            luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4
+        code = row["code"]
+        ids = tuple((label, row[field]) for label, field in (
+            ("HIP", "hip"), ("Gaia DR3", "gaia_dr3"), ("HD", "hd"), ("GJ", "gj"),
+            ("CNS5", "cns5_id"), ("NASA host", "host_name"),
+        ) if row[field])
+        result.append(RealStar(
+            code=code, sector=sector_of((x, y, z)), x_pc=x, y_pc=y, z_pc=z, mass_solar=mass,
+            age_gyr=age, metallicity_dex=metallicity, seed=_stable_seed(code),
+            proper_name=row["iau_name"] or row["name"] or row["host_name"] or code, iau_name=row["iau_name"],
+            temperature_k_value=temperature, radius_solar_value=radius,
+            luminosity_solar_value=luminosity, spectral_type=row["spectral_type"], catalog_ids=ids,
+            provenance=provenance, estimated=estimated, known_planets=planets.get(code, ()),
+            system_stars=_integer(row["system_stars"]) or 1, giant=giant, white_dwarf=white_dwarf,
+        ))
+    return tuple(result)
+
+
+@lru_cache(maxsize=4)
+def real_stars_by_sector(spec: GalaxySpec = MILKY_WAY) -> dict[tuple[int, int, int], tuple[RealStar, ...]]:
+    grouped: dict[tuple[int, int, int], list[RealStar]] = {}
+    for star in real_stars(spec):
+        grouped.setdefault(star.sector, []).append(star)
+    return {sector: tuple(sorted(stars, key=lambda star: star.code)) for sector, stars in grouped.items()}
+
+
+@lru_cache(maxsize=1)
+def _real_star_aliases() -> dict[str, RealStar | None]:
+    aliases: dict[str, RealStar | None] = {}
+    for star in real_stars():
+        for value in (star.code, star.proper_name, star.iau_name, *(value for _, value in star.catalog_ids)):
+            key = " ".join(value.casefold().split())
+            if not key:
+                continue
+            existing = aliases.get(key)
+            aliases[key] = star if key not in aliases or existing == star else None
+    return aliases
+
+
+def real_star_by_key(value: str) -> RealStar | None:
+    return _real_star_aliases().get(" ".join(value.casefold().split()))
+
+
+StarLike = StarRecord | RealStar
+_GENERATED_CODE = re.compile(r"GX (-?\d+)([+-]\d+)([+-]\d+)-(\d+)$")
 
 
 def sun_position_pc(spec: GalaxySpec = MILKY_WAY) -> tuple[float, float, float]:
@@ -160,16 +474,18 @@ def _poisson(rng: SeededRandom, mean: float) -> int:
         product *= rng.uniform(0, 1)
     return count
 
-
-def sector_stars(sector: tuple[int, int, int], spec: GalaxySpec = MILKY_WAY) -> tuple[StarRecord, ...]:
-    """Every star in one sector, the same every time."""
+@lru_cache(maxsize=16384)
+def _procedural_sector_stars(
+    sector: tuple[int, int, int], spec: GalaxySpec = MILKY_WAY,
+) -> tuple[StarRecord, ...]:
+    """The unchanged 0.1 pc⁻³ candidate draw; filtering below preserves every surviving code."""
     ix, iy, iz = sector
     cx, cy, cz = ((i + 0.5) * SECTOR_PC for i in sector)
     radius_kpc = math.hypot(cx, cy) / 1000
     if radius_kpc > spec.disk_edge_kpc:
         return ()
     rng = SeededRandom(spec.seed, f"sector/{ix}/{iy}/{iz}")
-    mean = spec.local_stars_per_pc3 * stellar_density(radius_kpc, cz, spec) * SECTOR_PC**3
+    mean = PROCEDURAL_CANDIDATES_PER_PC3 * stellar_density(radius_kpc, cz, spec) * SECTOR_PC**3
     records = []
     code = sector_code(sector)
     for k in range(_poisson(rng, mean)):
@@ -184,7 +500,85 @@ def sector_stars(sector: tuple[int, int, int], spec: GalaxySpec = MILKY_WAY) -> 
     return tuple(records)
 
 
-def sectors_by_distance(center_pc: tuple[float, float, float], radius_pc: float) -> Iterator[tuple[float, tuple[int, int, int]]]:
+@lru_cache(maxsize=16384)
+def _sector_layout(
+    sector: tuple[int, int, int], spec: GalaxySpec = MILKY_WAY,
+) -> tuple[tuple[StarLike, ...], tuple[tuple[str, RealStar], ...]]:
+    sun = sun_position_pc(spec)
+    keep_probability = min(1.0, spec.local_stars_per_pc3 / PROCEDURAL_CANDIDATES_PER_PC3)
+    generated = [
+        star for star in _procedural_sector_stars(sector, spec)
+        if star.distance_pc(sun) > REAL_CENSUS_RADIUS_PC
+        and SeededRandom(star.seed, "thin").uniform(0, 1) < keep_probability
+    ]
+    replacements = []
+    catalogued = real_stars_by_sector(spec).get(sector, ())
+    for real in catalogued:
+        if real.distance_pc(sun) <= REAL_CENSUS_RADIUS_PC or not generated:
+            continue
+        replaced = min(generated, key=lambda star: abs(math.log(star.mass_solar / real.mass_solar)))
+        generated.remove(replaced)
+        replacements.append((replaced.code, real))
+    return tuple([*generated, *catalogued]), tuple(replacements)
+
+
+def sector_stars(
+    sector: tuple[int, int, int], spec: GalaxySpec = MILKY_WAY,
+) -> tuple[StarLike, ...]:
+    """Real and procedural stars in one sector, deterministic and density-corrected."""
+    return _sector_layout(sector, spec)[0]
+
+
+def _nearest_real_star(record: StarRecord, spec: GalaxySpec) -> RealStar:
+    grouped = real_stars_by_sector(spec)
+    ix, iy, iz = record.sector
+    nearby = [
+        star
+        for x in range(ix - 1, ix + 2)
+        for y in range(iy - 1, iy + 2)
+        for z in range(iz - 1, iz + 2)
+        for star in grouped.get((x, y, z), ())
+    ]
+    candidates = nearby or list(real_stars(spec))
+    return min(candidates, key=lambda star: star.distance_pc((record.x_pc, record.y_pc, record.z_pc)))
+
+
+@lru_cache(maxsize=32768)
+def replacement_for(code: str, spec: GalaxySpec = MILKY_WAY) -> RealStar | None:
+    match = _GENERATED_CODE.fullmatch(code.strip())
+    if not match:
+        return None
+    ix, iy, iz, _ = (int(value) for value in match.groups())
+    sector = (ix, iy, iz)
+    for replaced_code, real in _sector_layout(sector, spec)[1]:
+        if replaced_code == code:
+            return real
+    original = next((star for star in _procedural_sector_stars(sector, spec) if star.code == code), None)
+    if original is None or any(star.code == code for star in sector_stars(sector, spec)):
+        return None
+    return _nearest_real_star(original, spec)
+
+
+def star_by_key(value: str, spec: GalaxySpec = MILKY_WAY) -> StarLike:
+    real = real_star_by_key(value)
+    if real is not None:
+        return real
+    match = _GENERATED_CODE.fullmatch(value.strip())
+    if not match:
+        raise ValueError(f"unknown star: {value!r}")
+    ix, iy, iz, _ = (int(part) for part in match.groups())
+    found = next((star for star in sector_stars((ix, iy, iz), spec) if star.code == value), None)
+    if found is not None:
+        return found
+    replacement = replacement_for(value, spec)
+    if replacement is not None:
+        raise ReplacedStar(value, replacement)
+    raise IndexError(f"{value}: no star has that code")
+
+
+def sectors_by_distance(
+    center_pc: tuple[float, float, float], radius_pc: float,
+) -> Iterator[tuple[float, tuple[int, int, int]]]:
     """(distance to the sector's nearest point, sector) within radius_pc, nearest first."""
     reach = math.ceil(radius_pc / SECTOR_PC) + 1
     cx, cy, cz = sector_of(center_pc)

@@ -285,3 +285,17 @@ def test_given_names_reach_every_listing(isolated_atlas):
             server.set_name(record.code, {"body": star, "name": "Angeline", "set_children": "yes"})
     finally:
         _close(server)
+
+
+def test_real_star_aliases_use_the_permanent_code_for_names(isolated_atlas):
+    server = GalaxyServer(1, no_refresh=True)
+    try:
+        model = server.system("Proxima Centauri")
+        assert model["name"] == "Proxima Centauri"
+        state = server.names("Proxima Centauri")
+        assert state["system"] == "HIP 70890"
+        assert state["names"]["Proxima Centauri"]["name"] == "Proxima Centauri"
+        server.set_name("Proxima Centauri", {"body": "Proxima Centauri", "name": "Nearest Star"})
+        assert server.star_names()["names"]["HIP 70890"] == "Nearest Star"
+    finally:
+        _close(server)

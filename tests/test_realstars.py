@@ -5,9 +5,12 @@ import math
 import pytest
 
 from galactic.galaxy import MILKY_WAY
+from galactic.generate import AU_KM, M_EARTH, generate_system_for
 from galactic.realstars import (RealStarRow, galactic_lb, galactocentric_pc, merge, reconcile,
                                 share_companion_distances, temperature_of_bv)
-from galactic.stars import sun_position_pc
+from galactic.stars import (
+    RealStar, real_stars, sector_stars, sectors_by_distance, star_by_key, sun_position_pc,
+)
 
 
 @pytest.mark.parametrize("ra, dec, l, b", [
@@ -144,3 +147,78 @@ def test_companions_that_disagree_keep_their_own_distances():
     notes = []
     share_companion_distances([sirius_a, sirius_b], notes)
     assert (sirius_a.distance_pc, sirius_b.distance_pc, notes) == (2.6370, 2.6703, [])
+
+
+def test_catalog_stars_replace_the_procedural_solar_neighbourhood():
+    sun = sun_position_pc()
+    actual = [
+        star
+        for _, sector in sectors_by_distance(sun, 25)
+        for star in sector_stars(sector)
+        if star.distance_pc(sun) <= 25
+    ]
+    expected = [star for star in real_stars() if star.distance_pc(sun) <= 25]
+    assert len(actual) == len(expected) > 5_000
+    assert all(isinstance(star, RealStar) for star in actual)
+    assert {star.code for star in actual} == {star.code for star in expected}
+
+
+def test_real_star_aliases_resolve_to_the_permanent_code():
+    by_code = star_by_key("HIP 70890")
+    assert isinstance(by_code, RealStar)
+    assert by_code.display_name == "Proxima Centauri"
+    assert all(star_by_key(alias) == by_code for alias in ("Proxima Centauri", "GJ 551", "Proxima Cen"))
+
+
+def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clearance():
+    proxima = star_by_key("Proxima Centauri")
+    assert isinstance(proxima, RealStar)
+    system = generate_system_for(proxima)
+    known = {planet.name: planet for planet in system.planets if planet.source == "catalog"}
+    assert set(known) == {"Proxima Cen b", "Proxima Cen d"}
+    assert known["Proxima Cen b"].heliocentric_distance_au == pytest.approx(0.04848)
+    assert known["Proxima Cen b"].orbit.period_days == pytest.approx(11.18465)
+    assert known["Proxima Cen b"].radius_km == pytest.approx(1.02 * 6371)
+    assert known["Proxima Cen b"].mass_kg >= 1.055 * M_EARTH
+    assert "mass_kg (M sin i / sin i)" in known["Proxima Cen b"].estimated
+    assert system.star.source == "catalog" and dict(system.star.catalog_ids)["HIP"] == "70890"
+    catalog = list(known.values())
+    fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
+    assert fill_ins == sorted(fill_ins, key=lambda planet: planet.heliocentric_distance_au)
+    fill_in_letters = [planet.name.removeprefix(f"{proxima.display_name} ") for planet in fill_ins]
+    assert all(len(letter) == 1 and letter.islower() for letter in fill_in_letters)
+    assert set(fill_in_letters).isdisjoint({"b", "d"})
+    assert len({planet.name for planet in system.planets}) == len(system.planets)
+    for fill_in in fill_ins:
+        for planet in catalog:
+            mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
+            mutual_hill = mean_axis * (
+                (fill_in.mass_kg + planet.mass_kg) / (3 * system.star.mass_kg)
+            ) ** (1 / 3)
+            assert abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) >= 10 * mutual_hill
+
+
+def test_real_star_fill_ins_use_the_normal_planet_names():
+    gj_820 = star_by_key("HIP 104214")
+    assert isinstance(gj_820, RealStar) and not gj_820.known_planets
+    system = generate_system_for(gj_820)
+    fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
+    assert [planet.name for planet in fill_ins] == [
+        f"{gj_820.display_name} {letter}" for letter in "bcdefghijklmnopqrstuvwxyz"[:len(fill_ins)]
+    ]
+
+
+def test_catalog_giants_and_white_dwarfs_keep_unusual_stellar_properties():
+    giant = star_by_key("Betelgeuse")
+    white_dwarf = next(star for star in real_stars() if star.white_dwarf)
+    assert isinstance(giant, RealStar) and giant.giant
+    assert giant.star().radius_km > 2 * 695_700
+    assert white_dwarf.star().spectral_class == "D"
+    assert white_dwarf.star().radius_km < 0.1 * 695_700
+    giant_system = generate_system_for(giant)
+    surface_au = 1.2 * giant_system.star.radius_km / AU_KM
+    assert all(
+        planet.source == "catalog"
+        or planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > surface_au
+        for planet in giant_system.planets
+    )

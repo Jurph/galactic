@@ -232,16 +232,19 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
   basins still walk every impact. Next lever: draw only survivors (survival depends only on
   time, so survivors are a thinned Poisson process with a closed-form time density). NumPy was
   evaluated and not adopted: the remaining work is per-impact scalar logic.
-- **Evolved stars:** stars past their main-sequence lifetime are flagged `remnant` and skipped (~7%
-  near the Sun). Giants, white dwarfs and their surviving planets need modelling.
+- **Evolved generated stars:** procedural stars past their main-sequence lifetime are flagged `remnant`
+  and skipped (~7% near the Sun). Catalog giants and white dwarfs now use measured properties and can
+  generate systems, but procedural stellar evolution, giant mass loss, white-dwarf planet survival and
+  dedicated remnant occurrence priors still need modelling.
 - **Stellar evolution on the main sequence:** luminosity is the zero-age value; the young Sun was ~30%
   fainter (faint young Sun), which matters for habitability over time.
-- **Binaries:** see "Binary and multiple stars"; the star layer makes singles only.
-- **Real stars** ([REAL-STARS.md](REAL-STARS.md), four phases): named stars, exoplanet hosts and the
-  25 pc census at their real positions, replacing generated stars near Sol. Phase 1 (data) is built:
-  `data/real-stars.csv` (10,848 stars) and `data/real-planets.csv` (6,455 planets). Next, phase 2
-  (stars in the generator). Until then catalog systems (Sol, TRAPPIST-1 …) sit at their XML
-  coordinates outside the sectors, so a sector search around Sol finds procedural neighbours.
+- **Binaries:** real catalog components are present as separate systems; shared barycentric dynamics,
+  combined light and disk truncation remain in "Binary and multiple stars".
+- **Real stars** ([REAL-STARS.md](REAL-STARS.md)): complete for the integration scope. The sector layer
+  contains 10,848 named, nearby or planet-hosting stars; inside 25 pc only the CNS5 census appears.
+  All 6,455 known planets keep archive values, and stable generated fill-ins occupy observational gaps.
+  Atlas replacement redirects preserve retired `GX` rows and names. Validation is in
+  `reports/real-planets-exam.md`.
 - **"interesting":** feature tokens print raw (`planet:SI:N2`); give them readable labels. Surprise is
   measured against the 300 systems nearest the Sun; a search far away should use a local baseline.
 - **Free-text search** ("a cold world with lava lakes") onto the same filters; more presets.

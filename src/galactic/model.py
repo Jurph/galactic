@@ -22,12 +22,16 @@ BodyKind = Literal["planet", "moon"]
 @dataclass(frozen=True, slots=True)
 class Star:
     name: str
-    spectral_class: str  # O, B, A, F, G, K, M
+    spectral_class: str  # O, B, A, F, G, K, M; catalog stars may also be D, L, T or Y
     temperature_k: float
     mass_kg: float
     radius_km: float
     luminosity_solar: float
     chromaticity_rgb: tuple[float, float, float]  # blackbody color, brightest channel = 1
+    source: Literal["procgen", "catalog"] = "procgen"
+    estimated: tuple[str, ...] = ()
+    catalog_ids: tuple[tuple[str, str], ...] = ()
+    provenance: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
