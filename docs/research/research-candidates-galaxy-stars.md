@@ -15,12 +15,19 @@ These are candidate implementation values, not accepted changes to the generator
 - **Candidate:** logarithmic spiral `r=r_ref exp((theta-theta_ref) tan p)`, `p=12.8°±2°`; arm Gaussian full width at half maximum **0.25–0.50 kpc at R=4–8 kpc** (fractional width `w/R=0.04–0.08`), with arm-specific `r_ref=3–5 kpc` rather than a universal 4 kpc/20° phase.
 - **Evidence/confidence:** direct VLBI maser fit, high for pitch angle, medium for width/phase.
 - **Source:** Reid et al. 2019, *ApJ* 885, 131, DOI [10.3847/1538-4357/ab4a11](https://doi.org/10.3847/1538-4357/ab4a11).
+- **Adopted:** Use Table 2's finite maser-fit intervals and pitches on both sides of each kink,
+  with `β = −atan2(y, x)` in the project frame. No inferred joins or far-side continuations. Keep the
+  old gas enhancement width: the measured maser scatter does not calibrate neutral gas.
 
 ### Molecular ring [1.1]
 - **Observation:** molecular gas surface density peaks in the molecular ring/bar-end region at **R≈4–6 kpc** and declines toward the solar circle (`R≈8.2 kpc`); the exact peak shifts with tracer and deprojection. CO surveys support a broad enhancement, not a delta-function ring.
 - **Candidate:** ring radius `R_ring=5.0±0.8 kpc`, radial sigma `0.8–1.5 kpc`; peak molecular-gas surface density **2–4× the R=Rsun value** (use 3× nominal). Treat this as a CO/H2 contrast, not total HI+H2 gas.
 - **Evidence/confidence:** direct CO longitude/velocity surveys plus Galactic model, medium-high.
 - **Sources:** Dame, Hartmann & Thaddeus 2001, *ApJ* 547, 792, DOI [10.1086/318388](https://doi.org/10.1086/318388); Nakanishi & Sofue 2016, *PASJ* 68, 5, DOI [10.1093/pasj/psv108](https://doi.org/10.1093/pasj/psv108).
+- **Adopted:** McMillan (2017), [§2.3, Eq. (4) and Table 1](https://arxiv.org/html/1608.00971#S2.SS3),
+  supplies separate smooth H I and H₂ radial profiles rather than a single peak contrast. At his
+  8.33 kpc reference they are 10 and 2 M☉ pc⁻²; their peaks occur at 5.29 and 4.24 kpc. These are
+  model baselines, not resolved CO peaks or measurements of spiral-arm contrast.
 
 ### Stellar disk truncation [1.1]
 - **Observation:** the outer stellar disk is not observed to end sharply at 20 kpc. Gaia/2MASS star counts show a disk extending beyond 20 kpc, with a gradual outer break/steepening around **R≈13–16 kpc** and sparse populations to at least **~20–25 kpc** (tracer dependent).

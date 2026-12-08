@@ -282,8 +282,9 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
 - Wheel zooms around the named camera pivot; drag orbits as in System View, and Shift-drag pans in
   the screen plane. At a tilt, vertical pan changes the pivot height. **Galactic centre**, **Near
   Sol**, and **Recenter on selected star** give explicit reference points; **Face on** resets tilt.
-- The large-scale portrait integrates through the disk, bulge and gas. Its colours, dust and glow
-  are illustrative, not a catalog or a calibrated luminosity map.
+- The large-scale portrait integrates through the disk, bulge and neutral gas. The optional grid
+  overlays the fitted maser arm segments, not inferred continuations. Colours, dust and glow are
+  illustrative, not a catalog or a calibrated luminosity map.
   The navigation grid is optional; density and metallicity remain model inputs, not display modes.
 - Below 100 pc across, actual seeded main-sequence stars fade in. Requests cover a sphere
   up to 20 pc near Sol, smaller in dense regions; the boundary is shown, not filled with fake stars.

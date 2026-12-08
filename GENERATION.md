@@ -62,9 +62,9 @@ A row whose version differs from the running code is regenerated on request (`se
 | gas scale height | 100 pc | [2] |
 | bulge core / Gaussian taper / slope / polar-to-equatorial axis ratio | 0.075 kpc / 2.1 kpc / 1.8 / 0.5 | McMillan [98], §2.1, Eqs. (1–2); axisymmetric approximation, not a fit for the real bar's axis ratio |
 | bulge/disk stellar mass | 0.202 (derived) | McMillan's best fit: bulge 9.23×10⁹ M☉, thin + thick discs 2πΣ₀R_d² = 4.57×10¹⁰ M☉ [98]. Equal mean star mass in bulge and disk turns the mass ratio into a count ratio. |
-| arms: count, pitch | 4, 12° | [2] |
-| arms: width, reference radius, phase | 0.4 kpc, 4 kpc, 20° | `[TODO - find source for spiral-arm width, reference radius and phase]` |
-| gas ring radius | 5 kpc | Rounded proxy for the inner CO-traced H₂ enhancement: Marasco et al. find genuine peaks at 4.5 and 6.4 kpc (Fig. 10) [109]. Not a measured single ring centroid or contrast. |
+| spiral arms | 7 finite fits, including Local and the near 3-kpc segment | Reid et al. [115], Table 2; uses the listed maser azimuth ranges, not a complete map of the four main arms |
+| gas arm width | 0.4 kpc e-folding width | `[TODO - find source for arm enhancement width in neutral gas; maser dispersion is a different quantity]` |
+| neutral gas radial profiles | H I: `Σ₀=53.1`, `R_d=7`, `R_m=4`; H₂: `Σ₀=2180`, `R_d=1.5`, `R_m=12` | McMillan [98], Eq. (4), Table 1; surface density scales in M☉ pc⁻², radii in kpc |
 | disk extent | 31 kpc | exponential with no cut-off to 20 kpc [99]; disk stars detected beyond 26 kpc (99.7%) and 31 kpc (95.4%) [100]; generation stops at the farthest detection |
 | solar radius, height | 27,000 ly = 8.28 kpc; 65 ly = 19.9 pc | [2] |
 | local main-sequence density | 0.1 stars pc⁻³ | [9] |
@@ -82,14 +82,20 @@ The stellar profile is `D + B`; sector counts normalize it at the Sun. Galaxy Vi
 same stellar density along orthographic sightlines through the disk and bulge. The colours, dust
 and glow are illustrative.
 
-1.2.2 Arm proximity: logarithmic spirals. Arm angle at R is `ln(max(R, 0.5)/R_ref)/tan(pitch) + phase`;
-the angular offset to the nearest of the evenly spaced arms is wrapped modulo `2π/count`; perpendicular
-distance is `R·offset·sin(pitch)`; `arm_proximity = exp(−(distance/width)²)` [2].
+1.2.2 Arm proximity: Reid et al.'s fitted law is `ln(R/R_kink) = −(β − β_kink) tan(ψ)` (angles in
+radians), with separate pitches on either side of the fitted kink. Reid's azimuth increases with
+Galactic rotation, towards the project's `−y`. Sample each finite fit with chords at ≤1°
+spacing; `arm_proximity = exp(−(d/0.4 kpc)²)` for distance `d` to the nearest chord, zero outside
+four widths. We use the fitted curve even where the data are sparse within an interval, but join
+neither the separate arm fits nor their far-side extrapolations [115].
 
-1.2.3 Gas: `ring = exp(−((R − R_ring)/2)²) + 0.6·exp(−R/7)`;
-`gas = ring·exp(−|z|/h_gas)·(0.3 + 0.7·arm_proximity)`. The ring-plus-exponential shape and the arm
-contrast are `[TODO - find source for the gas profile: ring width 2 kpc, 0.6 exponential weight, 7 kpc
-scale, and 0.3/0.7 arm contrast]`.
+1.2.3 Gas: sum the H I and H₂ radial surface densities, each `Σ(R) = Σ₀·exp(−R_m/R − R/R_d)`,
+zero at `R=0` [98]. Their smooth peaks are at 5.29 and 4.24 kpc, respectively. The molecular fit
+does not resolve the two CO peaks in Marasco et al. [109]. The sum is the radial baseline, not
+an azimuthally resolved gas survey: multiply by the existing common `exp(−|z|/h_gas)` layer and
+`(0.3 + 0.7·arm_proximity)` contrast `[TODO - find source for the neutral-gas arm contrast]`.
+Galaxy View draws the same arm paths and integrates a sampled copy of this gas field along each
+sightline. Its brightness and dust styling are illustrative.
 
 1.2.4 Both profiles are divided by their values at the solar position `(R_sun, 0°, z_sun)`, so the Sun's
 neighbourhood has `stellar_density = gas_density = 1`.

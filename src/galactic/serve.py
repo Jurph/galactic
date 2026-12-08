@@ -3,7 +3,7 @@
     uv run python -m galactic.serve            # then open http://127.0.0.1:8765/galaxy-view.html
 
 The physics stays in Python; pages ask for what they need:
-    GET /api/galaxy                        galaxy parameters and the Sun's position
+    GET /api/galaxy                        galaxy parameters, fitted arm paths, and gas portrait
     GET /api/stars?x=&y=&z=&r=             main-sequence stars within r pc (≤ 40) with atlas badges
     GET /api/system/<code>                 one system, built on demand (cached in the atlas)
     GET /api/discoveries                   saved matches only; no generation
@@ -17,6 +17,7 @@ Everything else is a file from prototypes/. Standard library only.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import math
@@ -36,7 +37,7 @@ from . import names as naming
 from .atlas import PRESETS, Atlas, nearby_sectors, summarize, default_path, _build
 from .catalog import load_catalog
 from .find import star_by_code
-from .galaxy import MILKY_WAY, stellar_density
+from .galaxy import MILKY_WAY, arm_paths, gas_portrait, stellar_density
 from .generate import generate_system_for
 from .stars import sun_position_pc
 
@@ -57,6 +58,17 @@ BADGE_LABELS = {
 def _catalog() -> dict[str, dict]:
     """Catalog systems (Sol, TRAPPIST-1, …) as payloads, by system name. Callers copy before handing out."""
     return {system.name: asdict(system) for system in load_catalog()}
+
+
+@lru_cache(maxsize=1)
+def _galaxy_payload() -> dict:
+    size = 512
+    gas, scale = gas_portrait(MILKY_WAY, size)
+    return {
+        "spec": asdict(MILKY_WAY), "sun_pc": sun_position_pc(MILKY_WAY),
+        "arm_paths_kpc": arm_paths(MILKY_WAY),
+        "gas_portrait": {"size": size, "r8": base64.b64encode(gas).decode("ascii"), "scale": scale},
+    }
 
 
 class GalaxyServer:
@@ -110,7 +122,7 @@ class GalaxyServer:
             atlas.db.close()
 
     def galaxy(self) -> dict:
-        return {"spec": asdict(MILKY_WAY), "sun_pc": sun_position_pc(MILKY_WAY)}
+        return _galaxy_payload()
 
     def stars(self, center, radius):
         density = stellar_density(math.hypot(*center[:2]) / 1000, center[2])

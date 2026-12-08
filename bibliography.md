@@ -311,3 +311,6 @@ otherwise title and venue.
 - **[114] Stevenson, A. T., Haswell, C. A., Faria, J. P., et al. (2025).** RV-exoplanet eccentricities:
   Good, Beta, and Best. *MNRAS* 539, 727–754. [DOI](https://doi.org/10.1093/mnras/staf502).
   Used in: `population.py` (Eq. 18 and Table 2 detected-RV mixture).
+- **[115] Reid, M. J., Menten, K. M., Brunthaler, A., et al. (2019).** Trigonometric Parallaxes of
+  High-mass Star-forming Regions: Our View of the Milky Way. *ApJ* 885, 131.
+  [DOI](https://doi.org/10.3847/1538-4357/ab4a11). Used in: `galaxy.py` (Table 2 spiral-arm fits).

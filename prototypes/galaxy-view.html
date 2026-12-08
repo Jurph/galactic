@@ -12,7 +12,7 @@
 <button id="home">Galactic centre</button> <button id="sol">Near Sol</button>
 <div id="pivot" aria-live="polite">Pivot: Galactic centre</div>
 <div id="pivotActions"><button id="recenter" disabled>Recenter on selected star</button> <button id="clearPivot">Clear centre</button></div>
-<label><input id="grid" type="checkbox"> Navigation grid / spiral arms</label>
+<label><input id="grid" type="checkbox"> Navigation grid / fitted spiral segments</label>
 <label><input id="drops" type="checkbox" checked> Depth lines: bright / selected stars</label>
 <label>Pivot height <input id="height" type="number" value="0" step="20"> pc</label>
 <button id="faceOn">Face on</button>
@@ -34,7 +34,7 @@ function hideTip(){tip.hidden=true;}
 function hitFor(star){return hits.find(h=>h.code===star?.code)||star;}
 function hover(star,x,y){star=hitFor(star);if(!star||!star.reasons?.length&&!star.notable?.length){hideTip();return;}tip.textContent=`${star.code} · ${reasonText(star)}`;tip.hidden=false;tip.style.left=`${clamp(x+14,8,Math.max(8,w-280))}px`;tip.style.top=`${clamp(y-24,8,Math.max(8,h-70))}px`;}
 const MAX_TILT=87*Math.PI/180;
-let spec,sun,center=[0,0,0],span=46000,yaw=0,tilt=25*Math.PI/180,w=1,h=1;
+let spec,sun,armPaths,gasScale,center=[0,0,0],span=46000,yaw=0,tilt=25*Math.PI/180,w=1,h=1;
 let stars=[],hits=[],selected=null,drawn=[],catalogSphere=null,dirty=true,pivotName='Galactic centre';
 let requestId=0,timer,discoveryRequest=0,scanSerial=0,active=null,jobTimer;
 let scopeKeyValue='',cursor=null,exhausted=false;
@@ -237,23 +237,18 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
 const fragment=`#version 300 es
 precision highp float;
 uniform vec2 resolution;
-uniform vec3 centre,disk,gas;
-uniform float span,yaw,tilt,bulgeWeight;
-uniform vec4 bulgeShape,arms;
+uniform vec3 centre,disk;
+uniform float span,yaw,tilt,bulgeWeight,gasHeight,gasScale;
+uniform vec4 bulgeShape;
+uniform sampler2D gasMap;
 out vec4 colour;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-float armAt(vec2 p,float r){
- float spacing=6.283185/arms.x,a=r>0.?atan(p.y,p.x):0.;
- float phase=log(max(r,.5)/arms.w)/tan(arms.y)+arms.z;
- float offset=mod(a-phase,spacing),dist=r*min(offset,spacing-offset)*sin(arms.y)/gas.x;
- return exp(-dist*dist);
-}
 vec3 column(vec3 origin,vec3 view){
  // Midpoint quadrature in z, with extra samples near the thin plane. Divide by cos(tilt)
  // to convert vertical steps into path length. Each density term keeps its own scale height.
  const int steps=16;
- float limit=max(8.*max(disk.y,gas.z),4.*bulgeShape.y*bulgeShape.w);
+ float limit=max(8.*max(disk.y,gasHeight),4.*bulgeShape.y*bulgeShape.w);
  vec3 sum=vec3(0.);
  for(int i=0;i<2*steps;i++){
   float t=(float(i%steps)+.5)/float(steps);
@@ -266,13 +261,12 @@ vec3 column(vec3 origin,vec3 view){
   float disc=exp(-r/disk.x-abs(z)/disk.y);
   float bulge=bulgeWeight*exp(-u*u)/pow(1.+s/bulgeShape.x,bulgeShape.z);
   float gasDensity=0.;
-  if(abs(z)<8.*gas.z){
-   float d=(r-gas.y)/2.,ring=exp(-d*d)+.6*exp(-r/7.);
-   gasDensity=exp(-abs(z)/gas.z)*ring*armAt(p,r);
+  if(abs(z)<8.*gasHeight){
+   gasDensity=exp(-abs(z)/gasHeight)*texture(gasMap,.5+p/(2.*disk.z)).r*gasScale;
   }
   sum+=vec3(disc,bulge,gasDensity)*dl*(1.-smoothstep(disk.z*.88,disk.z,r));
  }
- return sum/(2.*vec3(disk.y,disk.y,gas.z));
+ return sum/(2.*vec3(disk.y,disk.y,gasHeight));
 }
 void main(){
  vec3 floorColour=vec3(.008,.013,.023);
@@ -293,17 +287,39 @@ void main(){
 let program;
 function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
 function initGL(){if(!gl)throw Error('WebGL2 is required for the galaxy portrait');program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}
+function loadGasPortrait(data){
+ gasScale=data.scale;
+ const tex=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ const pixels=Uint8Array.from(atob(data.r8),c=>c.charCodeAt(0));
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,data.size,data.size,0,gl.RED,gl.UNSIGNED_BYTE,pixels);
+}
 function paint(){
  gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);const loc=n=>gl.getUniformLocation(program,n);
  gl.uniform2f(loc('resolution'),canvas.width,canvas.height);gl.uniform3f(loc('centre'),center[0]/1000,center[1]/1000,center[2]/1000);gl.uniform1f(loc('span'),span/1000);gl.uniform1f(loc('yaw'),yaw);gl.uniform1f(loc('tilt'),tilt);
  gl.uniform3f(loc('disk'),spec.disk_scale_length_kpc,spec.disk_scale_height_pc/1000,spec.disk_edge_kpc);
  gl.uniform4f(loc('bulgeShape'),spec.bulge_core_kpc,spec.bulge_cutoff_kpc,spec.bulge_slope,spec.bulge_axis_ratio);
  gl.uniform1f(loc('bulgeWeight'),spec.bulge_weight);
- gl.uniform4f(loc('arms'),spec.arm_count,spec.arm_pitch_deg*Math.PI/180,spec.arm_phase_deg*Math.PI/180,spec.arm_reference_kpc);
- gl.uniform3f(loc('gas'),spec.arm_width_kpc,spec.gas_ring_kpc,spec.gas_scale_height_pc/1000);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.uniform1i(loc('gasMap'),0);gl.uniform1f(loc('gasHeight'),spec.gas_scale_height_pc/1000);
+ gl.uniform1f(loc('gasScale'),gasScale);gl.drawArrays(gl.TRIANGLES,0,3);
  ctx.clearRect(0,0,w,h);drawn=[];ctx.font='12px Consolas, monospace';
  if($('grid').checked){ctx.strokeStyle='#36525b';ctx.lineWidth=.6;const step=10**Math.floor(Math.log10(span/5));const lowX=Math.floor(center[0]/step)*step,lowY=Math.floor(center[1]/step)*step;ctx.beginPath();for(let i=-12;i<=12;i++){let a=project([lowX+i*step,center[1]-span*3,center[2]]),b=project([lowX+i*step,center[1]+span*3,center[2]]);ctx.moveTo(...a);ctx.lineTo(...b);a=project([center[0]-span*3,lowY+i*step,center[2]]);b=project([center[0]+span*3,lowY+i*step,center[2]]);ctx.moveTo(...a);ctx.lineTo(...b);}ctx.stroke();
- if(span>1000){ctx.strokeStyle='#527b8b';for(let arm=0;arm<spec.arm_count;arm++){ctx.beginPath();for(let k=0;k<=160;k++){const r=1000+k*110,a=Math.log(r/1000/spec.arm_reference_kpc)/Math.tan(spec.arm_pitch_deg*Math.PI/180)+spec.arm_phase_deg*Math.PI/180+arm*2*Math.PI/spec.arm_count,p=project([r*Math.cos(a),r*Math.sin(a),0]);if(k===0)ctx.moveTo(...p);else ctx.lineTo(...p);}ctx.stroke();}ctx.fillStyle='#87aab6';const p=project([0,0,0]);ctx.fillText('Galactic centre',p[0]+8,p[1]-8);}}
+ if(span>1000){
+  ctx.strokeStyle='#527b8b';
+  for(const path of armPaths){
+   ctx.beginPath();
+   for(let i=0;i<path.length;i++){
+    const [x,y]=path[i],p=project([1000*x,1000*y,0]);
+    if(i===0)ctx.moveTo(...p);else ctx.lineTo(...p);
+   }
+   ctx.stroke();
+  }
+  ctx.fillStyle='#87aab6';const p=project([0,0,0]);ctx.fillText('Galactic centre',p[0]+8,p[1]-8);
+ }}
  if(catalogSphere&&span<=100){const p=project(catalogSphere.center);ctx.strokeStyle='#3b655c';ctx.setLineDash([3,5]);ctx.beginPath();ctx.ellipse(p[0],p[1],catalogSphere.radius*w/span,catalogSphere.radius*w/span,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
  const alpha=clamp((100-span)/50,0,1);ctx.globalAlpha=alpha*.48;
  for(const star of stars){const pos=[star.x,star.y,star.z],p=project(pos);if(p[0]<-8||p[0]>w+8||p[1]<-8||p[1]>h+8)continue;const r=clamp(1.2+Math.log10(1+star.lum)*1.1,1.2,4);
@@ -332,7 +348,8 @@ function frame(){
 }
 (async()=>{
  try{
-  initGL();const data=await api('galaxy');spec=data.spec;sun=data.sun_pc;
+  initGL();const data=await api('galaxy');spec=data.spec;sun=data.sun_pc;armPaths=data.arm_paths_kpc;
+  loadGasPortrait(data.gas_portrait);
   restoreState();resize();setPivot(pivotName);$('height').value=Math.round(center[2]);showCard();updateControls();
   await loadDiscoveries();refresh();frame();
  }catch(error){$('status').textContent=error.message+'\nStart: uv run python -m galactic.serve';}

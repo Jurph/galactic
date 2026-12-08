@@ -12,16 +12,12 @@ Solar System anchor; record which it is when citing.
 
 ## Galaxy (§1)
 
-- We generate spiral arms 0.4 kpc wide, anchored at 4 kpc with a 20° phase. We need to know *What is
-  the true observed ratio of arm width to galactocentric radius, and where do the Milky Way's arms
-  actually sit?* [1.1]
-- The ring's location has a CO-traced H₂ anchor, but the gas proxy is not a fitted density profile.
-  What is the observed ring-to-solar-circle contrast for a consistent tracer and density measure? [1.1]
+- Spiral-arm centrelines use Reid et al.'s maser fits over the reported intervals. What traces the
+  unmodeled stretches, and how wide is the enhancement in neutral gas? [1.1]
 - The bulge uses McMillan's `q = 0.5` axisymmetric approximation. A model of the Milky Way's
   triaxial bar and box/peanut structure remains open. [1.2.1]
-- We generate gas as a 2 kpc-wide ring plus a 0.6-weighted 7 kpc exponential, with a 0.3/0.7
-  arm-to-interarm contrast. We need to know *What is the true observed ratio of gas surface density in
-  the arms to between the arms?* [1.2.3]
+- H I and H₂ use separate radial fits with the same heuristic 0.3/0.7 arm enhancement. What is the
+  measured arm-to-interarm contrast for each tracer at the same resolution? [1.2.3]
 - We generate glowing emission nebulae with a 0.25 normalization on gas density to the power 1.4. We
   need to know *What is the true observed ratio of emission-nebula (H II region) area to total gas
   area?* [1.3.4]
