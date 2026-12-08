@@ -646,6 +646,11 @@ at 3–12 radii with `logU(3×10⁻⁴, 0.03)` of the budget [60].
 
 7.1.3 Moons under 6×10¹⁹ kg (~200 km) are dropped. `[TODO - find source for native moon counts,
 spacing and mass weights]`.
+The Sol exam compares median adjacent period ratios and separations in mutual Hill radii
+against the Galilean and five major Uranian moons. The catalog uses
+[JPL mean elements](https://ssd.jpl.nasa.gov/sats/elem/) and
+[physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) for Ariel and Umbriel.
+These are Solar System benchmarks, not a universal spacing prior.
 
 7.2 **Events rewrite the system** in time order:
 

@@ -20,12 +20,33 @@ def sol():
 def test_planet_made_from_star_distance_and_type_brackets_core_properties(sol, name):
     real = find_body((sol,), name)
     result = exam_planet(real, sol.star, sol.age_years, DRAWS, closed_book=False)
-    diagnostics = {"bond_albedo", "intrinsic_heat_flux_w_m2"}
+    diagnostics = {"bond_albedo", "intrinsic_heat_flux_w_m2", "median_moon_period_ratio", "median_moon_gap_hill"}
     assert [g.prop for g in result.grades if g.verdict == "miss" and g.prop not in diagnostics] == []
     assert any(g.prop == "surface_temp_k" for g in result.grades)
     if name == "Uranus":
         assert next(g for g in result.grades if g.prop == "bond_albedo").real == "0.3"
     assert result.likeness > 0
+
+
+@pytest.mark.parametrize(("planet", "period_ratio", "gap_hill"), [
+    ("Jupiter", 2.02, 15.5),
+    ("Uranus", 1.71, 16.9),
+])
+def test_moon_spacing_benchmarks_use_the_major_moon_chain(sol, planet, period_ratio, gap_hill):
+    body = find_body((sol,), planet)
+    result = exam_planet(body, sol.star, sol.age_years, DRAWS, closed_book=False)
+    observed = {g.prop: float(g.real) for g in result.grades if g.prop.startswith("median_moon_")}
+    assert observed == pytest.approx({
+        "median_moon_period_ratio": period_ratio, "median_moon_gap_hill": gap_hill,
+    }, abs=0.02)
+
+
+def test_moonless_draws_do_not_get_a_zero_spacing_grade(sol, monkeypatch):
+    jupiter = find_body((sol,), "Jupiter")
+    monkeypatch.setattr(exam, "generate_planet", lambda *args, **kwargs: replace(jupiter, moons=()))
+    result = exam_planet(jupiter, sol.star, sol.age_years, 1, closed_book=False)
+    assert not any(g.prop.startswith("median_moon_") for g in result.grades)
+    assert next(g for g in result.grades if g.prop == "major_moons").generated == "0 – 0"
 
 
 def test_io_made_from_parent_and_orbit_brackets_the_real_one(sol):

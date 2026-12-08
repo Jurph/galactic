@@ -7,6 +7,8 @@ Intrinsic heat flux (W/m²) is graded only for open-book giants, where the giant
 
 Triton is not examined individually: draws do not condition on a rare, massive capture. Neptune's satellite system is still graded.
 
+Jupiter and Uranus spacing grades compare the median adjacent period ratio and median gap in mutual Hill radii among moons at least 200 km in radius, excluding captures. Draws with no eligible pair are omitted from spacing only; moon counts are graded separately. Spacing does not diagnose resonance or stability and does not enter likeness.
+
 | Body | Open book | Closed book | Misses (open book) |
 |---|---|---|---|
 | Mercury | 18% | 0% | bond_albedo |
@@ -134,6 +136,8 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | moon_mass_ratio | 2.07e-04 | 5.28e-05 – 2.66e-04 | 0.82 | ok |
 | massive_rings | False | False 68%, True 32% | 0.69 | ok |
 | retrograde_major_moon | False | False 98%, True 2% | 0.97 | ok |
+| median_moon_period_ratio | 2.02 | 1.29 – 3.57 | 0.44 | ok |
+| median_moon_gap_hill | 15.5 | 11.1 – 40.7 | 0.32 | ok |
 | intrinsic_heat_flux_w_m2 | 7.49 | 0.408 – 150 | 0.47 | ok |
 
 ## Saturn — open book (likeness 10%)
@@ -174,6 +178,8 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | moon_mass_ratio | 1.04e-04 | 3.38e-05 – 2.53e-04 | 0.58 | ok |
 | massive_rings | False | False 92%, True 8% | 0.92 | ok |
 | retrograde_major_moon | False | False 91%, True 9% | 0.91 | ok |
+| median_moon_period_ratio | 1.71 | 1.74 – 2.53 | 0.04 | edge |
+| median_moon_gap_hill | 16.9 | 10.7 – 30.4 | 0.42 | ok |
 | intrinsic_heat_flux_w_m2 | 0.078 | 0.019 – 3.65 | 0.27 | ok |
 
 ## Neptune — open book (likeness 16%)
@@ -389,6 +395,8 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | moon_mass_ratio | 2.07e-04 | 0 – 4.23e-03 | 0.86 | ok |
 | massive_rings | False | False 77%, True 23% | 0.77 | ok |
 | retrograde_major_moon | False | False 98%, True 2% | 0.98 | ok |
+| median_moon_period_ratio | 2.02 | 1.72 – 3.73 | 0.38 | ok |
+| median_moon_gap_hill | 15.5 | 11.1 – 35.1 | 0.21 | ok |
 
 ## Saturn — closed book (likeness 6%)
 
@@ -429,6 +437,8 @@ Feed the measured global emission temperature into the 1-bar conversion. This is
 | moon_mass_ratio | 1.04e-04 | 0 – 2.54e-04 | 0.55 | ok |
 | massive_rings | False | False 90%, True 10% | 0.90 | ok |
 | retrograde_major_moon | False | False 74%, True 26% | 0.73 | ok |
+| median_moon_period_ratio | 1.71 | 1.66 – 2.43 | 0.09 | ok |
+| median_moon_gap_hill | 16.9 | 10.9 – 28.6 | 0.40 | ok |
 
 ## Neptune — closed book (likeness 4%)
 

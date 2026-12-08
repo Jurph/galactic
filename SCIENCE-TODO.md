@@ -156,9 +156,9 @@ Solar System anchor; record which it is when citing.
 
 ## Satellites, rings and moons (§7–8)
 
-- We generate native moons with set counts, spacings and mass weights (e.g. 3–5 moons with spacing
-  ×1.4–1.8). We need to know *What is the true observed ratio of regular-moon counts, spacings and
-  masses in giant-planet systems?* [7.1.3]
+- The Sol exam benchmarks adjacent period ratios and mutual Hill spacing against Jupiter and
+  Uranus. How should regular-moon counts, spacings and mass weights vary across giant-planet
+  systems? [7.1.3]
 - We generate capture outcomes with probabilities: 70% disruptive, 40% retrograde, stripping beyond
   0.2 Hill radii, and set debris-moon distances. A from-scratch Neptune gets a retrograde captive 18% of
   the time. We need to know *What is the true observed ratio of disruptive to non-disruptive captures,

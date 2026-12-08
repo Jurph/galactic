@@ -826,6 +826,27 @@
             <is_tidally_locked>true</is_tidally_locked>
             <albedo>0.32</albedo>
           </moon>
+          <!-- Ariel and Umbriel: JPL SSD mean elements (URA182) and physical parameters (URA111). -->
+          <moon>
+            <name>Ariel</name>
+            <moon_type>I</moon_type>
+            <mass_kg>1.251e21</mass_kg>
+            <radius_km>578.9</radius_km>
+            <density_kg_m3>1539</density_kg_m3>
+            <orbital_distance_km>190929</orbital_distance_km>
+            <orbital_period_hours>60.489096</orbital_period_hours>
+            <is_tidally_locked>true</is_tidally_locked>
+          </moon>
+          <moon>
+            <name>Umbriel</name>
+            <moon_type>I</moon_type>
+            <mass_kg>1.275e21</mass_kg>
+            <radius_km>584.7</radius_km>
+            <density_kg_m3>1523</density_kg_m3>
+            <orbital_distance_km>265986</orbital_distance_km>
+            <orbital_period_hours>99.460248</orbital_period_hours>
+            <is_tidally_locked>true</is_tidally_locked>
+          </moon>
           <station>
             <name>Uranus Control</name>
             <large_berths>1</large_berths>

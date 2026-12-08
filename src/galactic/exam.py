@@ -15,6 +15,7 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import median
 
 from . import procgen as pg
 from .bombardment import MIN_BASIN_FRACTION
@@ -195,6 +196,22 @@ def moon_system(planet: Body) -> MoonSystem:
     )
 
 
+def _median_moon_spacing(planet: Body) -> tuple[float, float] | None:
+    moons = sorted(
+        (m for m in planet.moons if m.radius_km >= MAJOR_MOON_RADIUS_KM and m.origin != "captured"),
+        key=lambda m: m.orbit.semi_major_axis_km,
+    )
+    if len(moons) < 2:
+        return None
+    periods, separations = [], []
+    for inner, outer in zip(moons, moons[1:]):
+        a1, a2 = inner.orbit.semi_major_axis_km, outer.orbit.semi_major_axis_km
+        hill_radius = (a1 + a2) / 2 * math.cbrt((inner.mass_kg + outer.mass_kg) / (3 * planet.mass_kg))
+        periods.append(outer.orbit.period_days / inner.orbit.period_days)
+        separations.append((a2 - a1) / hill_radius)
+    return median(periods), median(separations)
+
+
 def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_book: bool) -> Result:
     prior = None if closed_book else catalog_planet_classes()[real.name]
     def draw(rng: SeededRandom) -> Body:
@@ -213,6 +230,13 @@ def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_boo
             grade_category("retrograde_major_moon", str(textbook.retrograde_major_moon),
                            [str(s.retrograde_major_moon) for s in systems]),
         ]
+        if real.name in ("Jupiter", "Uranus"):
+            observed = _median_moon_spacing(real)
+            assert observed is not None  # Both catalog reference chains must have adjacent pairs.
+            spacing = [pair for b in bodies if (pair := _median_moon_spacing(b)) is not None]
+            if spacing:
+                for i, label in enumerate(("median_moon_period_ratio", "median_moon_gap_hill")):
+                    grades.append(grade_numeric(label, observed[i], [pair[i] for pair in spacing]))
         if not closed_book and (flux := TEXTBOOK_INTRINSIC_FLUX_W_M2.get(real.name)) is not None:
             generated = []
             for body in bodies:
@@ -283,6 +307,10 @@ def report(results: list[Result], draws: int) -> str:
              "The reference is emitted heat minus absorbed sunlight; it does not enter the likeness score.", "",
              "Triton is not examined individually: draws do not condition on a rare, massive capture. "
              "Neptune's satellite system is still graded.", "",
+             "Jupiter and Uranus spacing grades compare the median adjacent period ratio and median gap "
+             "in mutual Hill radii among moons at least 200 km in radius, excluding captures. Draws "
+             "with no eligible pair are omitted from spacing only; moon counts are graded separately. "
+             "Spacing does not diagnose resonance or stability and does not enter likeness.", "",
              "| Body | Open book | Closed book | Misses (open book) |", "|---|---|---|---|"]
     by_name: dict[str, dict[bool, Result]] = {}
     for r in results:
