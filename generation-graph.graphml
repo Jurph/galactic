@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:y="http://www.yworks.com/xml/graphml" xmlns:yed="http://www.yworks.com/xml/yed/3" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://www.yworks.com/xml/schema/graphml/1.1/ygraphml.xsd">
   <!-- galactic generation value-dependency graph: one node per generated value, one edge per "feeds into".
-       Generated from the research edge lists behind GENERATION.md. Columns are dependency depth;
-       colours are pipeline stages (node name prefix). In yEd: Layout > Hierarchic for a fresh layout. -->
+       Describes the cascade in GENERATION.md. Colours distinguish pipeline stages.
+       In yEd: Layout > Hierarchic for a fresh dependency-depth layout. -->
   <key for="node" id="d0" yfiles.type="nodegraphics"/>
   <key for="edge" id="d1" yfiles.type="edgegraphics"/>
   <key attr.name="description" attr.type="string" for="node" id="d2"/>
@@ -825,13 +825,13 @@
       </data>
     </node>
     <node id="n68">
-      <data key="d2">body.spin.despun</data>
+      <data key="d2">body.spin.initial</data>
       <data key="d0">
         <y:ShapeNode>
           <y:Geometry height="30.0" width="131.2" x="3000.0" y="110.0"/>
           <y:Fill color="#8AB17D" transparent="false"/>
           <y:BorderStyle color="#000000" type="line" width="1.0"/>
-          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.despun</y:NodeLabel>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.initial</y:NodeLabel>
           <y:Shape type="roundrectangle"/>
         </y:ShapeNode>
       </data>
@@ -2204,6 +2204,342 @@
         </y:ShapeNode>
       </data>
     </node>
+    <node id="n183">
+      <data key="d2">spin.initial_priors</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="152.8" x="2400.0" y="-55.0"/>
+          <y:Fill color="#E9C46A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">spin.initial_priors</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n184">
+      <data key="d2">spin.seeded_stream</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="145.6" x="2400.0" y="-110.0"/>
+          <y:Fill color="#E9C46A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">spin.seeded_stream</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n185">
+      <data key="d2">spin.inertia_factors</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="160.0" x="2400.0" y="-165.0"/>
+          <y:Fill color="#E9C46A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">spin.inertia_factors</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n186">
+      <data key="d2">spin.dissipation_priors</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="181.6" x="2400.0" y="-220.0"/>
+          <y:Fill color="#E9C46A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">spin.dissipation_priors</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n187">
+      <data key="d2">spin.thermal_response_fits</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="203.2" x="2400.0" y="-275.0"/>
+          <y:Fill color="#E9C46A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">spin.thermal_response_fits</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n188">
+      <data key="d2">spin.resonance_priors</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="167.2" x="2400.0" y="-330.0"/>
+          <y:Fill color="#E9C46A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">spin.resonance_priors</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n189">
+      <data key="d2">body.spin.pre_tidal_ocean</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="196.0" x="5100.0" y="-55.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.pre_tidal_ocean</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n190">
+      <data key="d2">body.spin.inertia</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="138.4" x="5100.0" y="-110.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.inertia</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n191">
+      <data key="d2">body.spin.gravitational_torque</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="232.0" x="5450.0" y="-55.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.gravitational_torque</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n192">
+      <data key="d2">body.spin.thermal_torque</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="188.8" x="5450.0" y="-110.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.thermal_torque</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n193">
+      <data key="d2">body.spin.impact_kick</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="167.2" x="5450.0" y="-165.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.impact_kick</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n194">
+      <data key="d2">body.spin.torque_budget</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="181.6" x="5800.0" y="-55.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.torque_budget</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n195">
+      <data key="d2">body.spin.evolved</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="138.4" x="6150.0" y="-55.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.evolved</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n196">
+      <data key="d2">body.spin.resolved</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="145.6" x="6500.0" y="-55.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.resolved</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n197">
+      <data key="d2">body.spin.spin_orbit_ratio</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="203.2" x="6850.0" y="-55.0"/>
+          <y:Fill color="#8AB17D" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#000000" modelName="internal" modelPosition="c">body.spin.spin_orbit_ratio</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n198">
+      <data key="d2">moon.formation_myr</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="145.6" x="5450.0" y="-385.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.formation_myr</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n199">
+      <data key="d2">moon.spin.initial</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="138.4" x="5450.0" y="-440.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.initial</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n200">
+      <data key="d2">moon.spin.elapsed_years</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="181.6" x="5800.0" y="-385.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.elapsed_years</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n201">
+      <data key="d2">moon.spin.pre_tidal_ocean</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="196.0" x="6850.0" y="-330.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.pre_tidal_ocean</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n202">
+      <data key="d2">moon.spin.inertia</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="138.4" x="6850.0" y="-385.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.inertia</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n203">
+      <data key="d2">moon.spin.gravitational_torque</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="232.0" x="7200.0" y="-330.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.gravitational_torque</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n204">
+      <data key="d2">moon.spin.torque_budget</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="181.6" x="7550.0" y="-330.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.torque_budget</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n205">
+      <data key="d2">moon.spin.evolved</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="138.4" x="7900.0" y="-330.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.evolved</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n206">
+      <data key="d2">moon.spin.resolved</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="145.6" x="8250.0" y="-330.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.resolved</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n207">
+      <data key="d2">moon.spin.rotation_period</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="196.0" x="8600.0" y="-330.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.rotation_period</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n208">
+      <data key="d2">moon.spin.axial_tilt</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="160.0" x="8600.0" y="-385.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.axial_tilt</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n209">
+      <data key="d2">moon.spin.pole_longitude</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="188.8" x="8600.0" y="-440.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.pole_longitude</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
+    <node id="n210">
+      <data key="d2">moon.spin.spin_orbit_ratio</data>
+      <data key="d0">
+        <y:ShapeNode>
+          <y:Geometry height="30.0" width="203.2" x="8600.0" y="-495.0"/>
+          <y:Fill color="#5A189A" transparent="false"/>
+          <y:BorderStyle color="#000000" type="line" width="1.0"/>
+          <y:NodeLabel alignment="center" autoSizePolicy="content" fontFamily="Dialog" fontSize="12" fontStyle="plain" textColor="#FFFFFF" modelName="internal" modelPosition="c">moon.spin.spin_orbit_ratio</y:NodeLabel>
+          <y:Shape type="roundrectangle"/>
+        </y:ShapeNode>
+      </data>
+    </node>
     <edge id="e0" source="n2" target="n130">
       <data key="d3">methane availability</data>
       <data key="d1">
@@ -2600,28 +2936,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e36" source="n17" target="n68">
-      <data key="d3">0.8 AU (M*/Msun)^1/3</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">0.8 AU (M*/Msun)^1/3</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e37" source="n17" target="n76">
-      <data key="d3">tidal timescale heuristic</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">tidal timescale heuristic</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e38" source="n17" target="n30">
       <data key="d3">10 m/L Gyr</data>
       <data key="d1">
@@ -2706,17 +3020,6 @@
           <y:LineStyle color="#555555" type="line" width="1.0"/>
           <y:Arrows source="none" target="standard"/>
           <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">oxygenation delay</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e46" source="n18" target="n76">
-      <data key="d3">age thresholds</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">age thresholds</y:EdgeLabel>
           <y:BendStyle smoothed="false"/>
         </y:PolyLineEdge>
       </data>
@@ -3436,28 +3739,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e112" source="n46" target="n68">
-      <data key="d3">despin limit</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">despin limit</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e113" source="n46" target="n76">
-      <data key="d3">tide heuristic</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">tide heuristic</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e114" source="n46" target="n115">
       <data key="d3">canonical hash input</data>
       <data key="d1">
@@ -3630,17 +3911,6 @@
           <y:LineStyle color="#555555" type="line" width="1.0"/>
           <y:Arrows source="none" target="standard"/>
           <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">periapsis Hill sphere</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e130" source="n52" target="n86">
-      <data key="d3">lock/despin branches</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">lock/despin branches</y:EdgeLabel>
           <y:BendStyle smoothed="false"/>
         </y:PolyLineEdge>
       </data>
@@ -3883,39 +4153,6 @@
           <y:LineStyle color="#555555" type="line" width="1.0"/>
           <y:Arrows source="none" target="standard"/>
           <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">gas: uniform range; small: density</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e153" source="n61" target="n101">
-      <data key="d3">giant/free/despun branches</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">giant/free/despun branches</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e154" source="n61" target="n68">
-      <data key="d3">solids only</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">solids only</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e155" source="n61" target="n86">
-      <data key="d3">free-rotator tables</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">free-rotator tables</y:EdgeLabel>
           <y:BendStyle smoothed="false"/>
         </y:PolyLineEdge>
       </data>
@@ -4250,17 +4487,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e186" source="n67" target="n76">
-      <data key="d3">mass threshold</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">mass threshold</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e187" source="n67" target="n94">
       <data key="d3">GM/R²</data>
       <data key="d1">
@@ -4404,28 +4630,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e200" source="n68" target="n101">
-      <data key="d3">|N(0,1)|, 30% flipped</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">|N(0,1)|, 30% flipped</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e201" source="n68" target="n86">
-      <data key="d3">P_orb x logU(0.3,3)</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">P_orb x logU(0.3,3)</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e202" source="n69" target="n110">
       <data key="d3">reservoir composition kept</data>
       <data key="d1">
@@ -4525,28 +4729,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e211" source="n76" target="n101">
-      <data key="d3">|N(0,1.5)|</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">|N(0,1.5)|</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e212" source="n76" target="n86">
-      <data key="d3">locked: P_orb</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">locked: P_orb</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e213" source="n76" target="n91">
       <data key="d3">star-lock branch</data>
       <data key="d1">
@@ -4598,28 +4780,6 @@
           <y:LineStyle color="#555555" type="line" width="1.0"/>
           <y:Arrows source="none" target="standard"/>
           <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">Teff^4=Teq^4+Tint^4</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e218" source="n79" target="n101">
-      <data key="d3">angular momentum kick</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">angular momentum kick</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e219" source="n79" target="n85">
-      <data key="d3">angular momentum kick</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">angular momentum kick</y:EdgeLabel>
           <y:BendStyle smoothed="false"/>
         </y:PolyLineEdge>
       </data>
@@ -4855,17 +5015,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e241" source="n84" target="n148">
-      <data key="d3">60-parent-radii lock limit</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">60-parent-radii lock limit</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e242" source="n84" target="n179">
       <data key="d3">volcanic and ice-warm lifetimes</data>
       <data key="d1">
@@ -5016,17 +5165,6 @@
           <y:LineStyle color="#555555" type="line" width="1.0"/>
           <y:Arrows source="none" target="standard"/>
           <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">shoreline, Jeans retention</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
-    <edge id="e256" source="n93" target="n101">
-      <data key="d3">impact angular momentum</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">impact angular momentum</y:EdgeLabel>
           <y:BendStyle smoothed="false"/>
         </y:PolyLineEdge>
       </data>
@@ -6076,17 +6214,6 @@
         </y:PolyLineEdge>
       </data>
     </edge>
-    <edge id="e352" source="n135" target="n148">
-      <data key="d3">60-parent-radii lock limit</data>
-      <data key="d1">
-        <y:PolyLineEdge>
-          <y:LineStyle color="#555555" type="line" width="1.0"/>
-          <y:Arrows source="none" target="standard"/>
-          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">60-parent-radii lock limit</y:EdgeLabel>
-          <y:BendStyle smoothed="false"/>
-        </y:PolyLineEdge>
-      </data>
-    </edge>
     <edge id="e353" source="n135" target="n178">
       <data key="d3">parent tide</data>
       <data key="d1">
@@ -6666,6 +6793,1029 @@
           <y:LineStyle color="#555555" type="line" width="1.0"/>
           <y:Arrows source="none" target="standard"/>
           <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">assembled like a planet</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e406" source="n61" target="n68">
+      <data key="d3">selects initial spin distribution</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">selects initial spin distribution</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e407" source="n183" target="n68">
+      <data key="d3">solids near 24 h; gas giants 9–18 h; ice giants 13–20 h</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">solids near 24 h; gas giants 9–18 h; ice giants 13–20 h</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e408" source="n184" target="n68">
+      <data key="d3">seeded initial spin and pole</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">seeded initial spin and pole</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e409" source="n114" target="n189">
+      <data key="d3">temperature at the settled albedo</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">temperature at the settled albedo</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e410" source="n100" target="n189">
+      <data key="d3">greenhouse and gas-surface gate</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">greenhouse and gas-surface gate</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e411" source="n106" target="n189">
+      <data key="d3">liquid-water pressure and redistribution</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">liquid-water pressure and redistribution</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e412" source="n108" target="n189">
+      <data key="d3">available surface water</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">available surface water</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e413" source="n68" target="n189">
+      <data key="d3">initial obliquity; no fixed dayside</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">initial obliquity; no fixed dayside</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e414" source="n61" target="n189">
+      <data key="d3">surface on solids only</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">surface on solids only</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e415" source="n67" target="n190">
+      <data key="d3">M</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">M</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e416" source="n84" target="n190">
+      <data key="d3">R squared</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">R squared</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e417" source="n61" target="n190">
+      <data key="d3">solid versus giant</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">solid versus giant</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e418" source="n185" target="n190">
+      <data key="d3">k = 0.33 solid; 0.25 giant</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">k = 0.33 solid; 0.25 giant</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e419" source="n17" target="n191">
+      <data key="d3">perturber mass squared</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">perturber mass squared</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e420" source="n84" target="n191">
+      <data key="d3">R to the fifth</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">R to the fifth</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e421" source="n46" target="n191">
+      <data key="d3">inverse sixth power</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">inverse sixth power</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e422" source="n51" target="n191">
+      <data key="d3">constant-time-lag slope and equilibrium</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">constant-time-lag slope and equilibrium</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e423" source="n61" target="n191">
+      <data key="d3">solid versus giant lag</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">solid versus giant lag</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e424" source="n189" target="n191">
+      <data key="d3">liquid coverage scales ocean loss</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">liquid coverage scales ocean loss</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e425" source="n186" target="n191">
+      <data key="d3">k2/Q: 0.001 solid; 0.00001 giant; ocean +0.02 at 71%</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">k2/Q: 0.001 solid; 0.00001 giant; ocean +0.02 at 71%</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e426" source="n100" target="n192">
+      <data key="d3">N2 and CO2 response families</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">N2 and CO2 response families</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e427" source="n106" target="n192">
+      <data key="d3">pressure bulge and response frequency</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">pressure bulge and response frequency</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e428" source="n59" target="n192">
+      <data key="d3">mean-distance stellar flux</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">mean-distance stellar flux</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e429" source="n17" target="n192">
+      <data key="d3">stellar quadrupole coupling</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">stellar quadrupole coupling</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e430" source="n67" target="n192">
+      <data key="d3">part of mean density</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">part of mean density</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e431" source="n84" target="n192">
+      <data key="d3">volume and mean density</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">volume and mean density</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e432" source="n46" target="n192">
+      <data key="d3">inverse cube in coupling</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">inverse cube in coupling</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e433" source="n61" target="n192">
+      <data key="d3">solid planets only</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">solid planets only</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e434" source="n187" target="n192">
+      <data key="d3">pressure and flux interpolation</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">pressure and flux interpolation</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e435" source="n79" target="n193">
+      <data key="d3">impact mass and time</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">impact mass and time</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e436" source="n93" target="n193">
+      <data key="d3">impact speed</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">impact speed</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e437" source="n84" target="n193">
+      <data key="d3">lever arm and breakup rate</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">lever arm and breakup rate</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e438" source="n67" target="n193">
+      <data key="d3">breakup rate</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">breakup rate</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e439" source="n184" target="n193">
+      <data key="d3">impact parameter and direction</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">impact parameter and direction</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e440" source="n190" target="n194">
+      <data key="d3">torque divided by inertia</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">torque divided by inertia</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e441" source="n191" target="n194">
+      <data key="d3">gravitational slope and equilibrium</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">gravitational slope and equilibrium</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e442" source="n192" target="n194">
+      <data key="d3">opposing axial torque term</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">opposing axial torque term</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e443" source="n52" target="n194">
+      <data key="d3">mean motion and synchronous period</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">mean motion and synchronous period</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e444" source="n68" target="n195">
+      <data key="d3">starting spin vector</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">starting spin vector</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e445" source="n194" target="n195">
+      <data key="d3">evolve between impacts</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">evolve between impacts</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e446" source="n18" target="n195">
+      <data key="d3">time available</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">time available</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e447" source="n193" target="n195">
+      <data key="d3">timed vector changes</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">timed vector changes</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e448" source="n51" target="n195">
+      <data key="d3">triaxial harmonics</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">triaxial harmonics</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e449" source="n188" target="n195">
+      <data key="d3">triaxiality 0.0001; tilt at most 30 degrees; up to 4:1</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">triaxiality 0.0001; tilt at most 30 degrees; up to 4:1</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e450" source="n184" target="n195">
+      <data key="d3">independent capture draw</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">independent capture draw</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e451" source="n195" target="n196">
+      <data key="d3">modeled spin</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">modeled spin</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e452" source="n20" target="n196">
+      <data key="d3">measured spin values win</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">measured spin values win</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e453" source="n196" target="n76">
+      <data key="d3">1:1 state, distinct from higher capture</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">1:1 state, distinct from higher capture</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e454" source="n196" target="n86">
+      <data key="d3">final sidereal period</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">final sidereal period</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e455" source="n196" target="n101">
+      <data key="d3">final obliquity</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">final obliquity</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e456" source="n196" target="n85">
+      <data key="d3">final pole longitude</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">final pole longitude</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e457" source="n196" target="n197">
+      <data key="d3">higher capture, 3:2 through 4:1</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">higher capture, 3:2 through 4:1</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e458" source="n124" target="n198">
+      <data key="d3">native zero, or formation or capture time</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">native zero, or formation or capture time</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e459" source="n18" target="n200">
+      <data key="d3">present age</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">present age</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e460" source="n198" target="n200">
+      <data key="d3">subtract time before formation or capture</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">subtract time before formation or capture</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e461" source="n183" target="n199">
+      <data key="d3">period near 10 h; random initial obliquity and pole</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">period near 10 h; random initial obliquity and pole</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e462" source="n184" target="n199">
+      <data key="d3">seeded moon spin</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">seeded moon spin</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e463" source="n158" target="n201">
+      <data key="d3">available surface water</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">available surface water</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e464" source="n177" target="n201">
+      <data key="d3">greenhouse, pressure and redistribution</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">greenhouse, pressure and redistribution</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e465" source="n180" target="n201">
+      <data key="d3">absorbed starlight</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">absorbed starlight</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e466" source="n32" target="n201">
+      <data key="d3">stellar heating</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">stellar heating</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e467" source="n25" target="n201">
+      <data key="d3">stellar heating</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">stellar heating</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e468" source="n50" target="n201">
+      <data key="d3">parent system insolation</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">parent system insolation</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e469" source="n199" target="n201">
+      <data key="d3">initial obliquity; no fixed dayside</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">initial obliquity; no fixed dayside</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e470" source="n159" target="n202">
+      <data key="d3">M</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">M</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e471" source="n174" target="n202">
+      <data key="d3">R squared</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">R squared</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e472" source="n185" target="n202">
+      <data key="d3">solid moment of inertia</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">solid moment of inertia</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e473" source="n7" target="n203">
+      <data key="d3">perturber mass squared</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">perturber mass squared</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e474" source="n174" target="n203">
+      <data key="d3">R to the fifth</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">R to the fifth</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e475" source="n135" target="n203">
+      <data key="d3">distance and eccentricity functions</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">distance and eccentricity functions</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e476" source="n201" target="n203">
+      <data key="d3">liquid coverage scales ocean loss</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">liquid coverage scales ocean loss</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e477" source="n186" target="n203">
+      <data key="d3">k2/Q: 0.001 solid; ocean +0.02 at 71%</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">k2/Q: 0.001 solid; ocean +0.02 at 71%</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e478" source="n202" target="n204">
+      <data key="d3">torque divided by inertia</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">torque divided by inertia</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e479" source="n203" target="n204">
+      <data key="d3">parent tide; no stellar thermal torque</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">parent tide; no stellar thermal torque</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e480" source="n135" target="n204">
+      <data key="d3">mean motion and synchronous period</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">mean motion and synchronous period</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e481" source="n199" target="n205">
+      <data key="d3">starting spin vector</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">starting spin vector</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e482" source="n204" target="n205">
+      <data key="d3">torque over the elapsed interval</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">torque over the elapsed interval</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e483" source="n200" target="n205">
+      <data key="d3">time with the current parent</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">time with the current parent</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e484" source="n135" target="n205">
+      <data key="d3">eccentricity sets triaxial harmonics</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">eccentricity sets triaxial harmonics</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e485" source="n188" target="n205">
+      <data key="d3">triaxiality 0.0001; tilt at most 30 degrees; up to 4:1</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">triaxiality 0.0001; tilt at most 30 degrees; up to 4:1</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e486" source="n184" target="n205">
+      <data key="d3">independent capture draw</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">independent capture draw</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e487" source="n205" target="n206">
+      <data key="d3">modeled spin</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">modeled spin</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e488" source="n20" target="n206">
+      <data key="d3">measured spin values win</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">measured spin values win</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e489" source="n206" target="n148">
+      <data key="d3">1:1 state with parent</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">1:1 state with parent</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e490" source="n206" target="n207">
+      <data key="d3">final sidereal period</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">final sidereal period</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e491" source="n206" target="n208">
+      <data key="d3">final obliquity</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">final obliquity</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e492" source="n206" target="n209">
+      <data key="d3">final pole longitude</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">final pole longitude</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e493" source="n206" target="n210">
+      <data key="d3">higher capture, 3:2 through 4:1</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">higher capture, 3:2 through 4:1</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e494" source="n148" target="n182">
+      <data key="d3">synchronous state</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">synchronous state</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e495" source="n207" target="n182">
+      <data key="d3">sidereal period</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">sidereal period</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e496" source="n208" target="n182">
+      <data key="d3">obliquity</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">obliquity</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e497" source="n209" target="n182">
+      <data key="d3">pole longitude</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">pole longitude</y:EdgeLabel>
+          <y:BendStyle smoothed="false"/>
+        </y:PolyLineEdge>
+      </data>
+    </edge>
+    <edge id="e498" source="n210" target="n182">
+      <data key="d3">higher resonance</data>
+      <data key="d1">
+        <y:PolyLineEdge>
+          <y:LineStyle color="#555555" type="line" width="1.0"/>
+          <y:Arrows source="none" target="standard"/>
+          <y:EdgeLabel alignment="center" fontFamily="Dialog" fontSize="10" fontStyle="plain" textColor="#333333" modelName="centered" modelPosition="center" preferredPlacement="anywhere" ratio="0.5">higher resonance</y:EdgeLabel>
           <y:BendStyle smoothed="false"/>
         </y:PolyLineEdge>
       </data>
