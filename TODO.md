@@ -219,7 +219,9 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
      place (resumable; no second file, no `.bak`). Measured on a 499-system copy: ~100 systems/s on
      this 4-core machine, so ~4–5 min for 21k; `--vacuum` returns freed pages (22.8 → 5.8 MB there).
   The server regenerates a stale system when it is opened and, unless started with `--no-refresh`,
-  refreshes stale rows in the background while idle (3 s without requests).
+  runs under `supervise.py`: a generator edit that builds restarts it on the new code, and it refreshes
+  stale rows in pooled batches while idle (3 s without requests), retiring stars that can no longer
+  be built.
 - **Storage:** models are canonical JSON (7 significant digits, `profile_deg` dropped and restored on
   read) compressed with zlib: ~45 KB → ~7 KB per system. Legacy plain-JSON rows stay readable.
 - **Generation cost** (~29 ms/system single-threaded, from ~60): climate area fractions come from the

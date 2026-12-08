@@ -2,6 +2,10 @@
 
     uv run python -m galactic.serve            # then open http://127.0.0.1:8765/galaxy-view.html
 
+By default a supervisor (supervise.py) runs the server as a child, restarts it when the generator
+changes, and the server rebuilds stale atlas systems in the background whenever the API is idle.
+`--no-refresh` serves directly: no watcher, no background rebuild.
+
 The physics stays in Python; pages ask for what they need:
     GET /api/galaxy                        galaxy parameters and the Sun's position
     GET /api/stars?x=&y=&z=&r=             main-sequence stars within r pc (≤ 40) with atlas badges
@@ -21,24 +25,27 @@ import json
 import os
 import math
 import heapq
+import socket
+import sys
 import threading
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import asdict
-from functools import lru_cache
+from functools import lru_cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import names as naming
-from .atlas import PRESETS, Atlas, nearby_sectors, summarize, default_path, _build
+from . import supervise
+from .atlas import PRESETS, Atlas, Prepared, nearby_sectors, prepare, summarize, default_path, _build
 from .catalog import load_catalog
 from .find import star_by_code
 from .galaxy import MILKY_WAY, stellar_density
 from .generate import generate_system_for
-from .stars import ReplacedStar, sun_position_pc
+from .stars import ReplacedStar, StarLike, sun_position_pc
 
 PROTOTYPES = Path(__file__).resolve().parents[2] / "prototypes"
 MAX_STAR_RADIUS_PC = 40.0
@@ -51,12 +58,19 @@ BADGE_LABELS = {
     "triton": "captured retrograde moon",
     "oxygen-desert": "abiotic oxygen",
 }
+REFRESH_IDLE_S = 3.0  # the background rebuild waits this long after the last API request
 
 
 @lru_cache(maxsize=1)
 def _catalog() -> dict[str, dict]:
     """Catalog systems (Sol, TRAPPIST-1, …) as payloads, by system name. Callers copy before handing out."""
     return {system.name: asdict(system) for system in load_catalog()}
+
+
+def _prepare_here(record: StarLike) -> Prepared:
+    """`atlas._build` in this process, through this module's names (tests stub generation here)."""
+    system = generate_system_for(record)
+    return prepare(record, summarize(system), system)
 
 
 class GalaxyServer:
@@ -72,6 +86,7 @@ class GalaxyServer:
         self._focus_pending = None
         self._focus_running = False
         self.atlas_path = atlas_path
+        self._refresh_batch = 4 * max(1, workers)
         self._last_request = time.monotonic()
         self._refresh_stop = threading.Event()
         with self._atlas():
@@ -80,24 +95,66 @@ class GalaxyServer:
             self._refresh_thread = threading.Thread(target=self._refresh_loop, daemon=True)
             self._refresh_thread.start()
 
+    def touch(self):
+        """Note API activity; the background rebuild yields to it."""
+        self._last_request = time.monotonic()
+
     def _refresh_loop(self):
-        while not self._refresh_stop.wait(1.0):
-            if time.monotonic() - self._last_request < 3.0:
+        """Keep the atlas on this process's generator: rebuild stale systems in batches while idle."""
+        failed: set[str] = set()
+        refreshed = 0
+        delay = 1.0
+        while not self._refresh_stop.wait(delay):
+            delay = 1.0
+            if time.monotonic() - self._last_request < REFRESH_IDLE_S:
                 continue
-            with self._db_lock, self._atlas() as atlas:
-                code = next(iter(atlas.stale_codes()), None)
-                if code is None:
-                    continue
+            with self._atlas() as atlas:
+                stale = [code for code in atlas.stale_codes() if code not in failed]
+            if not stale:
+                if refreshed:
+                    with self._db_lock, self._atlas() as atlas:
+                        atlas.db.execute("DELETE FROM feature_counts")  # rarity baseline came from old models
+                        atlas.db.commit()
+                    print(f"galactic: atlas current; refreshed {refreshed} systems", flush=True)
+                    refreshed = 0
+                continue
+            if not refreshed:
+                print(f"galactic: refreshing {len(stale)} stale systems in the background", flush=True)
+            refreshed += self._refresh(stale[:self._refresh_batch], failed)
+            delay = 0.0
+
+    def _refresh(self, codes: list[str], failed: set[str]) -> int:
+        """Rebuild these stale codes; retire stars that can no longer be built. Returns systems rebuilt."""
+        records = []
+        with self._db_lock, self._atlas() as atlas:
+            for code in codes:
                 try:
                     record = star_by_code(code)
-                    system = generate_system_for(record)
-                    atlas.store_model(record, system)
-                    atlas.db.commit()
                 except ReplacedStar as error:
                     atlas.mark_replaced(code, error.replacement.code)
-                    atlas.db.commit()
-                except (ValueError, IndexError, SystemExit):
                     continue
+                except (ValueError, IndexError, SystemExit):
+                    atlas.mark_retired(code)
+                    continue
+                if record.remnant:
+                    atlas.mark_retired(code)
+                else:
+                    records.append(record)
+            atlas.db.commit()
+        pending = [(record.code, self.pool.submit(_build, record).result if self.pool else partial(_prepare_here, record))
+                   for record in records]
+        built = []
+        for code, result in pending:
+            try:
+                built.append(result())
+            except Exception as error:  # one star's generator failure must not stall the rest
+                failed.add(code)
+                print(f"galactic: cannot refresh {code}: {error}", flush=True)
+        with self._db_lock, self._atlas() as atlas:
+            for prepared in built:
+                atlas.insert(prepared)
+            atlas.db.commit()
+        return len(built)
 
     def stop(self):
         self._refresh_stop.set()
@@ -501,6 +558,7 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
             url = urlparse(self.path)
             if not url.path.startswith("/api/"):
                 return super().do_GET()
+            server.touch()
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
                 if url.path == "/api/galaxy":
@@ -538,6 +596,7 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
 
         def do_DELETE(self) -> None:
             url = urlparse(self.path)
+            server.touch()
             if not url.path.startswith("/api/jobs/"):
                 return self._json({"error": "unknown endpoint"}, 404)
             body = server.cancel_job(unquote(url.path[len("/api/jobs/"):]))
@@ -547,6 +606,7 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             url = urlparse(self.path)
+            server.touch()
             if url.path not in ("/api/discover", "/api/focus") and not url.path.startswith("/api/names/"):
                 return self._json({"error": "unknown endpoint"}, 404)
             try:
@@ -604,15 +664,34 @@ class _ExclusiveServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
 
+def _stop_with_supervisor(httpd: ThreadingHTTPServer, port: int) -> None:
+    """A supervised server shuts down when its supervisor closes the control connection, or dies."""
+    try:
+        with socket.create_connection(("127.0.0.1", port)) as control:
+            while control.recv(1):
+                pass
+    except OSError:
+        pass
+    httpd.shutdown()
+
+
 def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(prog="galactic.serve")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--workers", type=int, default=min(4, max(1, (os.cpu_count() or 2) - 1)))
     parser.add_argument("--atlas", type=Path, default=None)
-    parser.add_argument("--no-refresh", action="store_true")
+    parser.add_argument("--no-refresh", action="store_true",
+                        help="serve directly: no generator watcher and no background rebuild")
+    parser.add_argument("--serve-child", type=int, metavar="PORT", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if not args.no_refresh and args.serve_child is None:
+        supervise.run(argv)
+        return
     server = GalaxyServer(args.workers, args.atlas, args.no_refresh)
     httpd = _ExclusiveServer(("127.0.0.1", args.port), handler_for(server))
+    if args.serve_child is not None:
+        threading.Thread(target=_stop_with_supervisor, args=(httpd, args.serve_child), daemon=True).start()
     print(f"galactic: http://127.0.0.1:{args.port}/galaxy-view.html  (atlas {args.atlas or default_path()})", flush=True)
     try:
         httpd.serve_forever()

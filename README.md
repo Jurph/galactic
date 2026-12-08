@@ -101,13 +101,20 @@ star class.
 uv run python -m galactic.serve [--port 8765] [--workers N] [--atlas PATH] [--no-refresh]
 ```
 
+The server keeps the atlas on the current generator by itself. It runs under a small supervisor that
+watches the generator code and the real-star tables. When they change and then stay unchanged for
+10 seconds, the supervisor checks that the new code imports and builds a system, then restarts the
+server (about a second offline; running discovery searches stop). The server regenerates every
+out-of-date system in the background whenever no page has called it for 3 seconds. An edit that does
+not build yet leaves the running server alone until the next change.
+
 - `--port` — the port to listen on. If another program already holds it, the server stops with an
   error; pick another port.
 - `--workers` — processes used to generate systems in parallel.
 - `--atlas` — use a different atlas file (handy for experiments).
-- `--no-refresh` — by default, after a physics change the server regenerates out-of-date systems in
-  the background whenever it has been idle for 3 seconds; this switches that off. Out-of-date systems
-  are still regenerated when you open them.
+- `--no-refresh` — serve directly: no supervisor and no background regeneration. Out-of-date systems
+  are still regenerated when you open them, but the library and Planet Finder keep showing their old
+  versions until `galactic.rebuild` runs.
 
 ## Command-line tools
 
@@ -128,7 +135,8 @@ Tests: `uv run --group dev pytest -q`.
 ### After changing the physics
 
 Each stored system records the version of the generator that built it. When the generator changes,
-stored systems become *stale*; none are deleted. Then:
+stored systems become *stale*; none are deleted. A running `galactic.serve` regenerates them by
+itself (above). Without it:
 
 1. `uv run python -m galactic.rebuild --check` regenerates about 200 random stale systems and compares
    them with what is stored. If they are identical, it marks every system current in seconds. If not,
@@ -138,7 +146,8 @@ stored systems become *stale*; none are deleted. Then:
    sampled comparison.
 3. `uv run python -m galactic.rebuild --workers 7 --vacuum` regenerates every stale system in place
    (about 100 systems per second on a 4-core machine, resumable if interrupted), then compacts the file.
-   Stop the server first. `--all` regenerates current systems too.
+   Stop any `--no-refresh` server first: a server on older code marks the rebuilt systems stale
+   again. `--all` regenerates current systems too.
 
 ## Project layout
 
@@ -157,7 +166,8 @@ src/galactic/
   model.py        the data model (what a generated system contains)
   catalog.py      the Solar System and catalog systems, built by the same cascade with known values
   atlas.py        the SQLite cache of explored systems, search presets, the body index
-  serve.py        the local web server; rebuild.py, migrations.py: keeping the atlas current
+  serve.py        the local web server; supervise.py restarts it on generator changes;
+                  rebuild.py, migrations.py: keeping the atlas current
   find.py, exam.py, real_exam.py, export.py   command-line tools and validation exams
 prototypes/       the browser views and their shared renderer
 data/             the XML system catalog, real-star/exoplanet CSVs and atlas (created on first run)
