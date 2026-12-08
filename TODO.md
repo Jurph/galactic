@@ -99,9 +99,8 @@ Implemented in `surface.py` / `GiantAtmosphere` and the shared `render-core.js` 
   mean featureless. Existing giant controls are relative art adjustments.
 - Weather uses an independent deterministic stream, leaving existing planets, moons and
   encounter histories unchanged. References and uncertainty limits are in `bibliography.md`.
-- Visual examples: **PG-B f** (strong band/belt structure), **Jupiter** (vortices),
-  **Neptune** (methane-muted colours). Verified in sandbox and system view; the existing
-  160-body atmospheric-sky regression still passes.
+- Visual examples: **Jupiter** (vortices), **Neptune** (methane-muted colours). Verified in
+  sandbox and system view; the existing 160-body atmospheric-sky regression still passes.
 
 ## Interior: core state → tectonics → continents (assessment)
 
