@@ -333,6 +333,7 @@ function bindFilters() {
 // ---------------------------------------------------------------------------- the selected system
 async function openSystem(entry, bodyName = null) {
   const serial = ++selectionSerial;
+  const requestedKey = key(entry);
   let system = systems.find(s => s.name === entry.name);
   if (!system) {
     $('status').textContent = `Loading ${key(entry)}…`;
@@ -352,9 +353,14 @@ async function openSystem(entry, bodyName = null) {
   try { await loadNames(system.name); }
   catch (error) { $('err').textContent = `Cannot load names: ${error.message}`; }
   if (serial !== selectionSerial) return;
-  if (entry.total_bodies == null) {  // a star entered from the galaxy chart before it was in the atlas
-    entry = { ...catalogFacts(system), code: entry.code, source: 'generated', distance_pc: null };
-    library = library.filter(s => key(s) !== entry.code).concat(entry);
+  if (entry.source === 'generated' || entry.total_bodies == null) {
+    // Opening a stale atlas row may regenerate it. Reconcile the picker immediately so its counts,
+    // feature flags, and cards all describe the same model.
+    const facts = catalogFacts(system);
+    entry = { ...entry, ...facts, code: entry.code || requestedKey, source: 'generated',
+      distance_pc: entry.distance_pc ?? facts.distance_pc };
+    const existing = library.findIndex(s => key(s) === requestedKey);
+    if (existing >= 0) library[existing] = entry; else library.push(entry);
   }
   current = entry; currentSystem = system;
   bodies = allBodies.filter(b => b.system === system.name);
