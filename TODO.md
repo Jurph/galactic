@@ -340,6 +340,17 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
 
 ## Physics follow-ups
 
+- **System View: keep the lit side aimed at the star during orbit and focus.** Map sprites pass the
+  live body-to-camera azimuth/elevation through `spriteKnobs`, but `render-core.viewGeometry`
+  mirrors the camera across a ringed body's equator to show its sunlit rings. The map camera never
+  mirrors, so the painted terminator can swing away from the projected star as focus changes the
+  eye position. With Saturn at eccentric anomaly 15°, camera yaw 270° and elevation 45°, the live
+  render math puts the light 12° off in overview and 156° off at settled focus (3° and 0° without
+  ring mirroring). The same path also flattens the star vector to the ecliptic, and the detail card
+  uses sandbox framing rather than inheriting the map view. For a fix, give chart sprites the actual
+  3D star vector and map projection frame; keep the ring-facing camera choice in standalone views.
+  Check ringed and ringless bodies on inclined orbits through the full focus transition.
+
 - Moons are shown without their parent: planetshine is ambient, not directional, and eclipses by
   the parent are absent.
 - Heliocentric longitude is fixed at epoch; orbital motion over time (seasons advancing) is not
