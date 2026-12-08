@@ -490,13 +490,13 @@ cooling-law exponents and spread]`.
 
 6.3 **Giants: structure and weather.**
 
-6.3.1 Structure (`derive_giant_structure`): μ = 2.3; 1-bar temperature `1.33·T_eff` (Jupiter 165 K,
-T_eff 125 K [81]); scale height `kT/(μ m_H g)`; upper atmosphere `H·ln 10⁶` (1 bar to 1 µbar).
+6.3.1 Structure (`derive_giant_structure`): μ = 2.3; 1-bar temperature `1.33·T_eff` (simplified
+conversion checked in §10.2); scale height `kT/(μ m_H g)`; upper atmosphere `H·ln 10⁶` (1 bar to 1 µbar).
 Gas giants: metallic-hydrogen transition at 150 GPa [52], depth from an n = 1 polytrope with central
 pressure `P_c = πGM²/(8R⁴)`, solving `sin ξ/ξ = √(P/P_c)` by bisection, fraction `ξ/π` [50]. Core
 `clamp(10 + 8·(1 − M/M_Jup), 10, 18)` M⊕ at 8000 kg m⁻³ [50]. Ice giants: ionic water ocean below 0.80 R
-at 100 GPa, core 0.12 M at 5500 kg m⁻³ [51]. The 1.33 ratio and the core priors are `[TODO - find source
-for the 1-bar/T_eff ratio and giant core-mass priors]`.
+at 100 GPa, core 0.12 M at 5500 kg m⁻³ [51]. `[TODO - find a pressure–temperature profile to
+replace the fixed 1-bar conversion and isothermal thickness; calibrate giant core-mass priors]`.
 
 6.3.2 Bands (weather stream `(view_seed, "giant-weather")`): heat ratio `min(1, (T_int/T_eff)⁴)`;
 star-locked giants get a day–night factor `smoothstep(400 → 1400 K)` of the external temperature [48].
@@ -775,6 +775,15 @@ are Jupiter `7.485 ± 0.163` [116] (Cassini, Table 1), Saturn `2.84 ± 0.20` [11
 Cassini analysis), Uranus `0.078 ± 0.018` [118] (orbit-averaged energy budget), and Neptune
 `0.433 ± 0.046` [119] (Voyager). These are checks at Solar System ages, not a basis for inferring
 a universal cooling law. Closed-book draws may not be giants, so they receive no heat grade.
+
+The **1-bar conversion check** feeds observed outgoing effective temperatures into the fixed
+multiplier. It does not fit the multiplier or change any grades. Reference `T_eff` values are
+Jupiter 125.57 K [120], Saturn 96.67 K [121], Uranus 59.1 K [122], and Neptune 59.3 K [119].
+The 1-bar yardsticks are the NASA fact-sheet values (165, 134, 76, and 72 K respectively) [81].
+They describe a particular pressure level, not the temperature of a radiating blackbody or a solid
+surface, and can vary with latitude, season, and retrieval assumptions. The same fact sheets give
+0.1-bar reference temperatures of 112, 84, 53, and 55 K. These can test a future vertical profile;
+the current isothermal thickness approximation does not predict that temperature drop.
 
 [fact]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/
 [jba]: https://doi.org/10.1038/s41467-018-06107-2

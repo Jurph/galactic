@@ -23,12 +23,16 @@ from .generate import generate_moon, generate_planet, vagrant_target
 from .history import plan_satellites, roll_events
 from .model import Body, Star, StarSystem
 from .procgen import SeededRandom
+from .surface import ONE_BAR_OVER_EFFECTIVE
 
 # Planet temperature yardsticks from NASA's Planetary Fact Sheet (giants at 1 bar).
 TEXTBOOK_SURFACE_TEMPERATURE_K = {
     "Mercury": 440, "Venus": 737, "Earth": 288, "Mars": 210,
     "Jupiter": 165, "Saturn": 134, "Uranus": 76, "Neptune": 72,
 }
+
+# Global emitted effective temperatures, not solar equilibrium temperatures. Sources: GENERATION §10.2.
+TEXTBOOK_EFFECTIVE_TEMPERATURE_K = {"Jupiter": 125.57, "Saturn": 96.67, "Uranus": 59.1, "Neptune": 59.3}
 
 # Bolometric Bond albedos, not the catalog's unlabeled values. Sources: GENERATION §10.2.
 TEXTBOOK_BOND_ALBEDO = {
@@ -286,6 +290,18 @@ def report(results: list[Result], draws: int) -> str:
     for name, pair in by_name.items():
         misses = ", ".join(g.prop for g in pair[False].grades if g.verdict == "miss") or "—"
         lines.append(f"| {name} | {pair[False].likeness:.0%} | {pair[True].likeness:.0%} | {misses} |")
+    lines += [
+        "", "## Giant temperatures at fixed effective temperature", "",
+        "Feed the measured global emission temperature into the 1-bar conversion. "
+        "This isolates the atmospheric multiplier from the cooling law; it is not a likeness grade.", "",
+        "| Planet | Emitted effective (K) | Observed 1 bar (K) | Observed ratio | Model 1 bar (K) | Model − observed (K) |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for name, effective in TEXTBOOK_EFFECTIVE_TEMPERATURE_K.items():
+        measured = TEXTBOOK_SURFACE_TEMPERATURE_K[name]
+        predicted = ONE_BAR_OVER_EFFECTIVE * effective
+        lines.append(f"| {name} | {effective:g} | {measured} | {measured / effective:.3f} | "
+                     f"{predicted:.1f} | {predicted - measured:+.1f} |")
     for r in results:
         lines += ["", f"## {r.body} — {'closed' if r.closed_book else 'open'} book (likeness {r.likeness:.0%})", "",
                   "| Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |", "|---|---|---|---|---|"]

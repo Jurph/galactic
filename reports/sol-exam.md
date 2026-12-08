@@ -25,6 +25,17 @@ Triton is not examined individually: draws do not condition on a rare, massive c
 | Titan | 8% | 2% | radius_km, density_kg_m3 |
 | Enceladus | 22% | 10% | density_kg_m3, bond_albedo |
 
+## Giant temperatures at fixed effective temperature
+
+Feed the measured global emission temperature into the 1-bar conversion. This isolates the atmospheric multiplier from the cooling law; it is not a likeness grade.
+
+| Planet | Emitted effective (K) | Observed 1 bar (K) | Observed ratio | Model 1 bar (K) | Model − observed (K) |
+|---|---:|---:|---:|---:|---:|
+| Jupiter | 125.57 | 165 | 1.314 | 167.0 | +2.0 |
+| Saturn | 96.67 | 134 | 1.386 | 128.6 | -5.4 |
+| Uranus | 59.1 | 76 | 1.286 | 78.6 | +2.6 |
+| Neptune | 59.3 | 72 | 1.214 | 78.9 | +6.9 |
+
 ## Mercury — open book (likeness 18%)
 
 | Property | Real | Generated (p5–p95 or top shares) | Score | Verdict |

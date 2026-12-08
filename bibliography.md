@@ -326,3 +326,12 @@ otherwise title and venue.
 - **[119] Pearl, J. C. & Conrath, B. J. (1991).** The albedo, effective temperature, and energy
   balance of Neptune, as determined from Voyager data. *JGR* 96, 18921–18930.
   [DOI](https://doi.org/10.1029/91JA01087). Used in: Sol exam (Voyager energy budget).
+- **[120] Li, L., Baines, K. H., Smith, M. A., et al. (2012).** Emitted power of Jupiter based on
+  Cassini CIRS and VIMS observations. *JGR Planets* 117, E11002.
+  [DOI](https://doi.org/10.1029/2012JE004191). Used in: Sol exam (emitted effective temperature).
+- **[121] Li, L., Conrath, B. J., Gierasch, P. J., et al. (2010).** Saturn’s emitted power.
+  *JGR Planets* 115, E11002. [DOI](https://doi.org/10.1029/2010JE003631).
+  Used in: Sol exam (emitted effective temperature).
+- **[122] Pearl, J. C., Conrath, B. J., Hanel, R. A., et al. (1990).** The albedo, effective
+  temperature, and energy balance of Uranus, as determined from Voyager IRIS data. *Icarus* 84, 12–28.
+  [DOI](https://doi.org/10.1016/0019-1035(90)90155-3). Used in: Sol exam (emitted effective temperature).

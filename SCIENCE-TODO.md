@@ -107,9 +107,9 @@ Solar System anchor; record which it is when citing.
 - The Sol exam benchmarks intrinsic heat flux for the four giant planets. What cooling tracks
   constrain how intrinsic flux changes with planet mass, age, and composition, and what scatter
   remains at fixed inputs? [6.2.3]
-- We generate the 1-bar temperature at 1.33 × T_eff and cores of 10–18 M⊕. We need to know *What is the
-  true observed ratio of 1-bar temperature to effective temperature, and of core mass to total mass?*
-  [6.3.1]
+- The Sol exam checks the 1.33× conversion at observed effective temperatures. What vertical
+  pressure–temperature profiles can replace this factor and the isothermal thickness approximation?
+  Which observations constrain core mass and its distribution? [6.3.1]
 - We generate winds of 60–350 m/s (×8 for day–night giants) plus band contrast and waviness ranges. We
   need to know *What is the true observed ratio of wind speed to rotation rate, and of band contrast to
   heat flux?* [6.3.2]

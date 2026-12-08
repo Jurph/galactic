@@ -140,8 +140,9 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 - **Capture disruption/retrograde [7.2.7]** → `satellite.captured_moon` (21 downstream)
   - unsupported: «both ratios otherwise unresolved, and 18% captive/70% disruptive are uncalibrated» (1.0, best Agnor & Hamilton 2006)
 
-- **1-bar T/T_eff and core fraction [6.3.1]** → `giant.effective_temperature` (20 downstream)
-  - unsupported: «T ratio 1.1–1.5 (observed Solar System roughly 1.0–1.7)» (1.2, best Helled et al. 2020)
+- **Giant pressure–temperature profile [6.3.1]** → `giant.effective_temperature` (20 downstream)
+  - Sol exam benchmarks the fixed conversion at observed effective temperature, not a universal
+    temperature ratio or a full atmospheric profile.
 
 - **Despun/free rotators [4.9.2]** → `body.spin.despun` (18 downstream)
   - partial: «model outcome after evolution: synchronous 60–80%, resonance 10–30%, asynchronous remainder, strongly parameter-dependent» (1.7, best Barnes 2017)
@@ -234,7 +235,7 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - partial: «Disk mass lognormal around .03 M★ (range .01–.2), radius 30–100 AU (10–300)» (1.8, best Ansdell et al. 2016)
   - partial: «scalings Mdisk∝M★^1.0–1.9, Rc∝M★^.5–1.0» (1.9, best Andrews et al. 2013)
 
-- **1-bar T/T_eff and core fraction [6.3.1]** → `giant.structure.core_radius` (0 downstream)
+- **Giant core fraction [6.3.1]** → `giant.structure.core_radius` (0 downstream)
   - unsupported: «cores .02–.15 Mplanet gas giants, .1–.3 ice giants, broad tails» (1.4, best Wahl et al. 2017)
 
 - **Winds/bands [6.3.2]** → `giant.band_contrast` (0 downstream)
