@@ -12,23 +12,13 @@ from pathlib import Path
 
 from .catalog import load_catalog
 from .climate import ROCK_SOLIDUS_K, WATER_FREEZE_K
-from .generate import generate_system
 from .model import StarSystem
 
-# One procedural system per spectral class, plus the catalog systems worth looking at.
-PROCGEN_SYSTEMS = tuple((seed, f"PG-{cls}", cls) for seed, cls in enumerate("OBAFGKM", start=101))
 CATALOG_SYSTEMS = ("Sol System", "TRAPPIST-1 System")
-# Picked from a 1500-seed search for the richest moon histories. Showcase-1350 (B star): captured
-# metallic and icy moons, young icy rings with resonance gaps, a retrograde captive, a tipped giant.
-# Showcase-197 (G star) sits 1.3 kpc from the galactic centre: a crowded, nebula-rich sky.
-SHOWCASE_SYSTEMS = ((1350, "Showcase-1350"), (197, "Showcase-197"))
 
 
 def buffet() -> tuple[StarSystem, ...]:
-    catalog = [s for s in load_catalog() if s.name in CATALOG_SYSTEMS]
-    showcase = [generate_system(seed, name) for seed, name in SHOWCASE_SYSTEMS]
-    procgen = [generate_system(seed, name, spectral_class=cls) for seed, name, cls in PROCGEN_SYSTEMS]
-    return tuple(catalog + showcase + procgen)
+    return tuple(s for s in load_catalog() if s.name in CATALOG_SYSTEMS)
 
 
 def to_js(systems: tuple[StarSystem, ...]) -> str:
