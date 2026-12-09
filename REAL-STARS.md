@@ -24,9 +24,15 @@ Citations `[n]` refer to [bibliography.md](bibliography.md).
 | Gaia DR3 [91] (ESA Gaia archive TAP) | positions, parallaxes, G magnitudes; GSP-Phot/GSP-Spec temperature and metallicity; FLAME ages, masses, radii, luminosities for a subset | 9,761 sources |
 | Hipparcos, new reduction [92], and the original 1997 catalogue (same archive) | astrometry and B−V for stars too bright for Gaia; HD numbers and MK spectral types | 2,541 stars |
 | NASA Exoplanet Archive, `pscomppars` [82] (TAP) | one row per planet: host temperature, mass, radius, [Fe/H], age, distance, spectral type; planet mass or minimum mass, radius, period, semi-major axis, eccentricity | 6,476 planets, 4,868 hosts |
+| David & Hillenbrand 2015 [137] (VizieR J/ApJ/804/146) | Bayesian Strömgren-isochrone ages and masses of B–F stars | 3,493 stars |
+| Casagrande et al. 2011 [138], the Geneva–Copenhagen re-analysis (VizieR J/A+A/530/A138) | Bayesian isochrone ages of F/G dwarfs | 14,955 stars |
+| Gentile Fusillo et al. 2021 [139] (VizieR J/MNRAS/508/3877) | white-dwarf probability, temperature, mass and gravity for Gaia sources | 255 within 25 pc |
+| Kirkpatrick et al. 2021 [140] (VizieR J/ApJS/253/7) | the L, T and Y dwarfs within 20 pc: types, temperatures, masses for some | 526 objects |
+| The mean dwarf sequence (Pecaut & Mamajek 2013 [141], online version 2022.04.16) | temperature, Gaia BP−RP and infrared absolute magnitudes by spectral type | O3 V to Y4 V |
+| `data/real-star-ages.csv` (curated) | published ages of named stars where a dedicated study beats the catalogues, or no catalogue has one; reference, DOI and quote per row | 11 stars |
 
-SIMBAD was not reachable from the build machine; nothing depends on it. Licences and acknowledgements
-are in `NOTICE`.
+SIMBAD was not reachable from the build machine; nothing depends on it. VizieR answers from Strasbourg
+first, then from its CfA and IDIA mirrors. Licences and acknowledgements are in `NOTICE`.
 
 ## 2. Pipeline: `python -m galactic.realstars build` (built)
 
@@ -34,7 +40,7 @@ A networked build step; generation itself never touches the network. Output (Dec
 stars and 6,455 planets in `data/real-stars.csv` and `data/real-planets.csv` (about 3 MB, committed),
 with `data/real-stars-report.md` listing coverage, every skipped object and every value dropped.
 
-1. Download the five sources. Each stage is saved to `data/real-stars-sources.json.gz` (not committed)
+1. Download the sources. Each stage is saved to `data/real-stars-sources.json.gz` (not committed)
    as it finishes, so a build interrupted by an archive outage resumes; `remerge` redoes steps 2–4
    offline from it.
 2. Cross-match into one row per star by Gaia DR3 ID, else HIP, else archive host name, else CNS5 ID.
@@ -49,7 +55,11 @@ with `data/real-stars-report.md` listing coverage, every skipped object and ever
      Companions within 60″ whose distances agree within twice the larger uncertainty share the more
      precise one (α Centauri B takes A's); companions that disagree keep their own (Sirius A and B).
    - Temperature and metallicity: Gaia GSP-Spec, then GSP-Phot, then the archive.
-   - Age, mass, radius, luminosity: the archive, then Gaia FLAME (age FLAME first).
+   - Age: Gaia FLAME, the archive, then David & Hillenbrand (B–F stars), then Geneva–Copenhagen (F/G
+     dwarfs). A row in `data/real-star-ages.csv` overrides all of them (Sirius from Sirius A's models at
+     its dynamical mass, Altair from asteroseismology, Vega and Castor from interferometry, Fomalhaut
+     from its companion, Mizar from the Ursa Major moving group, α Centauri from binary seismology).
+   - Mass, radius, luminosity: the archive, then Gaia FLAME; mass then David & Hillenbrand.
    - Spectral type: the archive, then the original Hipparcos catalogue, then Gaia's ESP-HS class.
    - B−V (Hipparcos; 0 means missing) and the Gaia G magnitude are kept as measured colour and
      brightness, for deriving a temperature where none survives.
@@ -59,10 +69,22 @@ with `data/real-stars-report.md` listing coverage, every skipped object and ever
    Almach's companion type); giants get 1.5 classes towards the red, and colours bluer than B−V 0.3 or
    of variable stars are not used. A Gaia temperature more than one class from the spectral type (or
    colour) is dropped: GSP-Phot fails for bright, giant and hot stars (Aljanah, a K0 giant, at 3,269 K).
+   A Gaia DR3 "best neighbour" more than 3 magnitudes fainter than its Hipparcos star is another star
+   and is dropped (it gave Toliman, α Centauri B, a 21st-magnitude neighbour's luminosity).
+   White dwarfs: a Gentile Fusillo et al. source with P_WD ≥ 0.75 takes their pure-hydrogen temperature,
+   mass and radius; otherwise a star below `M_G = 4·(BP−RP) + 6` is a white dwarf. Gaia's ESP-HS calls
+   hot white dwarfs O or B, which built them as 7 M☉ stars. Its labels on these and on brown dwarfs,
+   with Gaia's normal-star temperatures, masses and ages, are replaced.
+   ESP-HS names a class for every star; one more than one class from the star's BP−RP colour on the
+   mean dwarf sequence gives way to the colour's class (it called four red M dwarfs O or B).
+   Brown dwarfs: Kirkpatrick et al.'s census, matched by GJ name, else by position (allowing for proper
+   motion) and distance, supplies type, temperature and mass. CNS5 objects with no Gaia or Hipparcos
+   photometry are placed on the dwarf sequence by absolute Ks, J or W1 instead of drawing a random mass.
 5. Missing values stay empty; phase 2 fills them and marks them estimated.
 
 Coverage: 660 of the 675 IAU names (the rest are nebulae, protostars, pulsars and three stars with no
-parallax at 3σ); temperature for 74% of stars, spectral type for 88%, age for 43%.
+parallax at 3σ); temperature for 81% of stars, spectral type for 94%, age for 45% (more once companions
+share them, below).
 
 A bulk check with TypeSafe's Jev (one yes/no judgment per named star, 4 s for all 660) separated
 deliberately corrupted records (0.02–0.05) from correct ones (~0.5) but cannot confirm obscure stars; it
@@ -123,8 +145,13 @@ Pole.
   a biased sample (short periods, high masses); this fills the long-period and low-mass gaps.
 - **Missing star values**: temperature from the spectral type, else the B−V colour [94], else the
   absolute G magnitude (G and distance) on the main sequence; mass, radius and luminosity from the
-  temperature and luminosity class; metallicity from the radial gradient [10, 11] and age uniform
-  over the disk age as generated stars draw them. All marked estimated.
+  temperature and luminosity class (brown dwarfs: Jupiter's radius, 0.1 R☉); metallicity from the radial
+  gradient [10, 11]. All marked estimated.
+- **Ages**: the stars of one system (a CNS5 GJ system) formed together. A member's measured age goes to
+  members without one (Proxima takes α Centauri's 5.3 Gyr, Sirius B takes Sirius A's 242 Myr);
+  otherwise one draw, uniform over the disk age as for generated stars, serves the whole system. A white
+  dwarf is no younger than its progenitor's main-sequence lifetime, from Cummings et al.'s initial–final
+  mass relation [142] with its 0.06 M☉ scatter taken in the white dwarf's favour. Measured ages win.
 - **Unusual stars**: each catalog component remains its own system; catalog giants and white dwarfs
   use their measured stellar properties. Generated fill-in planets whose periapsis lies inside
   `1.2 R★` are dropped. Known planets are never discarded. Binary dynamics and a dedicated

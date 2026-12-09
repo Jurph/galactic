@@ -9,7 +9,9 @@ fills it later and marks it estimated). Generation never touches the network.
 
 Sources: IAU Catalog of Star Names (WGSN table on exopla.net) [93]; CNS5 [88] (GAVO TAP); NASA
 Exoplanet Archive `pscomppars` [82]; Gaia DR3 [91], the new Hipparcos reduction [92] and the original
-Hipparcos catalogue (spectral types), all from the ESA Gaia archive TAP.
+Hipparcos catalogue (spectral types), all from the ESA Gaia archive TAP; from VizieR, ages of early-type
+stars [137] and of F/G dwarfs [138], the Gaia white-dwarf catalogue [139] and the 20 pc brown-dwarf
+census [140]; the mean dwarf sequence [141]; and data/real-star-ages.csv, literature ages for named stars.
 """
 
 from __future__ import annotations
@@ -48,6 +50,13 @@ USER_AGENT = "galactic-realstars/1 (https://github.com/Jurph/galactic)"
 MIN_PARALLAX_OVER_ERROR = 10.0  # preferred distances
 LOW_PARALLAX_OVER_ERROR = 3.0  # accepted as a last resort, flagged "(low precision)" with its error
 BATCH = 800
+VIZIER_MIRRORS = ("https://vizier.cds.unistra.fr", "https://vizier.cfa.harvard.edu", "https://vizier.idia.ac.za")
+DWARF_SEQUENCE_URL = "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt"
+LITERATURE_AGES_CSV = DATA / "real-star-ages.csv"  # hand-curated, cited; overrides every catalogue age
+WHITE_DWARF_PROBABILITY = 0.75  # Gentile Fusillo et al.'s high-confidence cut [139]
+GAIA_FAINTER_THAN_HIPPARCOS_MAG = 3.0  # a Gaia "best neighbour" this much fainter is another star
+M_JUPITER_SOLAR = 1 / 1047.57
+BROWN_DWARF_MATCH_YEARS = 25.0  # epoch spread allowed between CNS5 and census positions, for proper motion
 
 # ICRS (J2000) to Galactic: the IAU 1958 definition as realised for J2000 (Hipparcos vol. 1, sect. 1.5.3).
 _ICRS_TO_GALACTIC = (
@@ -102,6 +111,29 @@ def tap(base: str, adql: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
+def vizier(table: str, columns: str, **constraints: str) -> list[dict[str, str]]:
+    """One VizieR table as rows of strings (ASU tab-separated output), from CDS Strasbourg or, when it is
+    unavailable, its CfA and IDIA mirrors. Constraints are VizieR column constraints (`HIP="23,39"`)."""
+    query = urllib.parse.urlencode({"-source": table, "-out": columns, "-out.max": "unlimited", **constraints})
+    failure: Exception = RuntimeError("no VizieR mirror")
+    for mirror in VIZIER_MIRRORS:
+        try:
+            text = _fetch(f"{mirror}/viz-bin/asu-tsv", query.encode(), attempts=2)
+        except (urllib.error.URLError, TimeoutError) as error:
+            failure = error
+            continue
+        if not text.startswith("#"):  # an outage page, not a VizieR answer
+            failure = ValueError(f"{mirror} answered without a table")
+            continue
+        lines = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
+        if not lines:
+            return []
+        rule = next(i for i, line in enumerate(lines) if set(line) <= set("-\t "))  # header, units, then dashes
+        header = lines[0].split("\t")
+        return [dict(zip(header, (value.strip() for value in line.split("\t")))) for line in lines[rule + 1:]]
+    raise failure
+
+
 def _chunks(items: list, size: int = BATCH) -> Iterable[list]:
     for start in range(0, len(items), size):
         yield items[start:start + size]
@@ -129,8 +161,9 @@ def nasa_planets() -> list[dict[str, str]]:
 
 
 def cns5() -> list[dict[str, str]]:
-    return tap(GAVO_TAP, "select cns5_id, gj_id, component_id, n_components, primary_flag, gaia_edr3_id, hip_id, "
-                         "ra, dec, parallax, parallax_error, g_mag from cns5.main where gj_id is null or gj_id != 'Sun'")
+    return tap(GAVO_TAP, "select cns5_id, gj_id, component_id, n_components, primary_flag, gj_system_primary, "
+                         "gaia_edr3_id, hip_id, ra, dec, parallax, parallax_error, g_mag, bp_mag, rp_mag, j_mag, "
+                         "k_mag, w1_mag from cns5.main where gj_id is null or gj_id != 'Sun'")
 
 
 def positional_matches(names: list[dict[str, str]], known_hosts: set[str]) -> dict[str, tuple[int | None, int | None]]:
@@ -192,6 +225,37 @@ def hipparcos_records(hips: list[int]) -> dict[int, dict[str, str]]:
     return out
 
 
+def early_type_ages() -> list[dict[str, str]]:
+    """Bayesian Strömgren-isochrone ages (Myr, median) and masses of B–F stars [137]."""
+    return vizier("J/ApJ/804/146/table5", "HIP,Agemed,Mmed")
+
+
+def dwarf_ages() -> list[dict[str, str]]:
+    """Geneva–Copenhagen re-analysis: Bayesian ages (Gyr, Padova median) of F/G dwarfs [138]."""
+    return vizier("J/A+A/530/A138/catalog", "HIP,ageMP")
+
+
+def white_dwarfs(source_ids: list[int]) -> list[dict[str, str]]:
+    """Gentile Fusillo et al.'s Gaia EDR3 white dwarfs [139] among these sources: P_WD and the pure-H fit."""
+    rows = []
+    for chunk in _chunks(source_ids, 100):  # VizieR answers longer ID lists with an empty page
+        rows += vizier("J/MNRAS/508/3877/maincat", "GaiaEDR3,Pwd,TeffH,MassH,loggH",
+                       GaiaEDR3=",".join(map(str, chunk)))
+    return rows
+
+
+def brown_dwarfs() -> list[dict[str, str]]:
+    """The full-sky 20 pc census of L, T and Y dwarfs [140], with the masses it derives (Jupiter masses)."""
+    masses = {row["PName"]: row["Mass"] for row in vizier("J/ApJS/253/7/table16", "PName,Mass")}
+    return [row | {"Mass": masses.get(row["PName"], "")}
+            for row in vizier("J/ApJS/253/7/table11", "PName,OName,SpTO,SpTIR,plx,pmtot,Teff,_RA,_DE")]
+
+
+def dwarf_sequence() -> str:
+    """Mamajek's mean dwarf colour–temperature sequence, the updated Table 5 of Pecaut & Mamajek [141]."""
+    return _fetch(DWARF_SEQUENCE_URL)
+
+
 # ============================================================================
 # Merge
 # ============================================================================
@@ -251,6 +315,11 @@ class RealStarRow:
     spectral_type_src: str = ""
     color_bv: float | None = None  # Hipparcos B-V: a measured colour for stars without a temperature
     g_mag: float | None = None  # Gaia G apparent magnitude: with the distance, a luminosity for faint stars
+    system: str = ""  # the CNS5 system (its primary's GJ number); components share one age
+    color_bp_rp: float | None = None  # Gaia BP − RP (CNS5): finds white dwarfs below the main sequence
+    j_mag: float | None = None  # 2MASS J and Ks, WISE W1 (CNS5): place objects Gaia cannot see
+    k_mag: float | None = None
+    w1_mag: float | None = None
     planets: int = 0
     _sources: set[str] = field(default_factory=set, repr=False)
 
@@ -358,16 +427,188 @@ def _from_parallax(plx: float | None, err: float | None, source: str,
     return (1000.0 / plx, source) if plx and plx > 0 and err and plx / err >= minimum else (None, source)
 
 
+def _absolute(magnitude: float | None, distance_pc: float | None) -> float | None:
+    return magnitude - 5 * math.log10(distance_pc / 10) if magnitude is not None and distance_pc else None
+
+
+def _drop_gaia_models(star: RealStarRow) -> None:
+    """Gaia's GSP and FLAME values come from normal-star models: wrong for white and brown dwarfs."""
+    for value, source in (("temperature_k", "temperature_src"), ("metallicity_dex", "metallicity_src"),
+                          ("age_gyr", "age_src"), ("mass_solar", "mass_src"), ("radius_solar", "radius_src"),
+                          ("luminosity_solar", "luminosity_src")):
+        if getattr(star, source).startswith("Gaia"):
+            setattr(star, value, None)
+            setattr(star, source, "")
+
+
+G_CGS, M_SUN_G, R_SUN_CM = 6.674e-8, 1.989e33, 6.957e10
+WHITE_DWARF_SEQUENCE = (4.0, 6.0)  # M_G > 4·(BP−RP) + 6 lies below the main sequence, among white dwarfs
+
+
+def classify_white_dwarf(star: RealStarRow, white_dwarfs: dict[int, dict], notes: list[str]) -> None:
+    """Gentile Fusillo et al.'s catalogue [139] first, with its pure-H temperature, mass and gravity; else a
+    star far below the main sequence in the Gaia colour–magnitude diagram. Gaia's ESP-HS calls hot white
+    dwarfs O or B, which built them as 7 M☉ stars."""
+    entry = white_dwarfs.get(star.gaia_dr3) if star.gaia_dr3 else None
+    if entry is not None:
+        source = "Gentile Fusillo et al. 2021"
+    else:
+        absolute_g = _absolute(star.g_mag, star.distance_pc)
+        slope, offset = WHITE_DWARF_SEQUENCE
+        if absolute_g is None or star.color_bp_rp is None or absolute_g <= slope * star.color_bp_rp + offset:
+            return
+        source = "Gaia photometry (white-dwarf sequence)"
+    if not star.spectral_type.startswith("D"):
+        if star.spectral_type:
+            notes.append(f"{star.name}: spectral type {star.spectral_type} ({star.spectral_type_src}) belongs to a "
+                         f"white dwarf ({source}); spectral type replaced")
+        star.spectral_type, star.spectral_type_src = "D", source
+    _drop_gaia_models(star)
+    if entry is None:
+        return
+    temperature, mass, log_g = (_num(entry.get(key)) for key in ("TeffH", "MassH", "loggH"))
+    if star.temperature_k is None and temperature:
+        star.temperature_k, star.temperature_src = temperature, source
+    if star.mass_solar is None and mass:
+        star.mass_solar, star.mass_src = mass, source
+    if star.radius_solar is None and mass and log_g is not None:
+        star.radius_solar = math.sqrt(G_CGS * mass * M_SUN_G / 10 ** log_g) / R_SUN_CM
+        star.radius_src = source
+
+
+def _gj_name(value: str) -> str:
+    match = re.fullmatch(r"\s*(?:GJ|Gl)\s*(\d+(?:\.\d+)?)\s*([A-Z]*)\s*", value or "")
+    return f"GJ {match.group(1)} {match.group(2)}".strip() if match else ""
+
+
+def classify_brown_dwarfs(stars: list[RealStarRow], census: list[dict], notes: list[str]) -> None:
+    """Types, temperatures and (where derived) masses from the 20 pc L/T/Y census [140]. A census object
+    matches its CNS5 row by GJ name, else by position (allowing for proper motion between the epochs) and
+    distance, among stars too faint for normal ones (no Gaia G, or M_G > 14)."""
+    by_name = {f"{s.gj} {s.component}".strip(): s for s in stars if s.gj}
+    faint = [s for s in stars if s.cns5_id and s.ra_deg is not None and s.distance_pc
+             and (s.g_mag is None or _absolute(s.g_mag, s.distance_pc) > 14)]
+    claimed: set[int] = set()
+    for row in census:
+        parallax, ra, dec = _num(row["plx"]), _num(row["_RA"]), _num(row["_DE"])
+        spectral = next((t for t in ((row["SpTO"] if row["SpTO"][:1] in "ML" else ""), row["SpTIR"], row["SpTO"]) if t), "")
+        if not parallax or parallax <= 0 or ra is None or dec is None or not spectral:
+            continue
+        star = by_name.get(_gj_name(row["OName"]))
+        if star is None:
+            distance = 1000 / parallax
+            reach = (10 + (_num(row["pmtot"]) or 0) / 1000 * BROWN_DWARF_MATCH_YEARS) / 3600
+            near = [(_separation_deg(ra, dec, s.ra_deg, s.dec_deg), id(s), s) for s in faint
+                    if abs(s.distance_pc - distance) <= 0.15 * distance]
+            near = [n for n in near if n[0] <= reach]
+            star = min(near)[2] if near else None
+        if star is None or id(star) in claimed:
+            continue
+        claimed.add(id(star))
+        if star.spectral_type and star.spectral_type_src != "Gaia ESP-HS":
+            continue
+        estimated_type = spectral.startswith("[")  # the census brackets types it estimated rather than measured
+        star.spectral_type = spectral.strip("[]")
+        star.spectral_type_src = "Kirkpatrick et al. 2021" + (" (estimated type)" if estimated_type else "")
+        _drop_gaia_models(star)
+        temperature, mass = _num(row["Teff"]), _num(row["Mass"])
+        if star.temperature_k is None and temperature:
+            star.temperature_k, star.temperature_src = temperature, "Kirkpatrick et al. 2021"
+        if star.mass_solar is None and mass:
+            star.mass_solar, star.mass_src = mass * M_JUPITER_SOLAR, "Kirkpatrick et al. 2021"
+
+
+def _separation_deg(ra1: float, dec1: float, ra2: float, dec2: float) -> float:
+    d1, d2 = math.radians(dec1), math.radians(dec2)
+    cosine = math.sin(d1) * math.sin(d2) + math.cos(d1) * math.cos(d2) * math.cos(math.radians(ra1 - ra2))
+    return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
+
+
+def dwarf_sequence_rows(text: str) -> list[dict]:
+    """The mean dwarf sequence [141]: type, temperature, Gaia BP − RP, absolute J and Ks, Ks − W1."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("#SpT"))
+    header = lines[start].lstrip("#").split()
+    rows = []
+    for line in lines[start + 1:]:
+        if line.startswith("#") or not line.strip():
+            break
+        cells = dict(zip(header, line.split()))
+        rows.append({"SpT": cells["SpT"], "Teff": _num(cells["Teff"]), "Bp-Rp": _num(cells["Bp-Rp"]),
+                     "M_J": _num(cells["M_J"]), "M_Ks": _num(cells["M_Ks"]), "Ks-W1": _num(cells["Ks-W1"])})
+    return rows
+
+
+def reconcile_gaia_colour(star: RealStarRow, sequence: list[dict], notes: list[str]) -> None:
+    """Gaia's ESP-HS names a class for every star, and calls some red M dwarfs O or B (which built them
+    as 7–27 M☉ stars). A class more than one away from the star's BP − RP on the mean dwarf sequence [141]
+    gives way to the colour's class. CNS5 supplies the colour, so this covers the 25 pc census, where
+    reddening is negligible."""
+    if star.spectral_type_src != "Gaia ESP-HS" or star.color_bp_rp is None:
+        return
+    nearest = min((row for row in sequence if row["Bp-Rp"] is not None),
+                  key=lambda row: abs(row["Bp-Rp"] - star.color_bp_rp))
+    by_type, by_colour = sequence_of_type(star.spectral_type), sequence_of_type(nearest["SpT"])
+    if by_type is not None and abs(by_type - by_colour) <= TOLERANCE_CLASSES:
+        return
+    notes.append(f"{star.name}: spectral type {star.spectral_type} (Gaia ESP-HS) does not match BP−RP "
+                 f"{star.color_bp_rp:.2f} ({nearest['SpT']}); spectral type replaced")
+    source = "Gaia BP−RP (mean dwarf sequence)"
+    star.spectral_type, star.spectral_type_src = nearest["SpT"], source
+    if star.temperature_k is None:
+        star.temperature_k, star.temperature_src = nearest["Teff"], source
+
+
+def _sequence_absolute(row: dict, band: str) -> float | None:
+    if band == "W1":
+        return row["M_Ks"] - row["Ks-W1"] if row["M_Ks"] is not None and row["Ks-W1"] is not None else None
+    return row[f"M_{band}"]
+
+
+def classify_by_infrared(stars: list[RealStarRow], sequence: list[dict]) -> None:
+    """Objects CNS5 lists without Gaia or Hipparcos photometry are faint: M, L, T and Y dwarfs (and
+    unresolved pairs of them). Place them on the mean dwarf sequence [141] by absolute Ks, else J, else W1,
+    instead of drawing a random IMF mass."""
+    sequence = [row for row in sequence if row["SpT"][:1] in "MLTY"]
+    for star in stars:
+        if (star.spectral_type or star.temperature_k is not None or star.luminosity_solar is not None
+                or star.g_mag is not None or star.color_bv is not None or star.mass_solar is not None):
+            continue
+        for band, magnitude in (("Ks", star.k_mag), ("J", star.j_mag), ("W1", star.w1_mag)):
+            absolute = _absolute(magnitude, star.distance_pc)
+            if absolute is None:
+                continue
+            _, nearest = min((abs(absolute - value), index) for index, row in enumerate(sequence)
+                             if (value := _sequence_absolute(row, band)) is not None)
+            source = f"CNS5 {band} photometry (mean dwarf sequence)"
+            star.spectral_type, star.spectral_type_src = sequence[nearest]["SpT"], source
+            star.temperature_k, star.temperature_src = sequence[nearest]["Teff"], source
+            break
+
+
+def read_literature_ages(path: Path = LITERATURE_AGES_CSV) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as source:
+        return list(csv.DictReader(line for line in source if not line.startswith("#")))
+
+
 def merge(names: list[dict], planets: list[dict], census: list[dict], gaia: dict[int, dict],
           hipparcos: dict[int, dict], hip_to_gaia: dict[int, int],
           positional: dict[str, tuple[int | None, int | None]] | None = None,
+          catalogues: dict | None = None, literature: list[dict[str, str]] | None = None,
           ) -> tuple[list[RealStarRow], list[dict], list[str]]:
     """One row per star, keyed by Gaia DR3 ID, else HIP, else archive host name. Returns stars, the
-    planet rows (with their host's code) and report lines for anything skipped."""
+    planet rows (with their host's code) and report lines for anything skipped. `catalogues` holds the
+    VizieR tables and the dwarf sequence (`download`); `literature` the curated ages, which win."""
     stars: dict[str, RealStarRow] = {}
     alias: dict[str, str] = {}  # every known identifier -> the star's key
     notes: list[str] = []
     positional = positional or {}
+    catalogues = catalogues or {}
+    early = {int(r["HIP"]): r for r in catalogues.get("early_type_ages", []) if r["HIP"]}
+    dwarfs = {int(r["HIP"]): r for r in catalogues.get("dwarf_ages", []) if r["HIP"]}
+    white = {int(r["GaiaEDR3"]): r for r in catalogues.get("white_dwarfs", [])
+             if (_num(r["Pwd"]) or 0) >= WHITE_DWARF_PROBABILITY}
+    sequence = dwarf_sequence_rows(catalogues["dwarf_sequence"]) if catalogues.get("dwarf_sequence") else []
 
     def key_for(gaia_id: int | None, hip: int | None, host: str = "", fallback: str = "") -> str:
         gaia_id = gaia_id or (hip_to_gaia.get(hip) if hip else None)
@@ -392,7 +633,12 @@ def merge(names: list[dict], planets: list[dict], census: list[dict], gaia: dict
         star = stars[key_for(_gaia(row["gaia_edr3_id"]), _hip(row["hip_id"]), fallback=f"CNS5 {row['cns5_id']}")]
         star.cns5_id, star.gj = row["cns5_id"], (f"GJ {row['gj_id']}" if row["gj_id"] else "")
         star.component = row["component_id"] or star.component
+        primary = row["gj_system_primary"] or row["gj_id"]
+        star.system = f"GJ {primary}" if primary else ""
         star.g_mag = _num(row["g_mag"])
+        bp, rp = _num(row["bp_mag"]), _num(row["rp_mag"])
+        star.color_bp_rp = bp - rp if bp is not None and rp is not None else None
+        star.j_mag, star.k_mag, star.w1_mag = _num(row["j_mag"]), _num(row["k_mag"]), _num(row["w1_mag"])
         star.system_stars = int(row["n_components"]) if row["n_components"] else star.system_stars
         star._sources.add("CNS5")
         plx = _num(row["parallax"])
@@ -440,6 +686,11 @@ def merge(names: list[dict], planets: list[dict], census: list[dict], gaia: dict
         g = gaia.get(star.gaia_dr3 or -1, {})
         h = hipparcos.get(star.hip or -1, {})
         host = hosts.get(star.host_name, {})
+        g_mag, v_mag = _num(g.get("phot_g_mean_mag")), _num(h.get("vmag"))
+        if g_mag is not None and v_mag is not None and g_mag - v_mag > GAIA_FAINTER_THAN_HIPPARCOS_MAG:
+            notes.append(f"{star.iau_name or f'HIP {star.hip}'}: Gaia DR3 {star.gaia_dr3} (G {g_mag:.1f}) is a fainter "
+                         f"neighbour of the Hipparcos star (V {v_mag:.1f}); Gaia match dropped")
+            g, star.gaia_dr3 = {}, None
         if g:
             star.ra_deg, star.dec_deg = _num(g["ra"]), _num(g["dec"])
         elif h and star.ra_deg is None:
@@ -470,8 +721,14 @@ def merge(names: list[dict], planets: list[dict], census: list[dict], gaia: dict
         star.metallicity_dex, star.metallicity_src = _first(
             (_num(g.get("mh_gspspec")), "Gaia GSP-Spec"), (_num(g.get("mh_gspphot")), "Gaia GSP-Phot"),
             (_num(host.get("st_met")), "NASA"))
-        star.age_gyr, star.age_src = _first((_num(g.get("age_flame")), "Gaia FLAME"), (_num(host.get("st_age")), "NASA"))
-        star.mass_solar, star.mass_src = _first((_num(host.get("st_mass")), "NASA"), (_num(g.get("mass_flame")), "Gaia FLAME"))
+        early_age, dwarf = _num(early.get(star.hip or -1, {}).get("Agemed")), dwarfs.get(star.hip or -1, {})
+        star.age_gyr, star.age_src = _first(
+            (_num(g.get("age_flame")), "Gaia FLAME"), (_num(host.get("st_age")), "NASA"),
+            (early_age / 1000 if early_age is not None else None, "David & Hillenbrand 2015"),
+            (_num(dwarf.get("ageMP")), "Casagrande et al. 2011"))
+        star.mass_solar, star.mass_src = _first(
+            (_num(host.get("st_mass")), "NASA"), (_num(g.get("mass_flame")), "Gaia FLAME"),
+            (_num(early.get(star.hip or -1, {}).get("Mmed")), "David & Hillenbrand 2015"))
         star.radius_solar, star.radius_src = _first((_num(host.get("st_rad")), "NASA"), (_num(g.get("radius_flame")), "Gaia FLAME"))
         log_l = _num(host.get("st_lum"))
         star.luminosity_solar, star.luminosity_src = _first(
@@ -490,6 +747,9 @@ def merge(names: list[dict], planets: list[dict], census: list[dict], gaia: dict
         star.code = (f"HIP {star.hip}" if star.hip else f"Gaia DR3 {star.gaia_dr3}" if star.gaia_dr3
                      else star.host_name or star.iau_name or f"CNS5 {star.cns5_id}")
         star.name = star.iau_name or star.host_name or star.gj or star.hd or star.code
+        classify_white_dwarf(star, white, notes)
+        if sequence:
+            reconcile_gaia_colour(star, sequence, notes)
         reconcile(star, notes)
 
     kept = []
@@ -499,12 +759,20 @@ def merge(names: list[dict], planets: list[dict], census: list[dict], gaia: dict
         else:
             kept.append(star)
     share_companion_distances(kept, notes)
+    classify_brown_dwarfs(kept, catalogues.get("brown_dwarfs", []), notes)
+    if sequence:
+        classify_by_infrared(kept, sequence)
     codes: dict[str, RealStarRow] = {}
     for star in kept:
         base, suffixes = star.code, iter([*([star.component] if star.component else []), *"BCDEFGH"])
         while star.code in codes:  # two components sharing one HIP number, or two IAU names on one star
             star.code = f"{base} {next(suffixes)}"
         codes[star.code] = star
+    for row in literature or ():
+        if row["code"] in codes:
+            codes[row["code"]].age_gyr, codes[row["code"]].age_src = float(row["age_gyr"]), row["source"]
+        else:
+            notes.append(f"literature age for {row['code']} ({row['name']}): no such star; skipped")
     host_codes = {star.host_name: star.code for star in kept if star.host_name}
     planet_rows = []
     for row in planets:
@@ -614,10 +882,22 @@ def download() -> dict:
     gaia = stage("gaia", f"Gaia DR3 records for {len(gaia_ids)} sources…", lambda: gaia_records(gaia_ids))
     hipparcos = stage("hipparcos", f"Hipparcos records for {len(hips) + len(extra_hips)} stars…",
                       lambda: hipparcos_records(hips + extra_hips))
+    catalogues = {
+        "early_type_ages": stage("early_type_ages", "VizieR: ages of early-type stars…", early_type_ages),
+        "dwarf_ages": stage("dwarf_ages", "VizieR: Geneva–Copenhagen ages…", dwarf_ages),
+        "white_dwarfs": stage("white_dwarfs", f"VizieR: white dwarfs among {len(gaia_ids)} Gaia sources…",
+                              lambda: white_dwarfs(gaia_ids)),
+        "brown_dwarfs": stage("brown_dwarfs", "VizieR: the 20 pc brown-dwarf census…", brown_dwarfs),
+        "dwarf_sequence": stage("dwarf_sequence", "The mean dwarf sequence…", dwarf_sequence),
+    }
     sources["complete"] = True
     save_sources(sources)
     return {"downloaded": sources["downloaded"], "names": names, "planets": planets, "census": census,
-            "gaia": gaia, "hipparcos": hipparcos, "hip_to_gaia": hip_to_gaia, "positional": positional}
+            "gaia": gaia, "hipparcos": hipparcos, "hip_to_gaia": hip_to_gaia, "positional": positional,
+            "catalogues": catalogues}
+
+
+CATALOGUES = ("early_type_ages", "dwarf_ages", "white_dwarfs", "brown_dwarfs", "dwarf_sequence")
 
 
 def save_sources(sources: dict) -> None:
@@ -642,19 +922,24 @@ def cached_sources() -> dict:
     raw = load_sources()
     if not raw.get("complete"):
         raise SystemExit("the last build did not finish downloading; run `build` again to resume it")
-    return {**raw, "hip_to_gaia": raw["hip_to_gaia"] | raw.get("hip_to_gaia_extra", {})}
+    return {**raw, "hip_to_gaia": raw["hip_to_gaia"] | raw.get("hip_to_gaia_extra", {}),
+            "catalogues": {name: raw[name] for name in CATALOGUES}}
 
 
 def build(sources: dict) -> None:
     s = sources
     stars, planet_rows, notes = merge(s["names"], s["planets"], s["census"], s["gaia"], s["hipparcos"],
-                                      s["hip_to_gaia"], s["positional"])
+                                      s["hip_to_gaia"], s["positional"], s["catalogues"], read_literature_ages())
     header = [f"Sources downloaded {s['downloaded']} by python -m galactic.realstars build",
               f"IAU Catalog of Star Names: {len(s['names'])} names ({IAU_NAMES_URL})",
               f"NASA Exoplanet Archive pscomppars: {len(s['planets'])} planets",
               f"CNS5 (GAVO cns5.main): {len(s['census'])} objects",
               "Gaia DR3 (gaia_source, astrophysical_parameters, hipparcos2_best_neighbour); Hipparcos new reduction "
-              "and original catalogue, all from the ESA Gaia archive"]
+              "and original catalogue, all from the ESA Gaia archive",
+              "VizieR: J/ApJ/804/146 (ages of early-type stars), J/A+A/530/A138 (Geneva–Copenhagen ages), "
+              "J/MNRAS/508/3877 (Gaia white dwarfs), J/ApJS/253/7 (20 pc L/T/Y census)",
+              f"Mean dwarf sequence ({DWARF_SEQUENCE_URL})",
+              f"Literature ages: {LITERATURE_AGES_CSV.name}"]
     DATA.mkdir(exist_ok=True)
     write_tables(stars, planet_rows, header)
     REPORT.write_text(report(stars, planet_rows, notes, header), encoding="utf-8")

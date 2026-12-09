@@ -10,8 +10,9 @@ Images and GIFs generated with this tool are also licensed CC BY-NC-SA 4.0.
 Exception: prototypes/vendor/ contains gifenc 1.0.3 (Matt DesLauriers), MIT licence, with its own licence
 text in that directory.
 
-data/real-stars.csv and data/real-planets.csv are compiled from public astronomical data, which remains
-under its providers' terms and is acknowledged here:
+data/real-stars.csv, data/real-planets.csv and data/real-star-ages.csv are compiled from public
+astronomical data and the published literature (each age row cites its paper), which remain under their
+providers' terms and are acknowledged here:
 - This work has made use of data from the European Space Agency (ESA) mission Gaia
   (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium
   (DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium), and of the Hipparcos catalogues (ESA),
@@ -22,5 +23,11 @@ under its providers' terms and is acknowledged here:
 - The Fifth Catalogue of Nearby Stars (CNS5; Golovin et al. 2023, A&A 670, A19), through the GAVO data
   centre (https://dc.g-vo.org/CNS5).
 - Star names: the IAU Catalog of Star Names, IAU Working Group on Star Names (WGSN), CC BY.
+- This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France
+  (DOI: 10.26093/cds/vizier), reached through its CfA and IDIA mirrors as well. The original description
+  of the VizieR service was published in Ochsenbein, Bauer & Marcout 2000, A&AS 143, 23.
+- "A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence", E. Mamajek
+  (https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt; Pecaut & Mamajek 2013,
+  ApJS 208, 9).
 
 The full legal code is in LICENSE.

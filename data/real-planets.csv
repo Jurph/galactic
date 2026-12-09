@@ -3,6 +3,9 @@
 # NASA Exoplanet Archive pscomppars: 6476 planets
 # CNS5 (GAVO cns5.main): 5908 objects
 # Gaia DR3 (gaia_source, astrophysical_parameters, hipparcos2_best_neighbour); Hipparcos new reduction and original catalogue, all from the ESA Gaia archive
+# VizieR: J/ApJ/804/146 (ages of early-type stars), J/A+A/530/A138 (Geneva–Copenhagen ages), J/MNRAS/508/3877 (Gaia white dwarfs), J/ApJS/253/7 (20 pc L/T/Y census)
+# Mean dwarf sequence (https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt)
+# Literature ages: real-star-ages.csv
 host_code,pl_name,pl_letter,pl_bmasse,pl_bmassprov,pl_rade,pl_orbsmax,pl_orbper,pl_orbeccen,pl_orbincl,discoverymethod,disc_year
 2MASS J01033563-5515561 A,2MASS J01033563-5515561 AB b,b,4131.79000000,Mass,12.30000000,84.0000000000,,,,Imaging,2013
 AT2021ueyL,AT2021ueyL b,b,425.89006538,Mass,13.60000000,4.0100000000,4168.69000000000,,,Microlensing,2025

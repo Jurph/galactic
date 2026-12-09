@@ -5,6 +5,9 @@
 - NASA Exoplanet Archive pscomppars: 6476 planets
 - CNS5 (GAVO cns5.main): 5908 objects
 - Gaia DR3 (gaia_source, astrophysical_parameters, hipparcos2_best_neighbour); Hipparcos new reduction and original catalogue, all from the ESA Gaia archive
+- VizieR: J/ApJ/804/146 (ages of early-type stars), J/A+A/530/A138 (Geneva–Copenhagen ages), J/MNRAS/508/3877 (Gaia white dwarfs), J/ApJS/253/7 (20 pc L/T/Y census)
+- Mean dwarf sequence (https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt)
+- Literature ages: real-star-ages.csv
 
 Stars: 10848; planets: 6455.
 
@@ -13,13 +16,13 @@ Stars: 10848; planets: 6455.
 | IAU name | 660 (6%) |
 | within 25 pc (CNS5) | 5840 (54%) |
 | exoplanet host | 4848 (45%) |
-| temperature | 7915 (73%) |
-| metallicity | 7932 (73%) |
-| age | 4624 (43%) |
-| mass | 5445 (50%) |
-| spectral type | 9547 (88%) |
+| temperature | 8816 (81%) |
+| metallicity | 7924 (73%) |
+| age | 4935 (45%) |
+| mass | 5831 (54%) |
+| spectral type | 10236 (94%) |
 
-Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS5 3020) 1, CNS5 (companion CNS5 4856) 1, CNS5 (companion HIP 71683) 1, Gaia DR3 9266, Gaia DR3 (companion Gaia DR3 1064092479891020800) 1, Gaia DR3 (companion Gaia DR3 1068982214258617856) 1, Gaia DR3 (companion Gaia DR3 1099288633074163328) 1, Gaia DR3 (companion Gaia DR3 1105454320624498688) 1, Gaia DR3 (companion Gaia DR3 116037376250217984) 1, Gaia DR3 (companion Gaia DR3 1188693088919917952) 1, Gaia DR3 (companion Gaia DR3 1209281444150517120) 1, Gaia DR3 (companion Gaia DR3 1227133699053734528) 1, Gaia DR3 (companion Gaia DR3 1237090738916392832) 1, Gaia DR3 (companion Gaia DR3 1310513342280949376) 1, Gaia DR3 (companion Gaia DR3 1328866562170960384) 1, Gaia DR3 (companion Gaia DR3 133359735269472768) 1, Gaia DR3 (companion Gaia DR3 1341903196663707904) 1, Gaia DR3 (companion Gaia DR3 1371764351925872384) 1, Gaia DR3 (companion Gaia DR3 1391241478857408768) 1, Gaia DR3 (companion Gaia DR3 141963104517995008) 1, Gaia DR3 (companion Gaia DR3 1431176943768691328) 1, Gaia DR3 (companion Gaia DR3 1477762319428998400) 1, Gaia DR3 (companion Gaia DR3 1545970149597276160) 1, Gaia DR3 (companion Gaia DR3 1563590510627624064) 1, Gaia DR3 (companion Gaia DR3 1572366022165982080) 1, Gaia DR3 (companion Gaia DR3 1618370619463553024) 1, Gaia DR3 (companion Gaia DR3 1701585301586364032) 1, Gaia DR3 (companion Gaia DR3 1724495516135399936) 1, Gaia DR3 (companion Gaia DR3 1736707482548494464) 1, Gaia DR3 (companion Gaia DR3 1750816656275568000) 1, Gaia DR3 (companion Gaia DR3 1809456596391861248) 1, Gaia DR3 (companion Gaia DR3 1923896725839633024) 1, Gaia DR3 (companion Gaia DR3 1932297578791925760) 1, Gaia DR3 (companion Gaia DR3 1941668716395829504) 1, Gaia DR3 (companion Gaia DR3 1996725077535282944) 1, Gaia DR3 (companion Gaia DR3 2028065934962125184) 1, Gaia DR3 (companion Gaia DR3 2035035258143206016) 1, Gaia DR3 (companion Gaia DR3 2061688931804621184) 1, Gaia DR3 (companion Gaia DR3 2093971520889176320) 1, Gaia DR3 (companion Gaia DR3 2109049433075668480) 1, Gaia DR3 (companion Gaia DR3 2132808608042844160) 1, Gaia DR3 (companion Gaia DR3 2146576761360909056) 1, Gaia DR3 (companion Gaia DR3 2146576761360909056) (companion Gaia DR3 2146576589564898688) 1, Gaia DR3 (companion Gaia DR3 2155540255030594560) 1, Gaia DR3 (companion Gaia DR3 2218502551448745088) 1, Gaia DR3 (companion Gaia DR3 2265589961537092480) 1, Gaia DR3 (companion Gaia DR3 2274076297221555968) 1, Gaia DR3 (companion Gaia DR3 2313836325604479616) 1, Gaia DR3 (companion Gaia DR3 2374036786248265984) 1, Gaia DR3 (companion Gaia DR3 2421080250237097344) 1, Gaia DR3 (companion Gaia DR3 244849046098305920) 1, Gaia DR3 (companion Gaia DR3 2475331597059676288) 1, Gaia DR3 (companion Gaia DR3 2608006916403629056) 1, Gaia DR3 (companion Gaia DR3 261243245503357056) 1, Gaia DR3 (companion Gaia DR3 2681122098893985408) 1, Gaia DR3 (companion Gaia DR3 2688566793341935360) 1, Gaia DR3 (companion Gaia DR3 2703757302393547392) 1, Gaia DR3 (companion Gaia DR3 2719475542667351552) 1, Gaia DR3 (companion Gaia DR3 2797745549200773120) 1, Gaia DR3 (companion Gaia DR3 2799992744809482112) 1, Gaia DR3 (companion Gaia DR3 2886405528302243584) 1, Gaia DR3 (companion Gaia DR3 2891185070986964608) 1, Gaia DR3 (companion Gaia DR3 2926756741750933120) 1, Gaia DR3 (companion Gaia DR3 2962658549474035584) 1, Gaia DR3 (companion Gaia DR3 2962658549474035584) (companion Gaia DR3 2962658549471532672) 1, Gaia DR3 (companion Gaia DR3 2966316109264051072) 1, Gaia DR3 (companion Gaia DR3 3080863574242572032) 1, Gaia DR3 (companion Gaia DR3 3101920046552857728) 1, Gaia DR3 (companion Gaia DR3 3181197137010596608) 1, Gaia DR3 (companion Gaia DR3 328181410322978816) 2, Gaia DR3 (companion Gaia DR3 3339705374677738880) 1, Gaia DR3 (companion Gaia DR3 3347284175182472832) 1, Gaia DR3 (companion Gaia DR3 3349805247975323392) 1, Gaia DR3 (companion Gaia DR3 3390818582171735040) 1, Gaia DR3 (companion Gaia DR3 3478127467639543296) 1, Gaia DR3 (companion Gaia DR3 348020242217448576) 1, Gaia DR3 (companion Gaia DR3 3489874340631095936) 1, Gaia DR3 (companion Gaia DR3 3526198184723289472) 1, Gaia DR3 (companion Gaia DR3 3526198184723289472) (companion CNS5 3190) 1, Gaia DR3 (companion Gaia DR3 3574523370032644992) 1, Gaia DR3 (companion Gaia DR3 3578493912677730048) 1, Gaia DR3 (companion Gaia DR3 3642410791343099008) 1, Gaia DR3 (companion Gaia DR3 3652910371473481344) 1, Gaia DR3 (companion Gaia DR3 3680612219043341824) 1, Gaia DR3 (companion Gaia DR3 3693536394118295808) 1, Gaia DR3 (companion Gaia DR3 3699797150759489792) 1, Gaia DR3 (companion Gaia DR3 3701290326205270784) 1, Gaia DR3 (companion Gaia DR3 3728979323235476352) 1, Gaia DR3 (companion Gaia DR3 3825820772648802816) 1, Gaia DR3 (companion Gaia DR3 3880785530720066176) 1, Gaia DR3 (companion Gaia DR3 3897324590782822528) 1, Gaia DR3 (companion Gaia DR3 3996306127914172928) 1, Gaia DR3 (companion Gaia DR3 4015042738059517568) 1, Gaia DR3 (companion Gaia DR3 4038724053950164096) 1, Gaia DR3 (companion Gaia DR3 4046709772499428608) 1, Gaia DR3 (companion Gaia DR3 4047622985588974848) 1, Gaia DR3 (companion Gaia DR3 4055585060376248832) 1, Gaia DR3 (companion Gaia DR3 4105057482987021184) 1, Gaia DR3 (companion Gaia DR3 4107011972287556992) 1, Gaia DR3 (companion Gaia DR3 416158523985440896) 1, Gaia DR3 (companion Gaia DR3 4166869660174943104) 1, Gaia DR3 (companion Gaia DR3 4232452642555465088) 1, Gaia DR3 (companion Gaia DR3 4271449399422291712) 1, Gaia DR3 (companion Gaia DR3 429297924157113856) 1, Gaia DR3 (companion Gaia DR3 4296708789289490816) 1, Gaia DR3 (companion Gaia DR3 4303294035005560704) 1, Gaia DR3 (companion Gaia DR3 438829835272390784) 1, Gaia DR3 (companion Gaia DR3 4471087175915093632) 1, Gaia DR3 (companion Gaia DR3 4501735989526817408) 1, Gaia DR3 (companion Gaia DR3 4516199240366268672) 1, Gaia DR3 (companion Gaia DR3 4561968271578549632) 1, Gaia DR3 (companion Gaia DR3 4575010266191725056) 1, Gaia DR3 (companion Gaia DR3 4594186745414679680) 1, Gaia DR3 (companion Gaia DR3 459661938487952000) 1, Gaia DR3 (companion Gaia DR3 462185901786308992) 1, Gaia DR3 (companion Gaia DR3 4634695708716644864) 1, Gaia DR3 (companion Gaia DR3 4651329704762754176) 1, Gaia DR3 (companion Gaia DR3 4654969496256092032) 1, Gaia DR3 (companion Gaia DR3 4676145235499604096) 1, Gaia DR3 (companion Gaia DR3 470826482637310848) 1, Gaia DR3 (companion Gaia DR3 4711216048652695680) 1, Gaia DR3 (companion Gaia DR3 4805866957374888448) 1, Gaia DR3 (companion Gaia DR3 4883809068925124224) 1, Gaia DR3 (companion Gaia DR3 4891703042724926080) 1, Gaia DR3 (companion Gaia DR3 495091570387568512) 1, Gaia DR3 (companion Gaia DR3 495091570387568512) (companion Gaia DR3 495091536024630656) 1, Gaia DR3 (companion Gaia DR3 4955395178633330304) 1, Gaia DR3 (companion Gaia DR3 496663940735093632) 1, Gaia DR3 (companion Gaia DR3 4986970575602213632) 1, Gaia DR3 (companion Gaia DR3 5022972468944971648) 1, Gaia DR3 (companion Gaia DR3 506105206568973184) 1, Gaia DR3 (companion Gaia DR3 5136466567425127168) 1, Gaia DR3 (companion Gaia DR3 5143341366956993408) 1, Gaia DR3 (companion Gaia DR3 5166527284047995008) 1, Gaia DR3 (companion Gaia DR3 518201792978858880) 1, Gaia DR3 (companion Gaia DR3 5192408069781824896) 1, Gaia DR3 (companion Gaia DR3 5220893151881737088) 1, Gaia DR3 (companion Gaia DR3 5223423952772029440) 1, Gaia DR3 (companion Gaia DR3 5254819442196925696) 1, Gaia DR3 (companion Gaia DR3 5260451999700465536) 1, Gaia DR3 (companion Gaia DR3 5274724279106403968) 1, Gaia DR3 (companion Gaia DR3 5381537023379295744) 1, Gaia DR3 (companion Gaia DR3 5424690587034891264) 1, Gaia DR3 (companion Gaia DR3 5458784415381054464) 1, Gaia DR3 (companion Gaia DR3 5534742080239458048) 1, Gaia DR3 (companion Gaia DR3 5565570359057262720) 1, Gaia DR3 (companion Gaia DR3 5604989633324007168) 1, Gaia DR3 (companion Gaia DR3 5661194163772723072) 1, Gaia DR3 (companion Gaia DR3 5677526343849451520) 1, Gaia DR3 (companion Gaia DR3 571488283984760960) 1, Gaia DR3 (companion Gaia DR3 5725122960972658048) 1, Gaia DR3 (companion Gaia DR3 5728413494331031168) 1, Gaia DR3 (companion Gaia DR3 5745027011945719808) 1, Gaia DR3 (companion Gaia DR3 577355999582711040) 1, Gaia DR3 (companion Gaia DR3 577478114092768384) 1, Gaia DR3 (companion Gaia DR3 5802998414627069696) 1, Gaia DR3 (companion Gaia DR3 5812455902560048896) 1, Gaia DR3 (companion Gaia DR3 583257314711142144) 1, Gaia DR3 (companion Gaia DR3 5888257093214433920) 1, Gaia DR3 (companion Gaia DR3 6000386835164904192) 1, Gaia DR3 (companion Gaia DR3 6005425828227821952) 1, Gaia DR3 (companion Gaia DR3 6018950572865687808) 1, Gaia DR3 (companion Gaia DR3 6035956895316486656) 1, Gaia DR3 (companion Gaia DR3 6062166950455776512) 1, Gaia DR3 (companion Gaia DR3 6113245033656232448) 1, Gaia DR3 (companion Gaia DR3 6168707015798163200) 1, Gaia DR3 (companion Gaia DR3 6228695236338166528) 1, Gaia DR3 (companion Gaia DR3 6232094067297707392) 1, Gaia DR3 (companion Gaia DR3 6322245224682035456) 1, Gaia DR3 (companion Gaia DR3 6364795328244240256) 1, Gaia DR3 (companion Gaia DR3 6387649708219253248) 1, Gaia DR3 (companion Gaia DR3 6408551802221816576) 1, Gaia DR3 (companion Gaia DR3 6427708902553822592) 1, Gaia DR3 (companion Gaia DR3 6450595924277607040) 1, Gaia DR3 (companion Gaia DR3 6476864837612387584) 1, Gaia DR3 (companion Gaia DR3 6558209044297239424) 1, Gaia DR3 (companion Gaia DR3 6608187792013441792) 1, Gaia DR3 (companion Gaia DR3 6628926642897199744) 1, Gaia DR3 (companion Gaia DR3 6637963425890391552) 1, Gaia DR3 (companion Gaia DR3 6644841042920381184) 1, Gaia DR3 (companion Gaia DR3 6704729998176610176) 1, Gaia DR3 (companion Gaia DR3 6716791228414290944) 1, Gaia DR3 (companion Gaia DR3 6716791228414290944) (companion Gaia DR3 6716791228418408192) 1, Gaia DR3 (companion Gaia DR3 6736067076020049024) 1, Gaia DR3 (companion Gaia DR3 6748796362632835968) 1, Gaia DR3 (companion Gaia DR3 6770968152052164608) 1, Gaia DR3 (companion Gaia DR3 6780546169633474944) 1, Gaia DR3 (companion Gaia DR3 6863536001631204608) 1, Gaia DR3 (companion Gaia DR3 725398127796012288) 1, Gaia DR3 (companion Gaia DR3 731881226310429056) 1, Gaia DR3 (companion Gaia DR3 732856080807636224) 1, Gaia DR3 (companion Gaia DR3 755921425282888960) 1, Gaia DR3 (companion Gaia DR3 764072689093638528) 1, Gaia DR3 (companion Gaia DR3 811947078931179264) 1, Gaia DR3 (companion Gaia DR3 824017070904063104) 1, Gaia DR3 (companion Gaia DR3 845832962146599040) 1, Gaia DR3 (companion Gaia DR3 847330222106968064) 1, Gaia DR3 (companion Gaia DR3 934346740559239296) 1, Gaia DR3 (companion HIP 10191) 1, Gaia DR3 (companion HIP 102766) 1, Gaia DR3 (companion HIP 103768) 1, Gaia DR3 (companion HIP 104217) 1, Gaia DR3 (companion HIP 107350) 1, Gaia DR3 (companion HIP 1092) 1, Gaia DR3 (companion HIP 109812) 1, Gaia DR3 (companion HIP 110640) 1, Gaia DR3 (companion HIP 112117) 1, Gaia DR3 (companion HIP 113244) 1, Gaia DR3 (companion HIP 114456) 1, Gaia DR3 (companion HIP 1292) 1, Gaia DR3 (companion HIP 13769) 1, Gaia DR3 (companion HIP 1475) 1, Gaia DR3 (companion HIP 15771) 1, Gaia DR3 (companion HIP 15799) 1, Gaia DR3 (companion HIP 15844) 1, Gaia DR3 (companion HIP 17749) 1, Gaia DR3 (companion HIP 18267) 1, Gaia DR3 (companion HIP 1860) 1, Gaia DR3 (companion HIP 22738) 1, Gaia DR3 (companion HIP 23418) 1, Gaia DR3 (companion HIP 23518) 1, Gaia DR3 (companion HIP 24783) 1, Gaia DR3 (companion HIP 24786) 1, Gaia DR3 (companion HIP 29271) 1, Gaia DR3 (companion HIP 29568) 1, Gaia DR3 (companion HIP 31293) 1, Gaia DR3 (companion HIP 31634) 1, Gaia DR3 (companion HIP 34069) 1, Gaia DR3 (companion HIP 3583) 1, Gaia DR3 (companion HIP 36627) 1, Gaia DR3 (companion HIP 37349) 1, Gaia DR3 (companion HIP 39826) 1, Gaia DR3 (companion HIP 3998) 1, Gaia DR3 (companion HIP 4022) 1, Gaia DR3 (companion HIP 43820) 1, Gaia DR3 (companion HIP 44295) 1, Gaia DR3 (companion HIP 44722) 1, Gaia DR3 (companion HIP 45343) 1, Gaia DR3 (companion HIP 45637) 1, Gaia DR3 (companion HIP 46626) 1, Gaia DR3 (companion HIP 47080) 1, Gaia DR3 (companion HIP 473) 1, Gaia DR3 (companion HIP 47395) 1, Gaia DR3 (companion HIP 48190) 1, Gaia DR3 (companion HIP 4927) 1, Gaia DR3 (companion HIP 49366) 1, Gaia DR3 (companion HIP 49544) 1, Gaia DR3 (companion HIP 49868) 1, Gaia DR3 (companion HIP 51248) 1, Gaia DR3 (companion HIP 52341) 1, Gaia DR3 (companion HIP 5286) 1, Gaia DR3 (companion HIP 54211) 1, Gaia DR3 (companion HIP 54922) 1, Gaia DR3 (companion HIP 54952) 1, Gaia DR3 (companion HIP 55846) 1, Gaia DR3 (companion HIP 5743) 1, Gaia DR3 (companion HIP 59514) 1, Gaia DR3 (companion HIP 60994) 1, Gaia DR3 (companion HIP 63942) 1, Gaia DR3 (companion HIP 64550) 1, Gaia DR3 (companion HIP 65343) 1, Gaia DR3 (companion HIP 65352) 1, Gaia DR3 (companion HIP 65714) 1, Gaia DR3 (companion HIP 66492) 1, Gaia DR3 (companion HIP 67308) 1, Gaia DR3 (companion HIP 70536) 1, Gaia DR3 (companion HIP 71898) 1, Gaia DR3 (companion HIP 72567) 1, Gaia DR3 (companion HIP 75722) 1, Gaia DR3 (companion HIP 76382) 1, Gaia DR3 (companion HIP 78734) 1, Gaia DR3 (companion HIP 79492) 1, Gaia DR3 (companion HIP 80018) 1, Gaia DR3 (companion HIP 80725) 1, Gaia DR3 (companion HIP 80925) 1, Gaia DR3 (companion HIP 81262) 1, Gaia DR3 (companion HIP 82926) 1, Gaia DR3 (companion HIP 83020) 1, Gaia DR3 (companion HIP 83454) 1, Gaia DR3 (companion HIP 83996) 1, Gaia DR3 (companion HIP 84720) 1, Gaia DR3 (companion HIP 84794) 1, Gaia DR3 (companion HIP 85042) 2, Gaia DR3 (companion HIP 86282) 1, Gaia DR3 (companion HIP 86620) 1, Gaia DR3 (companion HIP 87768) 1, Gaia DR3 (companion HIP 90959) 1, Gaia DR3 (companion HIP 91768) 1, Gaia DR3 (companion HIP 91973) 1, Gaia DR3 (companion HIP 9269) 1, Gaia DR3 (companion HIP 9275) 1, Gaia DR3 (companion HIP 94981) 1, Gaia DR3 (companion HIP 95071) 1, Gaia DR3 (companion HIP 96183) 1, Gaia DR3 (companion HIP 96901) 2, Gaia DR3 (companion HIP 97292) 1, Gaia DR3 (companion HIP 98677) 1, Gaia DR3 (low precision) 10, Hipparcos 154, Hipparcos (low precision) 31, NASA 408
+Distances by source: CNS5 697, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS5 3020) 1, CNS5 (companion CNS5 4856) 1, CNS5 (companion HIP 78734) 1, Gaia DR3 9248, Gaia DR3 (companion Gaia DR3 1064092479891020800) 1, Gaia DR3 (companion Gaia DR3 1068982214258617856) 1, Gaia DR3 (companion Gaia DR3 1099288633074163328) 1, Gaia DR3 (companion Gaia DR3 1105454320624498688) 1, Gaia DR3 (companion Gaia DR3 116037376250217984) 1, Gaia DR3 (companion Gaia DR3 1188693088919917952) 1, Gaia DR3 (companion Gaia DR3 1209281444150517120) 1, Gaia DR3 (companion Gaia DR3 1227133699053734528) 1, Gaia DR3 (companion Gaia DR3 1237090738916392832) 1, Gaia DR3 (companion Gaia DR3 1310513342280949376) 1, Gaia DR3 (companion Gaia DR3 1328866562170960384) 1, Gaia DR3 (companion Gaia DR3 133359735269472768) 1, Gaia DR3 (companion Gaia DR3 1341903196663707904) 1, Gaia DR3 (companion Gaia DR3 1371764351925872384) 1, Gaia DR3 (companion Gaia DR3 1391241478857408768) 1, Gaia DR3 (companion Gaia DR3 141963104517995008) 1, Gaia DR3 (companion Gaia DR3 1431176943768691328) 1, Gaia DR3 (companion Gaia DR3 1477762319428998400) 1, Gaia DR3 (companion Gaia DR3 1545970149597276160) 1, Gaia DR3 (companion Gaia DR3 1563590510627624064) 1, Gaia DR3 (companion Gaia DR3 1572366022165982080) 1, Gaia DR3 (companion Gaia DR3 1618370619463553024) 1, Gaia DR3 (companion Gaia DR3 1701585301586364032) 1, Gaia DR3 (companion Gaia DR3 1724495516135399936) 1, Gaia DR3 (companion Gaia DR3 1736707482548494464) 1, Gaia DR3 (companion Gaia DR3 1750816656275568000) 1, Gaia DR3 (companion Gaia DR3 1809456596391861248) 1, Gaia DR3 (companion Gaia DR3 1923896725839633024) 1, Gaia DR3 (companion Gaia DR3 1932297578791925760) 1, Gaia DR3 (companion Gaia DR3 1941668716395829504) 1, Gaia DR3 (companion Gaia DR3 1996725077535282944) 1, Gaia DR3 (companion Gaia DR3 2028065934962125184) 1, Gaia DR3 (companion Gaia DR3 2035035258143206016) 1, Gaia DR3 (companion Gaia DR3 2061688931804621184) 1, Gaia DR3 (companion Gaia DR3 2093971520889176320) 1, Gaia DR3 (companion Gaia DR3 2109049433075668480) 1, Gaia DR3 (companion Gaia DR3 2132808608042844160) 1, Gaia DR3 (companion Gaia DR3 2146576761360909056) 1, Gaia DR3 (companion Gaia DR3 2146576761360909056) (companion Gaia DR3 2146576589564898688) 1, Gaia DR3 (companion Gaia DR3 2155540255030594560) 1, Gaia DR3 (companion Gaia DR3 2218502551448745088) 1, Gaia DR3 (companion Gaia DR3 2265589961537092480) 1, Gaia DR3 (companion Gaia DR3 2274076297221555968) 1, Gaia DR3 (companion Gaia DR3 2313836325604479616) 1, Gaia DR3 (companion Gaia DR3 2374036786248265984) 1, Gaia DR3 (companion Gaia DR3 2421080250237097344) 1, Gaia DR3 (companion Gaia DR3 244849046098305920) 1, Gaia DR3 (companion Gaia DR3 2475331597059676288) 1, Gaia DR3 (companion Gaia DR3 2608006916403629056) 1, Gaia DR3 (companion Gaia DR3 261243245503357056) 1, Gaia DR3 (companion Gaia DR3 2681122098893985408) 1, Gaia DR3 (companion Gaia DR3 2688566793341935360) 1, Gaia DR3 (companion Gaia DR3 2703757302393547392) 1, Gaia DR3 (companion Gaia DR3 2719475542667351552) 1, Gaia DR3 (companion Gaia DR3 2797745549200773120) 1, Gaia DR3 (companion Gaia DR3 2799992744809482112) 1, Gaia DR3 (companion Gaia DR3 2886405528302243584) 1, Gaia DR3 (companion Gaia DR3 2891185070986964608) 1, Gaia DR3 (companion Gaia DR3 2926756741750933120) 1, Gaia DR3 (companion Gaia DR3 2962658549474035584) 1, Gaia DR3 (companion Gaia DR3 2962658549474035584) (companion Gaia DR3 2962658549471532672) 1, Gaia DR3 (companion Gaia DR3 2966316109264051072) 1, Gaia DR3 (companion Gaia DR3 3080863574242572032) 1, Gaia DR3 (companion Gaia DR3 3101920046552857728) 1, Gaia DR3 (companion Gaia DR3 3181197137010596608) 1, Gaia DR3 (companion Gaia DR3 328181410322978816) 2, Gaia DR3 (companion Gaia DR3 3339705374677738880) 1, Gaia DR3 (companion Gaia DR3 3347284175182472832) 1, Gaia DR3 (companion Gaia DR3 3349805247975323392) 1, Gaia DR3 (companion Gaia DR3 3390818582171735040) 1, Gaia DR3 (companion Gaia DR3 3478127467639543296) 1, Gaia DR3 (companion Gaia DR3 348020242217448576) 1, Gaia DR3 (companion Gaia DR3 3489874340631095936) 1, Gaia DR3 (companion Gaia DR3 3526198184723289472) 1, Gaia DR3 (companion Gaia DR3 3526198184723289472) (companion CNS5 3190) 1, Gaia DR3 (companion Gaia DR3 3574523370032644992) 1, Gaia DR3 (companion Gaia DR3 3578493912677730048) 1, Gaia DR3 (companion Gaia DR3 3642410791343099008) 1, Gaia DR3 (companion Gaia DR3 3652910371473481344) 1, Gaia DR3 (companion Gaia DR3 3680612219043341824) 1, Gaia DR3 (companion Gaia DR3 3693536394118295808) 1, Gaia DR3 (companion Gaia DR3 3699797150759489792) 1, Gaia DR3 (companion Gaia DR3 3701290326205270784) 1, Gaia DR3 (companion Gaia DR3 3728979323235476352) 1, Gaia DR3 (companion Gaia DR3 3825820772648802816) 1, Gaia DR3 (companion Gaia DR3 3880785530720066176) 1, Gaia DR3 (companion Gaia DR3 3897324590782822528) 1, Gaia DR3 (companion Gaia DR3 3996306127914172928) 1, Gaia DR3 (companion Gaia DR3 4015042738059517568) 1, Gaia DR3 (companion Gaia DR3 4038724053950164096) 1, Gaia DR3 (companion Gaia DR3 4046709772499428608) 1, Gaia DR3 (companion Gaia DR3 4047622985588974848) 1, Gaia DR3 (companion Gaia DR3 4055585060376248832) 1, Gaia DR3 (companion Gaia DR3 4105057482987021184) 1, Gaia DR3 (companion Gaia DR3 4107011972287556992) 1, Gaia DR3 (companion Gaia DR3 416158523985440896) 1, Gaia DR3 (companion Gaia DR3 4166869660174943104) 1, Gaia DR3 (companion Gaia DR3 4232452642555465088) 1, Gaia DR3 (companion Gaia DR3 4271449399422291712) 1, Gaia DR3 (companion Gaia DR3 429297924157113856) 1, Gaia DR3 (companion Gaia DR3 4296708789289490816) 1, Gaia DR3 (companion Gaia DR3 4303294035005560704) 1, Gaia DR3 (companion Gaia DR3 438829835272390784) 1, Gaia DR3 (companion Gaia DR3 4471087175915093632) 1, Gaia DR3 (companion Gaia DR3 4501735989526817408) 1, Gaia DR3 (companion Gaia DR3 4516199240366268672) 1, Gaia DR3 (companion Gaia DR3 4561968271578549632) 1, Gaia DR3 (companion Gaia DR3 4575010266191725056) 1, Gaia DR3 (companion Gaia DR3 4594186745414679680) 1, Gaia DR3 (companion Gaia DR3 459661938487952000) 1, Gaia DR3 (companion Gaia DR3 462185901786308992) 1, Gaia DR3 (companion Gaia DR3 4634695708716644864) 1, Gaia DR3 (companion Gaia DR3 4651329704762754176) 1, Gaia DR3 (companion Gaia DR3 4654969496256092032) 1, Gaia DR3 (companion Gaia DR3 4676145235499604096) 1, Gaia DR3 (companion Gaia DR3 470826482637310848) 1, Gaia DR3 (companion Gaia DR3 4711216048652695680) 1, Gaia DR3 (companion Gaia DR3 4805866957374888448) 1, Gaia DR3 (companion Gaia DR3 4883809068925124224) 1, Gaia DR3 (companion Gaia DR3 4891703042724926080) 1, Gaia DR3 (companion Gaia DR3 495091570387568512) 1, Gaia DR3 (companion Gaia DR3 495091570387568512) (companion Gaia DR3 495091536024630656) 1, Gaia DR3 (companion Gaia DR3 4955395178633330304) 1, Gaia DR3 (companion Gaia DR3 496663940735093632) 1, Gaia DR3 (companion Gaia DR3 4986970575602213632) 1, Gaia DR3 (companion Gaia DR3 5022972468944971648) 1, Gaia DR3 (companion Gaia DR3 506105206568973184) 1, Gaia DR3 (companion Gaia DR3 5136466567425127168) 1, Gaia DR3 (companion Gaia DR3 5143341366956993408) 1, Gaia DR3 (companion Gaia DR3 5166527284047995008) 1, Gaia DR3 (companion Gaia DR3 518201792978858880) 1, Gaia DR3 (companion Gaia DR3 5192408069781824896) 1, Gaia DR3 (companion Gaia DR3 5220893151881737088) 1, Gaia DR3 (companion Gaia DR3 5223423952772029440) 1, Gaia DR3 (companion Gaia DR3 5254819442196925696) 1, Gaia DR3 (companion Gaia DR3 5260451999700465536) 1, Gaia DR3 (companion Gaia DR3 5274724279106403968) 1, Gaia DR3 (companion Gaia DR3 5381537023379295744) 1, Gaia DR3 (companion Gaia DR3 5424690587034891264) 1, Gaia DR3 (companion Gaia DR3 5458784415381054464) 1, Gaia DR3 (companion Gaia DR3 5534742080239458048) 1, Gaia DR3 (companion Gaia DR3 5565570359057262720) 1, Gaia DR3 (companion Gaia DR3 5604989633324007168) 1, Gaia DR3 (companion Gaia DR3 5661194163772723072) 1, Gaia DR3 (companion Gaia DR3 5677526343849451520) 1, Gaia DR3 (companion Gaia DR3 571488283984760960) 1, Gaia DR3 (companion Gaia DR3 5725122960972658048) 1, Gaia DR3 (companion Gaia DR3 5728413494331031168) 1, Gaia DR3 (companion Gaia DR3 5745027011945719808) 1, Gaia DR3 (companion Gaia DR3 577355999582711040) 1, Gaia DR3 (companion Gaia DR3 577478114092768384) 1, Gaia DR3 (companion Gaia DR3 5802998414627069696) 1, Gaia DR3 (companion Gaia DR3 5812455902560048896) 1, Gaia DR3 (companion Gaia DR3 583257314711142144) 1, Gaia DR3 (companion Gaia DR3 5888257093214433920) 1, Gaia DR3 (companion Gaia DR3 6000386835164904192) 1, Gaia DR3 (companion Gaia DR3 6005425828227821952) 1, Gaia DR3 (companion Gaia DR3 6018950572865687808) 1, Gaia DR3 (companion Gaia DR3 6035956895316486656) 1, Gaia DR3 (companion Gaia DR3 6062166950455776512) 1, Gaia DR3 (companion Gaia DR3 6113245033656232448) 1, Gaia DR3 (companion Gaia DR3 6168707015798163200) 1, Gaia DR3 (companion Gaia DR3 6228695236338166528) 1, Gaia DR3 (companion Gaia DR3 6232094067297707392) 1, Gaia DR3 (companion Gaia DR3 6322245224682035456) 1, Gaia DR3 (companion Gaia DR3 6364795328244240256) 1, Gaia DR3 (companion Gaia DR3 6387649708219253248) 1, Gaia DR3 (companion Gaia DR3 6408551802221816576) 1, Gaia DR3 (companion Gaia DR3 6427708902553822592) 1, Gaia DR3 (companion Gaia DR3 6450595924277607040) 1, Gaia DR3 (companion Gaia DR3 6476864837612387584) 1, Gaia DR3 (companion Gaia DR3 6558209044297239424) 1, Gaia DR3 (companion Gaia DR3 6608187792013441792) 1, Gaia DR3 (companion Gaia DR3 6628926642897199744) 1, Gaia DR3 (companion Gaia DR3 6637963425890391552) 1, Gaia DR3 (companion Gaia DR3 6644841042920381184) 1, Gaia DR3 (companion Gaia DR3 6704729998176610176) 1, Gaia DR3 (companion Gaia DR3 6716791228414290944) 1, Gaia DR3 (companion Gaia DR3 6716791228414290944) (companion Gaia DR3 6716791228418408192) 1, Gaia DR3 (companion Gaia DR3 6736067076020049024) 1, Gaia DR3 (companion Gaia DR3 6748796362632835968) 1, Gaia DR3 (companion Gaia DR3 6770968152052164608) 1, Gaia DR3 (companion Gaia DR3 6780546169633474944) 1, Gaia DR3 (companion Gaia DR3 6863536001631204608) 1, Gaia DR3 (companion Gaia DR3 725398127796012288) 1, Gaia DR3 (companion Gaia DR3 731881226310429056) 1, Gaia DR3 (companion Gaia DR3 732856080807636224) 1, Gaia DR3 (companion Gaia DR3 755921425282888960) 1, Gaia DR3 (companion Gaia DR3 764072689093638528) 1, Gaia DR3 (companion Gaia DR3 811947078931179264) 1, Gaia DR3 (companion Gaia DR3 824017070904063104) 1, Gaia DR3 (companion Gaia DR3 845832962146599040) 1, Gaia DR3 (companion Gaia DR3 847330222106968064) 1, Gaia DR3 (companion Gaia DR3 934346740559239296) 1, Gaia DR3 (companion HIP 10191) 1, Gaia DR3 (companion HIP 102766) 1, Gaia DR3 (companion HIP 103768) 1, Gaia DR3 (companion HIP 104217) 1, Gaia DR3 (companion HIP 107350) 1, Gaia DR3 (companion HIP 1092) 1, Gaia DR3 (companion HIP 109812) 1, Gaia DR3 (companion HIP 110640) 1, Gaia DR3 (companion HIP 112117) 1, Gaia DR3 (companion HIP 113244) 1, Gaia DR3 (companion HIP 114456) 1, Gaia DR3 (companion HIP 1292) 1, Gaia DR3 (companion HIP 13769) 1, Gaia DR3 (companion HIP 1475) 1, Gaia DR3 (companion HIP 15771) 1, Gaia DR3 (companion HIP 15799) 1, Gaia DR3 (companion HIP 15844) 1, Gaia DR3 (companion HIP 17749) 1, Gaia DR3 (companion HIP 18267) 1, Gaia DR3 (companion HIP 1860) 1, Gaia DR3 (companion HIP 22738) 1, Gaia DR3 (companion HIP 23418) 1, Gaia DR3 (companion HIP 23518) 1, Gaia DR3 (companion HIP 24783) 1, Gaia DR3 (companion HIP 24786) 1, Gaia DR3 (companion HIP 29271) 1, Gaia DR3 (companion HIP 29568) 1, Gaia DR3 (companion HIP 31293) 1, Gaia DR3 (companion HIP 31634) 1, Gaia DR3 (companion HIP 34069) 1, Gaia DR3 (companion HIP 3583) 1, Gaia DR3 (companion HIP 36627) 1, Gaia DR3 (companion HIP 37349) 1, Gaia DR3 (companion HIP 39826) 1, Gaia DR3 (companion HIP 3998) 1, Gaia DR3 (companion HIP 4022) 1, Gaia DR3 (companion HIP 43820) 1, Gaia DR3 (companion HIP 44295) 1, Gaia DR3 (companion HIP 44722) 1, Gaia DR3 (companion HIP 45343) 1, Gaia DR3 (companion HIP 45637) 1, Gaia DR3 (companion HIP 46626) 1, Gaia DR3 (companion HIP 47080) 1, Gaia DR3 (companion HIP 473) 1, Gaia DR3 (companion HIP 47395) 1, Gaia DR3 (companion HIP 48190) 1, Gaia DR3 (companion HIP 4927) 1, Gaia DR3 (companion HIP 49366) 1, Gaia DR3 (companion HIP 49544) 1, Gaia DR3 (companion HIP 49868) 1, Gaia DR3 (companion HIP 51248) 1, Gaia DR3 (companion HIP 52341) 1, Gaia DR3 (companion HIP 5286) 1, Gaia DR3 (companion HIP 54211) 1, Gaia DR3 (companion HIP 54922) 1, Gaia DR3 (companion HIP 54952) 1, Gaia DR3 (companion HIP 55846) 1, Gaia DR3 (companion HIP 5743) 1, Gaia DR3 (companion HIP 59514) 1, Gaia DR3 (companion HIP 60994) 1, Gaia DR3 (companion HIP 63942) 1, Gaia DR3 (companion HIP 64550) 1, Gaia DR3 (companion HIP 65343) 1, Gaia DR3 (companion HIP 65352) 1, Gaia DR3 (companion HIP 65714) 1, Gaia DR3 (companion HIP 66492) 1, Gaia DR3 (companion HIP 67308) 1, Gaia DR3 (companion HIP 70536) 1, Gaia DR3 (companion HIP 71898) 1, Gaia DR3 (companion HIP 72567) 1, Gaia DR3 (companion HIP 75722) 1, Gaia DR3 (companion HIP 76382) 1, Gaia DR3 (companion HIP 79492) 1, Gaia DR3 (companion HIP 80018) 1, Gaia DR3 (companion HIP 80725) 1, Gaia DR3 (companion HIP 80925) 1, Gaia DR3 (companion HIP 81262) 1, Gaia DR3 (companion HIP 82926) 1, Gaia DR3 (companion HIP 83020) 1, Gaia DR3 (companion HIP 83454) 1, Gaia DR3 (companion HIP 83996) 1, Gaia DR3 (companion HIP 84720) 1, Gaia DR3 (companion HIP 84794) 1, Gaia DR3 (companion HIP 85042) 2, Gaia DR3 (companion HIP 86282) 1, Gaia DR3 (companion HIP 86620) 1, Gaia DR3 (companion HIP 87768) 1, Gaia DR3 (companion HIP 90959) 1, Gaia DR3 (companion HIP 91768) 1, Gaia DR3 (companion HIP 91973) 1, Gaia DR3 (companion HIP 9269) 1, Gaia DR3 (companion HIP 9275) 1, Gaia DR3 (companion HIP 94981) 1, Gaia DR3 (companion HIP 95071) 1, Gaia DR3 (companion HIP 96183) 1, Gaia DR3 (companion HIP 96901) 2, Gaia DR3 (companion HIP 97292) 1, Gaia DR3 (companion HIP 98677) 1, Gaia DR3 (low precision) 10, Hipparcos 155, Hipparcos (low precision) 31, NASA 408
 
 ## Skipped (54)
 
@@ -78,31 +81,307 @@ Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS
 - planet CD-35 2722 B b: host CD-35 2722 B skipped
 - planet MXB 1658-298 b: host MXB 1658-298 skipped
 
-## Conflicting values dropped or replaced (406)
+## Conflicting values dropped or replaced (685)
 
-- Enduri Senggu: Gaia GSP-Spec temperature 3371 K contradicts spectral type F1IV; temperature dropped
-- GJ 12850: Gaia GSP-Spec temperature 3169 K contradicts spectral type G0; temperature dropped
+- GJ 4165: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- Enduri Senggu: Gaia DR3 1964791549008457856 (G 11.0) is a fainter neighbour of the Hipparcos star (V 3.7); Gaia match dropped
+- GJ 12978: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1261: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13157: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13326: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 96395: Gaia DR3 2142179058447029760 (G 12.4) is a fainter neighbour of the Hipparcos star (V 6.7); Gaia match dropped
+- GJ 12680: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12796: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1228: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4054: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13038: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 742: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 828.5: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1004: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1015: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 53: Gaia GSP-Spec temperature 2933 K contradicts spectral type G5Vp; temperature dropped
-- GJ 3257: Gaia GSP-Spec temperature 3331 K contradicts spectral type G0; temperature dropped
+- GJ 10144: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3182: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 91.3: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3144: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3118: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 153: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.19 (M2V); spectral type replaced
+- GJ 10548: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 18413: Gaia DR3 473347456640408448 (G 12.2) is a fainter neighbour of the Hipparcos star (V 6.5); Gaia match dropped
+- GJ 169.1: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - Capella: spectral type M1: comp (Hipparcos) contradicts B−V 0.795; spectral type dropped
-- GJ 379: Gaia GSP-Spec temperature 3569 K contradicts spectral type G; temperature dropped
+- GJ 1205: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 630.1: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3965: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1221: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 699.1: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 63762: Gaia DR3 1728599752523828864 (G 12.9) is a fainter neighbour of the Hipparcos star (V 8.8); Gaia match dropped
+- GJ 3768: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12101: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.37 (M2.5V); spectral type replaced
+- GJ 3805: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3754: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3710: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11033: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 379: spectral type G (Gaia ESP-HS) does not match BP−RP 1.87 (M0V); spectral type replaced
+- GJ 1098: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11513: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11688: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1133: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11342: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.28 (M2V); spectral type replaced
+- GJ 11134: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11199: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1149: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 339.1: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13129: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13077: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13188: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13169: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13215: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13439: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13114: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13131: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4344: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13409: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1276: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4355: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 915: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10197: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3001: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1039: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10316: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10365: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2012: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10228: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3016: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3064: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3037: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 64: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10287: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3162: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10308: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2027: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1052: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13080: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 836.5: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 895.2: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4368: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.47 (M3V); spectral type replaced
+- GJ 1273: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13365: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4201: spectral type O (Gaia ESP-HS) does not match BP−RP 3.03 (M4V); spectral type replaced
+- GJ 4201: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.85 (M3.5V); spectral type replaced
+- GJ 1275: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4365: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 905.2: spectral type M5 (Hipparcos) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13221: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 111685: Gaia DR3 1908305165624662272 (G 17.9) is a fainter neighbour of the Hipparcos star (V 9.4); Gaia match dropped
+- GJ 13446: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10064: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10012: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1027: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1037: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10232: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 3108: Gaia GSP-Phot temperature 3673 K contradicts spectral type K0; temperature dropped
+- GJ 10025: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10369: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1047: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.67 (M3.5V); spectral type replaced
+- GJ 1042: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1060: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3263: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.86 (M4V); spectral type replaced
+- GJ 10635: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 10840: spectral type M (Gaia ESP-HS) contradicts B−V 1.054; spectral type dropped
-- GJ 10936: Gaia GSP-Phot temperature 3513 K contradicts spectral type O; temperature dropped
-- GJ 323: Gaia GSP-Phot temperature 3689 K contradicts spectral type B; temperature dropped
+- GJ 3223: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3329: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3346: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gaia photometry (white-dwarf sequence)); spectral type replaced
+- GJ 166: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3306: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10710: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10837: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 9193: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1086: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10909: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11008: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11007: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2054: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 288: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 225.2: spectral type unknown (Gaia ESP-HS) does not match BP−RP 1.54 (K6V); spectral type replaced
+- GJ 11077: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11192: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 318: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11206: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11136: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 244: spectral type O (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 283: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10969: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10942: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 261: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11264: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11302: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10524: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3259: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 151: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10520: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3288: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10633: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3285: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1087: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3339: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- Aldebaran: Gaia DR3 3313069881590622848 (G 11.9) is a fainter neighbour of the Hipparcos star (V 0.9); Gaia match dropped
+- GJ 10828: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.62 (M3V); spectral type replaced
+- GJ 171.2: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10807: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3392: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3410: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10936: spectral type O (Gaia ESP-HS) does not match BP−RP 2.27 (M2V); spectral type replaced
+- Wasat: Gaia DR3 866177431955017600 (G 8.0) is a fainter neighbour of the Hipparcos star (V 3.5); Gaia match dropped
+- GJ 1102: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1102: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 323: spectral type unknown (Gaia ESP-HS) does not match BP−RP 1.95 (M0.5V); spectral type replaced
+- GJ 323: spectral type B (Gaia ESP-HS) does not match BP−RP 1.79 (K9V); spectral type replaced
+- GJ 3420: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3431: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11169: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1112: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1117: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11270: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11326: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 432: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11460: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3566: spectral type unknown (Gaia ESP-HS) does not match BP−RP 3.01 (M4V); spectral type replaced
+- GJ 3614: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1140: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1142: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11973: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11840: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11726: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11916: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11912: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3866: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3814: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12029: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 71957: Gaia DR3 6337717243069148032 (G 14.0) is a fainter neighbour of the Hipparcos star (V 3.9); Gaia match dropped
+- GJ 3530: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.25 (M2V); spectral type replaced
+- GJ 2077: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 427: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11459: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 461: spectral type B (Gaia ESP-HS) does not match BP−RP 2.02 (M0.5V); spectral type replaced
 - GJ 1156: Gaia GSP-Spec temperature 4675 K contradicts spectral type M; temperature dropped
-- GJ 509: Gaia GSP-Phot temperature 3714 K contradicts spectral type G; temperature dropped
+- GJ 492: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 518: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11969: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1178: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3813: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.35 (M2.5V); spectral type replaced
+- GJ 1179: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 509: spectral type G (Gaia ESP-HS) does not match BP−RP 1.80 (K9V); spectral type replaced
 - GJ 519: spectral type M9 (Hipparcos) contradicts B−V 1.391; spectral type dropped
-- Larawag: Gaia GSP-Phot temperature 3252 K contradicts spectral type K2IIIb; temperature dropped
-- GJ 692.1: Gaia GSP-Phot temperature 2933 K contradicts spectral type K0V; temperature dropped
-- Aljanah: Gaia GSP-Spec temperature 3269 K contradicts spectral type K0III; temperature dropped
+- GJ 12232: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gaia photometry (white-dwarf sequence)); spectral type replaced
+- GJ 599: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12306: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.66 (M3.5V); spectral type replaced
+- HIP 78734: Gaia DR3 6036120928708232448 (G 16.0) is a fainter neighbour of the Hipparcos star (V 10.1); Gaia match dropped
+- GJ 12365: spectral type M (Gaia ESP-HS) belongs to a white dwarf (Gaia photometry (white-dwarf sequence)); spectral type replaced
+- GJ 12373: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 646: spectral type unknown (Gaia ESP-HS) does not match BP−RP 1.98 (M0.5V); spectral type replaced
+- HIP 83846: Gaia DR3 5965924361166271104 (G 12.9) is a fainter neighbour of the Hipparcos star (V 8.3); Gaia match dropped
+- GJ 12559: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- Larawag: Gaia DR3 6026152137815012096 (G 12.2) is a fainter neighbour of the Hipparcos star (V 2.3); Gaia match dropped
+- HIP 84709: Gaia DR3 5975663354131618304 (G 9.4) is a fainter neighbour of the Hipparcos star (V 5.9); Gaia match dropped
+- GJ 12441: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12456: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2147: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12953: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 102264: Gaia DR3 6795261758382371840 (G 15.0) is a fainter neighbour of the Hipparcos star (V 7.0); Gaia match dropped
+- GJ 13020: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13021: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2135: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2139: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1226: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.69 (M3.5V); spectral type replaced
+- GJ 12832: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12974: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4133: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 772: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12299: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12248: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1199: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1201: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12368: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1211: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1208: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3997: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.03 (M0.5V); spectral type replaced
+- GJ 12595: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4038: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.53 (M3V); spectral type replaced
+- HIP 86722: Gaia DR3 4556066746008264192 (G 14.9) is a fainter neighbour of the Hipparcos star (V 7.5); Gaia match dropped
+- GJ 12222: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 86974: Gaia DR3 4594497834189213184 (G 9.2) is a fainter neighbour of the Hipparcos star (V 3.4); Gaia match dropped
+- GJ 626.2: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4072: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12660: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12646: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12817: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 755.1: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 784.2: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12626: spectral type O (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 1241: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12855: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.16 (M1.5V); spectral type replaced
+- GJ 1234: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4166: spectral type unknown (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- Aljanah: Gaia DR3 1869302674999983104 (G 12.2) is a fainter neighbour of the Hipparcos star (V 2.5); Gaia match dropped
+- GJ 12189: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3770: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2095: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11914: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 666: spectral type M0V (Hipparcos) contradicts B−V 0.764; spectral type dropped
+- GJ 12404: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12453: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.46 (M3V); spectral type replaced
+- GJ 4012: spectral type O (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12568: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12041: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2092: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12119: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11917: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11841: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12424: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2108: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11611: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11697: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 11469: Gaia GSP-Spec temperature 4750 K contradicts spectral type M; temperature dropped
+- GJ 11398: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11350: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11367: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11203: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11505: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11675: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11353: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11214: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 293: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 11043: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 10960: Gaia GSP-Spec temperature 3175 K contradicts spectral type G1/G2V; temperature dropped
+- GJ 737: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.09 (M1V); spectral type replaced
+- GJ 12948: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 820.1: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13186: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 4317: spectral type M (Hipparcos) contradicts B−V 1.05; spectral type dropped
-- GJ 13056: Gaia GSP-Phot temperature 3420 K contradicts spectral type G; temperature dropped
+- GJ 13245: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13246: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12937: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 2149: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13328: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 12964: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13041: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13056: spectral type G (Gaia ESP-HS) does not match BP−RP 2.36 (M2.5V); spectral type replaced
+- GJ 12999: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13078: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 13090: spectral type G (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 4191: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 114996: Gaia DR3 6492406743706909568 (G 12.4) is a fainter neighbour of the Hipparcos star (V 4.0); Gaia match dropped
 - GJ 10827: Gaia GSP-Spec temperature 4725 K contradicts spectral type M; temperature dropped
-- GJ 186.1: Gaia GSP-Spec temperature 3222 K contradicts spectral type G5V; temperature dropped
+- GJ 3243: spectral type unknown (Gaia ESP-HS) does not match BP−RP 2.57 (M3V); spectral type replaced
+- GJ 10033: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 3112: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- HIP 23437: Gaia DR3 4764556724969863296 (G 12.2) is a fainter neighbour of the Hipparcos star (V 7.0); Gaia match dropped
+- GJ 10587: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10592: spectral type K (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10097: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10060: spectral type B (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
+- GJ 10199: spectral type F (Gaia ESP-HS) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - GJ 10476: spectral type A5 (Hipparcos) contradicts B−V 1.439; spectral type dropped
 - Kepler-374: Gaia GSP-Phot temperature 5577 K contradicts spectral type F; temperature dropped
 - CoRoT-12: Gaia GSP-Phot temperature 5246 K contradicts spectral type F; temperature dropped
@@ -130,6 +409,7 @@ Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS
 - Kepler-1393: Gaia GSP-Phot temperature 5463 K contradicts spectral type F; temperature dropped
 - K2-61: Gaia GSP-Phot temperature 5584 K contradicts spectral type F; temperature dropped
 - Kepler-1954: Gaia GSP-Phot temperature 5380 K contradicts spectral type F; temperature dropped
+- NN Ser: spectral type WD (NASA) belongs to a white dwarf (Gentile Fusillo et al. 2021); spectral type replaced
 - Kepler-939: Gaia GSP-Phot temperature 5479 K contradicts spectral type F; temperature dropped
 - Kepler-1122: Gaia GSP-Phot temperature 5261 K contradicts spectral type F; temperature dropped
 - Kepler-1142: Gaia GSP-Phot temperature 5462 K contradicts spectral type F; temperature dropped
@@ -174,7 +454,9 @@ Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS
 - Triminus: spectral type F5V comp SB (Hipparcos) contradicts B−V 0.77; spectral type dropped
 - Bodu: spectral type G5 (Hipparcos) contradicts B−V 0.406; spectral type dropped
 - Ramus: Gaia GSP-Spec temperature 8510 K contradicts spectral type B2IV; temperature dropped
+- Toliman: Gaia DR3 5877748442128924544 (G 20.9) is a fainter neighbour of the Hipparcos star (V 1.4); Gaia match dropped
 - Fulu: Gaia GSP-Spec temperature 8871 K contradicts spectral type B2IV; temperature dropped
+- Rotanev: Gaia DR3 1810448909928688640 (G 14.0) is a fainter neighbour of the Hipparcos star (V 3.6); Gaia match dropped
 - Subra: spectral type A5V+... (Hipparcos) contradicts B−V 0.516; spectral type dropped
 - Dabih: spectral type A5:n (Hipparcos) contradicts B−V 0.79; spectral type dropped
 - Izar: spectral type A0 (Hipparcos) contradicts B−V 0.966; spectral type dropped
@@ -182,6 +464,7 @@ Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS
 - Sheliak: Gaia GSP-Phot temperature 17700 K contradicts spectral type A8:V comp SB; temperature dropped
 - Almach: spectral type B8V (Hipparcos) contradicts B−V 1.37; spectral type dropped
 - Mebsuta: spectral type A3mA6-A9 (Hipparcos) contradicts B−V 1.377; spectral type dropped
+- Nihal: Gaia DR3 2968097043227107840 (G 7.8) is a fainter neighbour of the Hipparcos star (V 2.8); Gaia match dropped
 - Algenib: Gaia GSP-Spec temperature 8000 K contradicts spectral type B2IV; temperature dropped
 - Dubhe: spectral type F7V comp (Hipparcos) contradicts B−V 1.061; spectral type dropped
 - Sapaki: Gaia GSP-Phot temperature 7962 K contradicts spectral type O; temperature dropped
@@ -378,7 +661,7 @@ Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS
 - GJ 564: distance 18.21 pc (CNS5) replaced by its companion GJ 564's 18.2 pc (Gaia DR3); distance replaced
 - GJ 12061: distance 18.99 pc (Gaia DR3) replaced by its companion GJ 12062's 18.96 pc (Gaia DR3); distance replaced
 - GJ 12306: distance 15.03 pc (Gaia DR3) replaced by its companion GJ 12305's 15.13 pc (Gaia DR3); distance replaced
-- GJ 12310: distance 24.49 pc (Gaia DR3) replaced by its companion GJ 12312's 24.58 pc (Gaia DR3); distance replaced
+- GJ 12310: distance 24.49 pc (Gaia DR3) replaced by its companion GJ 12312's 24.54 pc (CNS5); distance replaced
 - GJ 618: distance 8.498 pc (Gaia DR3) replaced by its companion GJ 618's 8.513 pc (Gaia DR3); distance replaced
 - GJ 12365: distance 22.51 pc (Gaia DR3) replaced by its companion GJ 629's 22.55 pc (Gaia DR3); distance replaced
 - GJ 12361: distance 16.76 pc (Gaia DR3) replaced by its companion GJ 12362's 16.81 pc (Gaia DR3); distance replaced
@@ -484,5 +767,4 @@ Distances by source: CNS5 679, CNS5 (companion CNS5 2284) 1, CNS5 (companion CNS
 - WISEP J121756.91+162640.2 A: distance 10.1 pc (NASA) replaced by its companion GJ 11765's 9.311 pc (CNS5); distance replaced
 - Kepler-1433: distance 1328 pc (NASA) replaced by its companion Kepler-1103's 1345 pc (Gaia DR3); distance replaced
 - Kautoki: distance 47.87 pc (Hipparcos) replaced by its companion Urquchillay's 48.45 pc (Gaia DR3); distance replaced
-- Toliman: distance 1.255 pc (Hipparcos) replaced by its companion Rigil Kentaurus's 1.325 pc (CNS5); distance replaced
 - Revati: distance 40.88 pc (Gaia DR3) replaced by its companion Paushna's 40.5 pc (Gaia DR3); distance replaced

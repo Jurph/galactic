@@ -381,3 +381,57 @@ otherwise title and venue.
 - **[136] Andrews, S. M. & Williams, J. P. (2005).** Circumstellar Dust Disks in Taurus-Auriga: The
   Submillimeter Perspective. *ApJ* 631, 1134–1160. [DOI](https://doi.org/10.1086/432712). Used in:
   `belts.py` (1.14 dex birth-mass spread adopted by the DEBRIS model).
+
+## Real-star ages and stellar classes
+
+- **[137] David, T. J. & Hillenbrand, L. A. (2015).** The Ages of Early-type Stars: Strömgren Photometric
+  Methods Calibrated, Validated, Tested, and Applied to Hosts and Prospective Hosts of Directly Imaged
+  Exoplanets. *ApJ* 804, 146. [DOI](https://doi.org/10.1088/0004-637X/804/2/146). Used in:
+  `realstars.py` (ages and masses of B–F stars, VizieR J/ApJ/804/146).
+- **[138] Casagrande, L., Schönrich, R., Asplund, M., et al. (2011).** New constraints on the chemical
+  evolution of the solar neighbourhood and Galactic disc(s). *A&A* 530, A138.
+  [DOI](https://doi.org/10.1051/0004-6361/201016276). Used in: `realstars.py` (Geneva–Copenhagen ages
+  of F/G dwarfs, VizieR J/A+A/530/A138).
+- **[139] Gentile Fusillo, N. P., Tremblay, P.-E., Cukanovaite, E., et al. (2021).** A catalogue of white
+  dwarfs in Gaia EDR3. *MNRAS* 508, 3877–3896. [DOI](https://doi.org/10.1093/mnras/stab2672). Used in:
+  `realstars.py` (white-dwarf identification, temperature, mass and radius).
+- **[140] Kirkpatrick, J. D., Gelino, C. R., Faherty, J. K., et al. (2021).** The Field Substellar Mass
+  Function Based on the Full-sky 20 pc Census of 525 L, T, and Y Dwarfs. *ApJS* 253, 7.
+  [DOI](https://doi.org/10.3847/1538-4365/abd107). Used in: `realstars.py` (brown-dwarf types,
+  temperatures and masses).
+- **[141] Pecaut, M. J. & Mamajek, E. E. (2013).** Intrinsic Colors, Temperatures, and Bolometric
+  Corrections of Pre-main-sequence Stars. *ApJS* 208, 9. [DOI](https://doi.org/10.1088/0067-0049/208/1/9).
+  Used in: `realstars.py` (the mean dwarf sequence, Table 5 as updated online, version 2022.04.16).
+- **[142] Cummings, J. D., Kalirai, J. S., Tremblay, P.-E., Ramirez-Ruiz, E. & Choi, J. (2018).** The
+  White Dwarf Initial–Final Mass Relation for Progenitor Stars from 0.85 to 7.5 M☉. *ApJ* 866, 21.
+  [DOI](https://doi.org/10.3847/1538-4357/aadfd6). Used in: `stars.py` (MIST-based relation, eqs. 4–6,
+  and its 0.06 M☉ scatter: the white-dwarf age floor).
+- **[143] Bond, H. E., Schaefer, G. H., Gilliland, R. L., et al. (2017).** The Sirius System and Its
+  Astrophysical Puzzles: Hubble Space Telescope and Ground-based Astrometry. *ApJ* 840, 70.
+  [DOI](https://doi.org/10.3847/1538-4357/aa6af8). Used in: `data/real-star-ages.csv` (Sirius).
+- **[144] Bond, H. E., Gilliland, R. L., Schaefer, G. H., et al. (2015).** Hubble Space Telescope
+  Astrometry of the Procyon System. *ApJ* 813, 106. [DOI](https://doi.org/10.1088/0004-637X/813/2/106).
+  Used in: `data/real-star-ages.csv` (Procyon).
+- **[145] Rieutord, M., Reese, D. R., Mombarg, J. S. G. & Charpinet, S. (2024).** An improved
+  asteroseismic age of the rapid rotator Altair from TESS data. *A&A* 687, A259.
+  [DOI](https://doi.org/10.1051/0004-6361/202449833). Used in: `data/real-star-ages.csv` (Altair).
+- **[146] Monnier, J. D., Che, X., Zhao, M., et al. (2012).** Resolving Vega and the Inclination
+  Controversy with CHARA/MIRC. *ApJL* 761, L3. [DOI](https://doi.org/10.1088/2041-8205/761/1/L3).
+  Used in: `data/real-star-ages.csv` (Vega).
+- **[147] Mamajek, E. E. (2012).** On the Age and Binarity of Fomalhaut. *ApJL* 754, L20.
+  [DOI](https://doi.org/10.1088/2041-8205/754/2/L20). Used in: `data/real-star-ages.csv` (Fomalhaut).
+- **[148] Joyce, M. & Chaboyer, B. (2018).** Classically and Asteroseismically Constrained 1D Stellar
+  Evolution Models of α Centauri A and B Using Empirical Mixing Length Calibrations. *ApJ* 864, 99.
+  [DOI](https://doi.org/10.3847/1538-4357/aad464). Used in: `data/real-star-ages.csv` (α Centauri).
+- **[149] Ramírez, I. & Allende Prieto, C. (2011).** Fundamental Parameters and Chemical Composition of
+  Arcturus. *ApJ* 743, 135. [DOI](https://doi.org/10.1088/0004-637X/743/2/135). Used in:
+  `data/real-star-ages.csv` (Arcturus).
+- **[150] Torres, G., Claret, A., Pavlovski, K. & Dotter, A. (2015).** Capella (α Aurigae) Revisited: New
+  Binary Orbit, Physical Properties, and Evolutionary State. *ApJ* 807, 26.
+  [DOI](https://doi.org/10.1088/0004-637X/807/1/26). Used in: `data/real-star-ages.csv` (Capella).
+- **[151] Torres, G., Schaefer, G. H., Monnier, J. D., et al. (2022).** The Orbits and Dynamical Masses
+  of the Castor System. *ApJ* 941, 8. [DOI](https://doi.org/10.3847/1538-4357/ac9d8d). Used in:
+  `data/real-star-ages.csv` (Castor).
+- **[152] Jones, J., White, R. J., Boyajian, T., et al. (2015).** The Ages of A-Stars. I. Interferometric
+  Observations and Age Estimates for Stars in the Ursa Major Moving Group. *ApJ* 813, 58.
+  [DOI](https://doi.org/10.1088/0004-637X/813/1/58). Used in: `data/real-star-ages.csv` (Mizar).

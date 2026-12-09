@@ -57,6 +57,7 @@ _SUPERGIANT = re.compile(r"(?:^|[\d.\s:])(?:Ia|Iab|Ib)(?![IV])")
 _BRIGHT_GIANT = re.compile(r"(?:^|[\d.\s:])II(?!I)")
 _GIANT = re.compile(r"(?:^|[\d.\s:])III(?!I)")
 _SUBGIANT = re.compile(r"(?:^|[\d.\s:])IV(?!I)")
+BROWN_DWARF_RADIUS_SOLAR = 0.1  # Jupiter's size: degenerate interiors keep brown dwarfs near it at any mass
 
 
 def luminosity_solar(mass_solar: float) -> float:
@@ -282,14 +283,18 @@ def known_planets() -> dict[str, tuple[KnownPlanet, ...]]:
 
 
 def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: float) -> tuple[
-    float, float, float, float, float, tuple[tuple[str, str], ...], tuple[str, ...], bool, bool
+    float, float | None, tuple[float, float], float, float, float, tuple[tuple[str, str], ...], tuple[str, ...],
+    bool, bool
 ]:
+    """Every value of a catalogue row, estimated where missing. The age stays None when unmeasured, with
+    the bounds a draw must respect; `real_stars` settles ages system by system."""
     code = row["code"]
     seed = _stable_seed(code)
     spectral_type = row["spectral_type"]
     white_dwarf = bool(_WHITE_DWARF.match(spectral_type))
     giant = bool(_SUPERGIANT.search(spectral_type) or _BRIGHT_GIANT.search(spectral_type)
                  or _GIANT.search(spectral_type) or _SUBGIANT.search(spectral_type))
+    brown_dwarf = spectral_type[:1].upper() in {"L", "T", "Y"}
     measured = {
         "temperature_k": _positive(row["temperature_k"]),
         "mass_solar": _positive(row["mass_solar"]),
@@ -302,7 +307,7 @@ def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: fl
     estimated: list[str] = []
     for field, value in measured.items():
         if value is not None:
-            provenance.append((field, row.get(f"{field.removesuffix('_value')}_src", "") or "catalog"))
+            provenance.append((field, row.get(f"{field.rsplit('_', 1)[0]}_src", "") or "catalog"))
 
     def estimate(field: str, method: str) -> None:
         estimated.append(field)
@@ -321,7 +326,7 @@ def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: fl
     distance = float(row["distance_pc"])
     luminosity = measured["luminosity_solar"]
     g_mag = _number(row["g_mag"])
-    if luminosity is None and g_mag is not None:
+    if luminosity is None and g_mag is not None and not brown_dwarf:  # brown dwarfs put little light in G
         absolute_g = g_mag - 5 * math.log10(distance / 10)
         luminosity = 10 ** ((4.67 - absolute_g) / 2.5)
         estimate("luminosity_solar", "absolute Gaia G magnitude")
@@ -330,7 +335,7 @@ def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: fl
     if mass is None:
         if white_dwarf:
             mass, method = 0.6, "white-dwarf median"
-        elif spectral_type[:1].upper() in {"L", "T", "Y"}:
+        elif brown_dwarf:
             mass, method = 0.05, "brown-dwarf class"
         elif _SUPERGIANT.search(spectral_type):
             mass, method = 10.0, "supergiant luminosity class"
@@ -362,6 +367,11 @@ def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: fl
             estimate("radius_solar", "white-dwarf median")
             luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4
             estimate("luminosity_solar", "radius and temperature")
+        elif brown_dwarf:
+            radius = BROWN_DWARF_RADIUS_SOLAR
+            estimate("radius_solar", "brown-dwarf radius")
+            luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4
+            estimate("luminosity_solar", "radius and temperature")
         elif giant:
             radius = (100.0 if _SUPERGIANT.search(spectral_type) else 30.0 if _BRIGHT_GIANT.search(spectral_type)
                       else 10.0 if _GIANT.search(spectral_type) else 2.5)
@@ -376,19 +386,64 @@ def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: fl
         estimate("radius_solar", "luminosity and temperature")
 
     age = measured["age_gyr"]
-    if age is None:
-        oldest = spec.disk_age_gyr if giant or white_dwarf else min(
-            spec.disk_age_gyr, max(0.02, 0.95 * lifetime_gyr(max(KROUPA_LOW, mass))))
-        age = SeededRandom(seed, "age").uniform(0.01, oldest)
-        estimate("age_gyr", "disk age prior")
+    oldest = spec.disk_age_gyr if giant or white_dwarf else min(
+        spec.disk_age_gyr, max(0.02, 0.95 * lifetime_gyr(max(KROUPA_LOW, mass))))
+    progenitor = progenitor_lifetime_gyr(mass) if white_dwarf else None
+    youngest = min(progenitor, oldest) if progenitor is not None else 0.01
 
     metallicity = measured["metallicity_dex"]
     if metallicity is None:
         metallicity = (spec.metallicity_gradient_dex_per_kpc * (radius_kpc - spec.sun_radius_kpc)
                        + SeededRandom(seed, "metallicity").gauss(0, spec.metallicity_scatter_dex))
         estimate("metallicity_dex", "radial gradient and local scatter")
-    return (mass, age, metallicity, temperature, radius, tuple(provenance), tuple(estimated),
+    return (mass, age, (youngest, oldest), metallicity, temperature, radius, tuple(provenance), tuple(estimated),
             giant, white_dwarf)
+
+
+# Cummings et al.'s MIST-based semi-empirical initial–final mass relation [142], eqs. 4–6:
+# M_final = slope · M_initial + intercept over each initial-mass range (M☉), with 0.06 M☉ scatter.
+IFMR = ((0.83, 2.85, 0.080, 0.489), (2.85, 3.60, 0.187, 0.184), (3.60, 7.20, 0.107, 0.471))
+IFMR_SCATTER = 0.06
+
+
+def progenitor_lifetime_gyr(white_dwarf_mass: float) -> float | None:
+    """The main-sequence lifetime of the star that became this white dwarf: the youngest the white dwarf
+    can be. The relation's scatter is taken in the white dwarf's favour (a heavier progenitor lives
+    shorter). None below the relation's range (lighter white dwarfs come from binary evolution)."""
+    mass = white_dwarf_mass + IFMR_SCATTER
+    for low, high, slope, intercept in IFMR:
+        initial = (mass - intercept) / slope
+        if low <= initial <= high:
+            return lifetime_gyr(initial)
+    _, top, slope, intercept = IFMR[-1]
+    return lifetime_gyr(top) if mass > slope * top + intercept else None
+
+
+def _system_ages(rows: tuple[dict[str, str], ...], ages: list[float | None],
+                 bounds: list[tuple[float, float]]) -> list[tuple[float, tuple[str, str] | None]]:
+    """One age per system, since its stars formed together. A member's measured age goes to the members
+    without one; otherwise one draw serves the whole system, inside every member's bounds (a main-sequence
+    star's lifetime above, a white dwarf's progenitor lifetime below). Returns each row's age and the
+    provenance it adds (None for its own measurement)."""
+    systems: dict[str, list[int]] = {}
+    for index, row in enumerate(rows):
+        systems.setdefault(row["system"] or row["code"], []).append(index)
+    settled: list[tuple[float, tuple[str, str] | None]] = [(0.0, None)] * len(rows)
+    for key, members in systems.items():
+        donor = next((i for i in members if ages[i] is not None), None)
+        if donor is not None:
+            source = f"companion {rows[donor]['code']} ({rows[donor]['age_src'] or 'catalog'})"
+            for i in members:
+                settled[i] = (ages[i], None) if ages[i] is not None else (ages[donor], ("age_gyr", source))
+            continue
+        youngest, oldest = max(bounds[i][0] for i in members), min(bounds[i][1] for i in members)
+        seed = _stable_seed(rows[members[0]]["code"] if len(members) == 1 else key)
+        age = SeededRandom(seed, "age").uniform(youngest, oldest) if youngest < oldest else oldest
+        method = ("estimated: disk age prior" + (", shared by its system" if len(members) > 1 else "")
+                  + (", no younger than a white dwarf's progenitor" if youngest > 0.01 else ""))
+        for i in members:
+            settled[i] = (age, ("age_gyr", method))
+    return settled
 
 
 @lru_cache(maxsize=4)
@@ -401,14 +456,21 @@ def real_stars(spec: GalaxySpec = MILKY_WAY) -> tuple[RealStar, ...]:
     # every system name, and the planet names built from it, distinct.
     base_names = [row["iau_name"] or row["name"] or row["host_name"] or row["code"] for row in rows]
     shared = {name for name, count in Counter(base_names).items() if count > 1}
-    for row, base_name in zip(rows, base_names):
+    values = [None] * len(rows)
+    for index, row in enumerate(rows):
         distance = float(row["distance_pc"])
         l_rad, b_rad = math.radians(float(row["l_deg"])), math.radians(float(row["b_deg"]))
         x = sun_x - distance * math.cos(b_rad) * math.cos(l_rad)
         y = sun_y - distance * math.cos(b_rad) * math.sin(l_rad)
         z = sun_z + distance * math.sin(b_rad)
-        mass, age, metallicity, temperature, radius, provenance, estimated, giant, white_dwarf = (
-            _estimated_star_values(row, spec, math.hypot(x, y) / 1000))
+        values[index] = ((x, y, z), _estimated_star_values(row, spec, math.hypot(x, y) / 1000))
+    ages = _system_ages(rows, [v[1][1] for v in values], [v[1][2] for v in values])
+    for row, base_name, ((x, y, z), estimates), (age, age_provenance) in zip(rows, base_names, values, ages):
+        mass, _, _, metallicity, temperature, radius, provenance, estimated, giant, white_dwarf = estimates
+        if age_provenance is not None:
+            provenance = (*provenance, age_provenance)
+            if age_provenance[1].startswith("estimated"):
+                estimated = (*estimated, "age_gyr")
         luminosity = _positive(row["luminosity_solar"])
         if luminosity is None:
             luminosity = radius**2 * (temperature / SUN_TEFF_K) ** 4

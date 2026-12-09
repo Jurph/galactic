@@ -61,6 +61,7 @@ SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Me
 VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface frost
 WATER_FREEZING_K = 273.15
 DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
+STELLAR_SURFACE_MARGIN = 1.2  # no orbit (or periapsis) within this many stellar radii
 # Adjacent planets: dimensionless spacing D = 2(a₂ − a₁)/(a₂ + a₁) is log-normal, log₁₀ D ~ N(−0.39, 0.18):
 # EPOS's fit to Kepler DR25 multis (Mulders et al. 2018 [97], Table 2), peaking at period ratio ~1.8.
 SPACING_LOG10_D, SPACING_SIGMA_DEX = -0.39, 0.18
@@ -660,7 +661,10 @@ def _plan_orbits(seed: int, name: str, star: Star) -> list[_Slot]:
         outer = population.cold_giants(outer_rng, star.temperature_k, mass_solar)
     for distance, mass in outer:
         slots.append(_Slot(len(slots), distance, None if cool_grid else "GG", mass * M_EARTH, True))
-    return slots
+    # Around brown dwarfs the √L-scaled inner edge falls inside the star itself. Slots keep their indices,
+    # so every other planet's stream is unchanged.
+    surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
+    return [slot for slot in slots if slot.distance_au > surface_au]
 
 
 def _slot_type(seed: int, name: str, slot: _Slot, star: Star, metallicity_dex: float) -> str:
@@ -834,7 +838,7 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     generated = _build_planets(record.seed, record.code, star, slots, prefix=record.display_name, age_years=age_years,
                                galaxy=setting, metallicity_dex=record.metallicity_dex, supply=supply)
     known = [_known_planet(record, planet, setting, belt_supply=supply) for planet in record.known_planets]
-    stellar_surface_au = 1.2 * star.radius_km / AU_KM
+    stellar_surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
     fill_ins = sorted((
         planet for planet in generated
         if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > stellar_surface_au

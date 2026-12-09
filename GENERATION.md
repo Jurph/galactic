@@ -220,7 +220,8 @@ The fit used planets of 0.5–6 R⊕; using it before the radius draw is an arch
 It is not a measurement of the ratio to the dust-sublimation radius.
 
 For singleton inner systems and other hosts, keep `U(0.05, 0.4)·√L` AU [5]. For modeled inner
-systems, intersect that fallback with the radius grid; if disjoint, use the grid's range.
+systems, intersect that fallback with the radius grid; if disjoint, use the grid's range. Orbits within
+1.2 stellar radii are dropped: around brown dwarfs the √L edge falls inside the star itself.
 `[TODO - calibrate innermost periods for the remaining hosts and singleton systems]`.
 
 3.4 **Spacing.** After each planet, the next goes out by a dimensionless spacing

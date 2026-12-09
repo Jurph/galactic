@@ -7,9 +7,10 @@ import pytest
 from galactic.galaxy import MILKY_WAY
 from galactic.generate import AU_KM, M_EARTH, generate_system_for
 from galactic.realstars import (RealStarRow, galactic_lb, galactocentric_pc, merge, reconcile,
-                                share_companion_distances, temperature_of_bv)
+                                reconcile_gaia_colour, share_companion_distances, temperature_of_bv)
 from galactic.stars import (
-    RealStar, real_stars, sector_stars, sectors_by_distance, star_by_key, sun_position_pc,
+    RealStar, lifetime_gyr, progenitor_lifetime_gyr, real_stars, sector_stars, sectors_by_distance, star_by_key,
+    sun_position_pc,
 )
 
 
@@ -39,6 +40,50 @@ def test_frame_puts_the_centre_inward_and_rotation_towards_minus_y():
     assert math.dist(galactocentric_pc(123, -45, 0), (sx, sy, sz)) == pytest.approx(0)
 
 
+def test_named_stars_take_their_published_ages_and_companions_share_them():
+    by_name = {star.display_name: star for star in real_stars()}
+    for name, age, source in (("Fomalhaut", 0.44, "Mamajek 2012"), ("Vega", 0.70, "Monnier et al. 2012"),
+                              ("Sirius", 0.242, "Bond et al. 2017"), ("Altair", 0.088, "Rieutord et al. 2024")):
+        assert by_name[name].age_gyr == pytest.approx(age) and dict(by_name[name].provenance)["age_gyr"] == source
+    sirius_b, proxima = by_name["GJ 244"], by_name["Proxima Centauri"]
+    assert sirius_b.white_dwarf and sirius_b.age_gyr == by_name["Sirius"].age_gyr
+    assert proxima.age_gyr == by_name["Rigil Kentaurus"].age_gyr == by_name["Toliman"].age_gyr == pytest.approx(5.3)
+
+
+def test_white_and_brown_dwarfs_are_not_built_as_massive_stars():
+    sun = sun_position_pc(MILKY_WAY)
+    census = [star for star in real_stars() if star.distance_pc(sun) <= 25.5]
+    for star in census:
+        if star.white_dwarf:
+            assert star.mass_solar < 1.4
+            youngest = progenitor_lifetime_gyr(star.mass_solar)
+            if "age_gyr" in star.estimated and youngest is not None:  # measured ages win over the floor
+                assert star.age_gyr >= min(youngest, MILKY_WAY.disk_age_gyr)
+        if star.spectral_type[:1] in ("O", "B"):
+            assert star.luminosity_solar_value > 10  # hot labels only on luminous stars
+    luhman_16 = next(star for star in census if star.display_name == "GJ 11551")
+    assert luhman_16.spectral_type.startswith("L") and luhman_16.mass_solar < 0.08
+    assert luhman_16.star().radius_km == pytest.approx(0.1 * 695_700, rel=0.01)
+    assert dict(star_by_key("Toliman").provenance).get("luminosity_solar") != "Gaia FLAME"
+
+
+def test_a_hot_gaia_label_on_a_red_star_gives_way_to_its_colour():
+    sequence = [{"SpT": "B5V", "Teff": 15700.0, "Bp-Rp": -0.15}, {"SpT": "G2V", "Teff": 5770.0, "Bp-Rp": 0.82},
+                {"SpT": "M0.5V", "Teff": 3800.0, "Bp-Rp": 1.9}]
+    red = RealStarRow(name="red", spectral_type="B", spectral_type_src="Gaia ESP-HS", color_bp_rp=2.0)
+    notes: list[str] = []
+    reconcile_gaia_colour(red, sequence, notes)
+    assert (red.spectral_type, red.temperature_k) == ("M0.5V", 3800.0) and notes[0].endswith("replaced")
+    blue = RealStarRow(name="blue", spectral_type="B", spectral_type_src="Gaia ESP-HS", color_bp_rp=-0.1)
+    reconcile_gaia_colour(blue, sequence, notes)
+    assert blue.spectral_type == "B" and len(notes) == 1
+
+
+def test_a_white_dwarf_is_no_younger_than_its_progenitor():
+    assert progenitor_lifetime_gyr(1.018) == pytest.approx(lifetime_gyr((1.018 + 0.06 - 0.471) / 0.107))  # Sirius B
+    assert progenitor_lifetime_gyr(0.45) is None  # lighter than any single-star remnant
+
+
 def _planet(name, host, gaia="", hip="", letter="b"):
     return {"pl_name": name, "pl_letter": letter, "hostname": host, "hip_name": hip, "hd_name": "",
             "gaia_dr3_id": gaia, "sy_snum": "1", "sy_pnum": "1", "sy_dist": "10.0", "st_teff": "5000",
@@ -50,8 +95,8 @@ def _planet(name, host, gaia="", hip="", letter="b"):
 
 def _census(cns5_id, gaia="", hip="", plx="100"):
     return {"cns5_id": cns5_id, "gj_id": "", "component_id": "", "n_components": "1", "primary_flag": "t",
-            "gaia_edr3_id": gaia, "hip_id": hip, "ra": "10", "dec": "20", "parallax": plx,
-            "parallax_error": "0.1", "g_mag": "8"}
+            "gj_system_primary": "", "gaia_edr3_id": gaia, "hip_id": hip, "ra": "10", "dec": "20", "parallax": plx,
+            "parallax_error": "0.1", "g_mag": "8", "bp_mag": "", "rp_mag": "", "j_mag": "", "k_mag": "", "w1_mag": ""}
 
 
 def test_one_star_in_every_source_becomes_one_row():

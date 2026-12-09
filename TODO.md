@@ -251,6 +251,14 @@ atlas (`data/atlas-*.sqlite`). Search is exact nearest-first (a distance heap ov
   All 6,455 known planets keep archive values, and stable generated fill-ins occupy observational gaps.
   Atlas replacement redirects preserve retired `GX` rows and names. Validation is in
   `reports/real-planets-exam.md`.
+  Still open: 17 named stars within about 25 pc have no published age found (giants such as Hamal,
+  Menkent, Kaus Borealis; field M dwarfs such as Barnard's Star) and draw one shared per system; Capella keeps no
+  spectral type or temperature (its composite type is dropped), so its giants are built as a 0.9 M☉
+  dwarf; 9 CNS5 multiples (GJ 423 ABCD = ξ UMa, GJ 866 ABC, …) carry no identifiers or photometry and
+  still draw a Kroupa mass; Tureis (a δ Scuti F giant) gets the bright-giant class mass, 5 M☉; the
+  white-dwarf age floor ignores cooling age; planets of brown dwarfs use the legacy fallback architecture;
+  PSR J1719-1438 (a pulsar, built as a 1.4 M☉ main-sequence star) fails to generate because its known
+  2.2-hour planet orbits inside that star's estimated radius.
 - **"interesting":** feature tokens print raw (`planet:SI:N2`); give them readable labels. Surprise is
   measured against the 300 systems nearest the Sun; a search far away should use a local baseline.
 - **Free-text search** ("a cold world with lava lakes") onto the same filters; more presets.
