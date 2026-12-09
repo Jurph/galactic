@@ -443,12 +443,11 @@ PLANET_TYPE_WEIGHTS_BY_DISTANCE = {
         "GG": 0.05,  # Rare gas giants
     },
     # Outer terrestrial zone (1.5-3.0 AU): Transition zone
-    # Gap between inner rocky planets and outer giants (like asteroid belt)
+    # galactic: belts are not planet slots; belts.py places them from the finished architecture.
     (1.5, 3.0): {
         "TE": 0.20,  # Rocky planets rarer here
         "SE": 0.25,  # Super-Earths still present
         "IG": 0.25,  # Ice/mini-Neptunes more common
-        "AB": 0.20,  # Asteroid belts form here (debris/planetesimals)
         "GG": 0.10,  # Gas giants start appearing
     },
     # Ice/gas giant zone (3.0-10.0 AU): Jupiter/Saturn analogs
@@ -458,19 +457,16 @@ PLANET_TYPE_WEIGHTS_BY_DISTANCE = {
         "IG": 0.35,  # Ice giants common (Uranus/Neptune mass)
         "GG": 0.40,  # Gas giants (Jupiter/Saturn mass)
         "SE": 0.15,  # Some super-Earths can form here
-        "AB": 0.10,  # Debris/asteroid analogs
     },
     # Outer gas giant zone (10.0-30.0 AU): Cold giants
     # Detection bias makes these harder to find, but they exist
     (10.0, 30.0): {
         "GG": 0.40,  # Cold gas giants
         "IG": 0.45,  # Ice giants dominant (Neptune-like)
-        "AB": 0.15,  # Kuiper belt analogs
     },
-    # Very distant (30.0+ AU): Kuiper belt / scattered disk analogs
+    # Very distant (30.0+ AU): scattered disk analogs
     # Mostly small icy bodies, occasional rogue planets
     (30.0, float("inf")): {
-        "AB": 0.50,  # Asteroid/Kuiper belt objects most common
         "IG": 0.30,  # Distant ice dwarfs
         "GG": 0.15,  # Rare distant giants
         "SI": 0.05,  # Scattered small bodies
@@ -537,7 +533,7 @@ def generate_planet_type(
         metallicity_dex: the star's [Fe/H] (scales giant planet frequency)
 
     Returns:
-        Planet type code (SI, TE, SE, CT, IG, GG, AB)
+        Planet type code (SI, TE, SE, CT, IG, GG); belts come from belts.py
     """
     # Find appropriate distance range
     for (dist_min, dist_max), weights in PLANET_TYPE_WEIGHTS_BY_DISTANCE.items():
@@ -566,7 +562,7 @@ def generate_planet_type(
             return weighted_choice_dict(rng, adjusted_weights)
 
     # Fallback for very distant planets
-    return weighted_choice_dict(rng, {"AB": 0.5, "IG": 0.3, "GG": 0.2})
+    return weighted_choice_dict(rng, {"IG": 0.6, "GG": 0.4})
 
 
 # Composition Generation

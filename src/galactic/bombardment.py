@@ -161,6 +161,10 @@ class Target:
     # as ΣΩ but clearing takes ∝ 1/Ω, so the lifetime count follows Σ alone. Comet clouds scale the same.
     reservoir_scale: float = 1.0
     inside_disk: bool = True  # beyond the disk edge only comets and interstellar bodies pass
+    # The local belt and the comet-feeding outer belt, each relative to Sol's (belts.BeltSupply): a system
+    # without an asteroid-type belt sends its inner bodies no local-belt vagrants after the early era.
+    local_supply: float = 1.0
+    comet_supply: float = 1.0
     # Planet-forming embryos are a separate population (runaway growth, not the collisional size law):
     # their giant impacts come from history.roll_events and enter the crater record via embryo_impact.
 
@@ -219,9 +223,9 @@ def sources(target: Target) -> tuple[Source, ...]:
     disk_born = disk * star if target.inside_disk else 0.0
     return (
         Source("native", True, early * disk_born, disk_speed, local_cap, _local_varieties(local)),
-        Source("reservoir", False, tail * (1 - COMET_SHARE_OF_TAIL - INTERSTELLAR_SHARE_OF_TAIL) * disk_born,
-               disk_speed, local_cap, _local_varieties(local)),
-        Source("comet", False, tail * COMET_SHARE_OF_TAIL * stirred * star,
+        Source("reservoir", False, tail * (1 - COMET_SHARE_OF_TAIL - INTERSTELLAR_SHARE_OF_TAIL) * disk_born
+               * target.local_supply, disk_speed, local_cap, _local_varieties(local)),
+        Source("comet", False, tail * COMET_SHARE_OF_TAIL * stirred * star * target.comet_supply,
                COMET_VINF_FRACTION * target.orbital_speed_km_s, OUTER_MAX_VAGRANT_KM * 1000, RESERVOIR_VARIETIES["outer"]),
         Source("interstellar", False, tail * INTERSTELLAR_SHARE_OF_TAIL * stirred, INTERSTELLAR_VINF_KM_S,
                INTERSTELLAR_MAX_VAGRANT_KM * 1000, RESERVOIR_VARIETIES["interstellar"]),

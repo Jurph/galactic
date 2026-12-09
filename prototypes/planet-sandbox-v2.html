@@ -127,7 +127,7 @@ function systemCode(s) { return s && (s.code || (s.name && s.name.startsWith('GX
 function bodiesFor(s) { return (s.planets || []).flatMap(p => [p, ...(p.moons || [])]); }
 function libraryMetrics(s) {
   if (s.total_bodies != null) return s;
-  const bs = bodiesFor(s), counted = bs.filter(b => b.type_code !== 'AB'), solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
+  const bs = bodiesFor(s), counted = bs.filter(b => !b.belt), solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
   return { ...s, total_bodies: counted.length, planet_count: counted.filter(b => b.kind === 'planet').length, variety: new Set(counted.map(b => b.type_code)).size,
     habitable_worlds: solid.filter(b => b.climate && b.climate.ocean_fraction > .01).length, asteroid_belt: bs.some(b => b.type_code === 'AB'),
     opaque_rings: counted.some(b => b.rings && b.rings.optical_depth >= .1), captured_moons: counted.some(b => b.kind === 'moon' && b.origin === 'captured'),
@@ -246,7 +246,7 @@ function buildGallery() {
     const cv = document.createElement('canvas'); card.appendChild(cv);
     const cap = document.createElement('div'); cap.className = 'cap';
     const detail = b.kind === 'star' ? `${Math.round(b.temperature_k)} K`
-      : `${Math.round(b.climate.surface_temperature_k)} K ${b.atmosphere.kind !== 'NONE' ? b.atmosphere.kind : ''} ${b.type_code === 'AB' ? '(belt)' : ''}`;
+      : `${Math.round(b.climate.surface_temperature_k)} K ${b.atmosphere.kind !== 'NONE' ? b.atmosphere.kind : ''} ${b.belt ? '(belt)' : ''}`;
     const tag2 = b.kind === 'moon' ? (b.origin || 'unknown').replace('_', ' ') : (b.source || 'star');
     cap.innerHTML = `<b>${b.name}</b><br><span class="tag">${b.kind} ${b.type_code || b.spectral_class}</span><span class="tag">${tag2}</span><br>${detail}`;
     card.appendChild(cap);
@@ -322,7 +322,7 @@ function renderHeroInfo() {
       s ? ['impacts', (s.basins.length ? s.basins.slice(0, 3).map(x => `${Math.round(x.diameter_km)} km ${x.relaxed ? 'palimpsest' : x.fill === 'none' ? 'basin' : `${x.fill}-filled`} (${fmt(x.age_myr / 1000)} Gyr)`).join(', ') : 'no basins')
         + `; cap ${Math.round(s.max_basin_km)} km${s.last_global_reset_myr != null ? `, surface reset ${fmt(s.last_global_reset_myr / 1000)} Gyr ago` : ''}`] : null,
       b.giant ? ['giant', `Sudarsky ${b.giant.sudarsky_class}, palette ${toHex(b.giant.cloud_tint_rgb)}, ${fmt(b.giant.band_count)} bands (contrast ${fmt(b.giant.band_contrast)}, waviness ${fmt(b.giant.band_waviness)}), belt ${fmt(b.giant.belt_latitude_deg)}° ±${fmt(b.giant.belt_width_deg)}° (${Math.round(b.giant.belt_strength * 100)}%), vortices ${b.giant.vortices.length}, methane ${fmt(b.giant.methane_absorption)}, chromophore ${fmt(b.giant.chromophore_haze)}, glow ${fmt(b.giant.thermal_glow)}`] : null,
-      b.type_code === 'AB' ? ['note', 'asteroid belt: rendered as a representative body until belts are modeled (TODO)'] : null,
+      b.belt ? ['belt', `${b.belt.origin.replace('_', ' ')}, ${fmt(b.belt.inner_au)}–${fmt(b.belt.outer_au)} AU, ${fmt(b.belt.mass_kg / 5.972e24)} M⊕${b.belt.fractional_luminosity != null ? `, dust f ${b.belt.fractional_luminosity.toExponential(1)}` : ''}${b.belt.age_myr != null ? `, ${fmt(b.belt.age_myr)} Myr old` : ''}; drawn here as one representative body`] : null,
       b.kind === 'moon' ? ['origin', `${b.origin || 'unknown'}${b.orbit.inclination_deg > 90 ? ' (retrograde orbit)' : ''}`] : null,
       b.rings ? ['rings', `${b.rings.composition} (${b.rings.origin}), ${fmt(b.rings.inner_radius_planet_radii)}–${fmt(b.rings.outer_radius_planet_radii)} R, τ ${fmt(b.rings.optical_depth)}, albedo ${fmt(b.rings.albedo)}${b.rings.age_myr != null ? `, ${Math.round(b.rings.age_myr)} Myr old` : ''}`] : null,
       b.history && b.history.length ? ['history', historyLines(b.history)] : null,

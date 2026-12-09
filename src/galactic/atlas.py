@@ -26,7 +26,7 @@ from pathlib import Path
 
 from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
-from .model import Body, StarSystem
+from .model import BELT_TYPES, Body, StarSystem
 from .population import GRID_DIR, GRID_FILES
 from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
@@ -167,7 +167,7 @@ def body_rows(system: dict, system_code: str | None = None) -> list[tuple]:
     rows = []
     for planet in system.get("planets", []):
         for body in (planet, *planet.get("moons", [])):
-            if body["type_code"] == "AB":  # belt placeholder, not a world
+            if body["type_code"] in BELT_TYPES:  # belt placeholder, not a world
                 continue
             atmosphere = body.get("atmosphere") or {}
             climate = body.get("climate") or {}
@@ -191,7 +191,7 @@ def model_inputs() -> list[Path]:
     """Files whose bytes determine generated physical models: generator code, occurrence grids and
     catalog tables."""
     package = Path(__file__).parent
-    code = ("generate.py", "procgen.py", "atmospheres.py", "bombardment.py", "climate.py",
+    code = ("generate.py", "procgen.py", "atmospheres.py", "belts.py", "bombardment.py", "climate.py",
             "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py")
     return ([package / name for name in code] + [GRID_DIR / name for name in GRID_FILES]
             + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv")])
@@ -297,10 +297,10 @@ class Atlas:
                WHERE s.model IS NOT NULL ORDER BY s.code"""
         ):
             bodies = [BodySummary(**body) for body in json.loads(bodies_json or "[]")]
-            counted = [body for body in bodies if body.type_code != "AB"]
+            counted = [body for body in bodies if body.type_code not in BELT_TYPES]
             solid = [body for body in counted if body.solid]
             habitable = sum(PRESETS["habitable"].match(body) for body in solid)
-            asteroid_belt = any(body.type_code == "AB" for body in bodies)
+            asteroid_belt = any(body.type_code == "AB" for body in bodies)  # inner, asteroid-type belts only
             opaque_rings = any(body.ring_optical_depth >= 0.1 for body in counted)
             captured_moons = any(body.kind == "moon" and body.origin == "captured" for body in counted)
             molten_worlds = any(body.melt_fraction > 0.05 for body in counted)

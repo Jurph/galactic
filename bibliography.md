@@ -347,3 +347,37 @@ otherwise title and venue.
 - **[126] Goldreich, P. & Peale, S. (1966).** Spin-orbit coupling in the solar system.
   *AJ* 71, 425. [DOI](https://doi.org/10.1086/109947). Used in: spin–orbit capture probability
   from energy balance at the separatrix.
+
+## Planetesimal belts
+
+- **[127] Sibthorpe, B., Kennedy, G. M., Wyatt, M. C., et al. (2018).** Analysis of the Herschel DEBRIS
+  Sun-like star sample. *MNRAS* 475, 3046–3064. [DOI](https://doi.org/10.1093/mnras/stx3188). Used in:
+  `belts.py` (every star born with a belt, Kuiper belt near the median, `Δr/r = 0.5`, 17.1% detected).
+- **[128] Matrà, L., Marino, S., Kennedy, G. M., et al. (2018).** An Empirical Planetesimal Belt
+  Radius–Stellar Luminosity Relation. *ApJ* 859, 72. [DOI](https://doi.org/10.3847/1538-4357/aabcc4).
+  Used in: `belts.py` (73 AU at 1 L☉, `L^0.19`, 17% intrinsic scatter).
+- **[129] Pitjeva, E. V. & Pitjev, N. P. (2018).** Masses of the Main Asteroid Belt and the Kuiper Belt
+  from the Motions of Planets and Spacecraft. *Astronomy Letters* 44, 554–566.
+  [DOI](https://doi.org/10.1134/S1063773718090050). Used in: `belts.py` (main belt 4.008×10⁻⁴ M⊕,
+  Kuiper belt 1.97×10⁻² M⊕).
+- **[130] Vitense, Ch., Krivov, A. V., Kobayashi, H. & Löhne, T. (2012).** An improved model of the
+  Edgeworth-Kuiper debris disk. *A&A* 540, A30. [DOI](https://doi.org/10.1051/0004-6361/201118551).
+  Used in: `belts.py` (Kuiper-belt dust fractional luminosity ~10⁻⁷).
+- **[131] Martin, R. G. & Livio, M. (2013).** On the formation and evolution of asteroid belts and their
+  potential significance for life. *MNRAS* 428, L11–L15. [DOI](https://doi.org/10.1093/mnrasl/sls003).
+  Used in: `belts.py` (asteroid belts just inside a giant beyond the snow line).
+- **[132] Jackson, A. P. & Wyatt, M. C. (2012).** Debris from terrestrial planet formation: the
+  Moon-forming collision. *MNRAS* 425, 657–679. [DOI](https://doi.org/10.1111/j.1365-2966.2012.21546.x).
+  Used in: `belts.py` (impact debris detectable for ~25 Myr).
+- **[133] Genda, H., Kobayashi, H. & Kokubo, E. (2015).** Warm debris disks produced by giant impacts
+  during terrestrial planet formation. *ApJ* 810, 136. [DOI](https://doi.org/10.1088/0004-637X/810/2/136).
+  Used in: `belts.py` (~0.4 M⊕ ejected over the giant-impact stage).
+- **[134] Lestrade, J.-F., Matthews, B. C., Kennedy, G. M., et al. (2025).** Debris disks around M
+  dwarfs: The Herschel DEBRIS survey. *A&A* 694, A123. [DOI](https://doi.org/10.1051/0004-6361/202451673).
+  Used in: `belts.py` (no K-to-M drop in incidence at matched depth).
+- **[135] Thureau, N. D., Greaves, J. S., Matthews, B. C., et al. (2014).** An unbiased study of debris
+  discs around A-type stars with Herschel. *MNRAS* 445, 2558–2573.
+  [DOI](https://doi.org/10.1093/mnras/stu1864). Used in: `belts.py` (A-star detection rate like F–K).
+- **[136] Andrews, S. M. & Williams, J. P. (2005).** Circumstellar Dust Disks in Taurus-Auriga: The
+  Submillimeter Perspective. *ApJ* 631, 1134–1160. [DOI](https://doi.org/10.1086/432712). Used in:
+  `belts.py` (1.14 dex birth-mass spread adopted by the DEBRIS model).

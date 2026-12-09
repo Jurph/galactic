@@ -2,6 +2,7 @@
 
 import math
 import statistics
+from dataclasses import replace
 
 import pytest
 
@@ -45,6 +46,14 @@ def test_dense_star_fields_add_late_comets_not_early_basins():
         dense = Target(MOON.mass_kg, MOON.radius_km, MOON.density_kg_m3, 29.78, 1.0, 4.5e9, density, 1.44)
         return sum(i.source == "comet" for seed in range(100) for i in sample_impacts(SeededRandom(seed, "c"), dense))
     assert late_comets(10.0) > 3 * max(1, late_comets(1.0))
+
+
+def test_late_local_and_comet_impacts_follow_the_systems_belts():
+    def late(source: str, **supply: float) -> int:
+        target = replace(MOON, **supply)
+        return sum(i.source == source for seed in range(100) for i in sample_impacts(SeededRandom(seed, "b"), target))
+    assert late("reservoir", local_supply=0.0) == 0 and late("comet", comet_supply=0.0) == 0
+    assert late("reservoir") > 0 and late("comet", comet_supply=30.0) > 3 * max(1, late("comet"))
 
 
 def test_sol_records_follow_resurfacing_and_resets(sol):

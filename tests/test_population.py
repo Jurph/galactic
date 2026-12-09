@@ -63,7 +63,8 @@ def test_cold_giants_can_exist_without_an_inner_system():
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
     empty = cold_only = broad_tail = False
     for seed in range(64):
-        bodies = generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
+        bodies = [p for p in generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
+                  if p.belt is None]
         empty |= not bodies
         cold = [p for p in bodies if p.heliocentric_distance_au >= 2.0]
         cold_only |= bool(cold) and len(cold) == len(bodies)
@@ -113,7 +114,8 @@ def test_a_cold_m_dwarf_planet_is_realized_outside_the_inner_system():
     star = main_sequence_star("M dwarf", 0.40)
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
     for seed in range(64):
-        bodies = generate_system_around(seed, "HARPS", star, age_years=1e9, galaxy=setting).planets
+        bodies = [p for p in generate_system_around(seed, "HARPS", star, age_years=1e9, galaxy=setting).planets
+                  if p.belt is None]
         periods = [p.orbit.period_days for p in bodies]
         assert periods == sorted(periods)
         for p in bodies:

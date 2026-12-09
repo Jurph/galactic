@@ -131,16 +131,21 @@ noise terrain, so Earth, Mars and Venus differ only in color.
 - **Plan:** model fields first (cheap, gradable on the Sol exam: Earth mobile, Venus episodic, Mars
   stagnant), then terrain variants per regime.
 
-## Asteroid belts (`AB`)
+## Belts (`belts.py`, GENERATION.md §3.7)
 
-solar's planet-type table produces belts (`AB`) as if they were planets. A belt is a distribution
-of bodies, not a sphere. Build `AB` objects properly:
-- Model: radial extent, total mass, composition mix (the reservoir varieties), a size distribution
-  (the bombardment size law), and the largest members (Ceres-class) as real small bodies.
-- Origin: the leftovers between giants or beyond the last planet, tied to `bombardment.sources`. A
-  belt should be the visible face of the local reservoir that the bombardment already counts.
-- Rendering: the system view draws a seeded dust-and-boulder ring as a stand-in; the sandbox still
-  draws a representative rocky body.
+Outer belts for every star, inner belts behind cold giants and giant-impact debris rings are modeled,
+and the late bombardment streams scale with them. Open items:
+- Known debris disks: Fomalhaut, Vega, ε Eridani, τ Ceti and GJ 581 have resolved or measured belts;
+  they still get procedural ones. Load measured radius, width, `f` and mass where published.
+- Age: belt brightness should decline with age (steady-state collisional grinding, roughly
+  `f_max ∝ t⁻¹`; Spitzer finds a slow decline after 1 Gyr). Today `f` ignores age.
+- Members: composition mix and size distribution as data, and the largest members (Ceres-class) as
+  real small bodies; dwarf planets come only from the catalog.
+- Inner-belt mass is Sol's for every system; no exoplanet measurement constrains it.
+- Warm exozodiacal dust (HOSTS, Mizuki et al. 2024) and stochastic bright warm-dust events beyond
+  giant impacts are not modeled; see `docs/research/sources-debris-belts.md`.
+- The System Browser hero and the sandbox still render a belt as one representative body; the system
+  view draws belts as scattered grains across their extent.
 
 ## Binary and multiple stars
 

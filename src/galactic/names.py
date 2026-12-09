@@ -23,6 +23,8 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
+from .model import BELT_TYPES
+
 Source = Literal["user", "procedural"]
 SOURCES = ("user", "procedural")
 MAX_LENGTH = 64
@@ -42,7 +44,7 @@ def entries(system: dict) -> list[Entry]:
     star = system["star"]["name"]
     out = [Entry(star, "star", None)]
     for planet in system.get("planets", []):
-        out.append(Entry(planet["name"], "belt" if planet["type_code"] == "AB" else "planet", star))
+        out.append(Entry(planet["name"], "belt" if planet["type_code"] in BELT_TYPES else "planet", star))
         out.extend(Entry(moon["name"], "moon", planet["name"]) for moon in planet.get("moons", []))
     return out
 

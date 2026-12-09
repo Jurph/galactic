@@ -235,11 +235,28 @@ class Rings:
     gaps: tuple[tuple[float, float, float], ...] = ()
 
 
+BeltOrigin = Literal["inner", "outer", "impact_debris"]
+BELT_TYPE: dict[str, str] = {"inner": "AB", "outer": "KB", "impact_debris": "DR"}  # Body.type_code by origin
+BELT_TYPES = frozenset(BELT_TYPE.values())
+
+
+@dataclass(frozen=True, slots=True)
+class Belt:
+    """Planetesimals or debris circling the star (belts.py)."""
+
+    origin: BeltOrigin  # inner: asteroid-type, inside a giant; outer: Kuiper-type; impact_debris: after a giant impact
+    inner_au: float
+    outer_au: float
+    mass_kg: float
+    fractional_luminosity: float | None = None  # dust luminosity / stellar luminosity; None without a sourced estimate
+    age_myr: float | None = None  # impact debris: time since the impact
+
+
 @dataclass(frozen=True, slots=True)
 class Body:
     name: str
     kind: BodyKind
-    type_code: str  # planets: SI TE SE CT IG GG AB; moons: R I O T M (metallic)
+    type_code: str  # planets: SI TE SE CT IG GG; belts: AB (inner) KB (outer) DR (impact debris); moons: R I O T M (metallic)
     source: Literal["procgen", "catalog"]
     star: str
     parent: str | None  # planet name for moons
@@ -262,6 +279,7 @@ class Body:
     giant: GiantAtmosphere | None
     moons: tuple[Body, ...] = ()
     rings: Rings | None = None
+    belt: Belt | None = None  # belt bodies only: the belt this representative body stands for
     history: tuple[Event, ...] = ()  # planets: encounters and internal events, oldest first
     origin: MoonOrigin | None = None  # moons only
     estimated: tuple[str, ...] = ()  # catalog bodies: fields filled from procgen tables

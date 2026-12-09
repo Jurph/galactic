@@ -36,7 +36,7 @@ function bodyType(b) {
     return ({ R: 'Rocky Moon', I: 'Icy Moon', O: 'Organic Moon', T: 'Terrestrial Moon', M: 'Metallic Moon' })[b.type_code] || 'Moon';
   }
   return ({ SI: 'Silicate Planet', TE: 'Terrestrial Planet', SE: 'Super-Earth', CT: 'Cthonian Planet',
-    IG: 'Ice Giant', GG: 'Gas Giant', AB: 'Asteroid Belt' })[b.type_code] || 'Planet';
+    IG: 'Ice Giant', GG: 'Gas Giant' })[b.type_code] || 'Planet';
 }
 function compactDuration(value, unit) {
   const rounded = Math.abs(value) < 10 ? Number(value.toFixed(2)) : Math.round(value);
@@ -84,6 +84,24 @@ function basinSummary(basins) {
   const count = basins.length === 2 ? 'Two' : basins.length === 3 ? 'Three' : basins.length === 4 ? 'Four' : `${basins.length}`;
   return `${count} major ${common} basins larger than ${diameter} km`;
 }
+const BELT_KINDS = {
+  inner: ['Asteroid Belt', 'Leftover rock and metal where a giant planet kept a planet from forming'],
+  outer: ['Kuiper Belt', 'Icy leftovers beyond the planets since the system formed; the source of its comets'],
+  impact_debris: ['Impact Debris Ring', 'Ejecta from a recent giant impact, spreading along the planet\'s orbit'],
+};
+function beltBrief(b, system) {
+  const belt = b.belt, [title, origin] = BELT_KINDS[belt.origin];
+  const starName = nameOf(b.system, b.starObj?.name || system?.star?.name) || 'the star';
+  return briefSection(title, [
+    ['Origin', origin],
+    ['Extent', `${briefNumber(belt.inner_au)} to ${briefNumber(belt.outer_au)} AU from ${starName}`],
+    ['Total mass', `${belt.mass_kg.toExponential(3)} kg (${earthRatio(belt.mass_kg / EARTH_MASS_KG)} Earth)`],
+    belt.fractional_luminosity != null ? ['Dust glow', `${belt.fractional_luminosity.toExponential(1)} of the star's light`] : null,
+    ['Starlight', `${briefNumber(b.illumination.insolation_earth)} × Earth at the middle`],
+    ['Temperature', `${Math.round(b.climate.surface_temperature_k - 273.15)}°C at the middle`],
+    belt.age_myr != null ? ['Since the impact', elapsedYears(belt.age_myr * 1e6)] : null,
+  ]);
+}
 function systemBrief(b, system) {
   const age = system?.age_years;
   if (b.kind === 'star') return briefSection('Stellar environment', [
@@ -92,6 +110,7 @@ function systemBrief(b, system) {
     ['Mass', `${b.mass_kg.toExponential(3)} kg`], ['Radius', `${briefNumber(b.radius_km)} km`],
     age != null ? ['Age', elapsedYears(age)] : null,
   ]);
+  if (b.belt) return beltBrief(b, system);
   const c = b.climate, s = b.surface, i = b.illumination, profile = c.profile_k;
   const percent = v => `${Math.round(v * 100)}%`, celsius = k => `${Math.round(k - 273.15)}°C`;
   const km = v => `${Math.round(v).toLocaleString('en-US')} km`;
@@ -104,7 +123,7 @@ function systemBrief(b, system) {
   const spin = spinObliquity(b);
   let html = briefSection(bodyType(b), [
     ['Life', s?.biosphere ? 'Biosphere' : c.ocean_fraction > 0.01 ? 'Liquid surface water, no biosphere' : 'No biosphere'],
-    ['Landing', b.type_code === 'AB' ? 'Scattered small bodies' : b.giant ? 'No solid landing surface' :
+    ['Landing', b.giant ? 'No solid landing surface' :
       c.melt_fraction > 0.05 ? `Molten surface, ${percent(c.melt_fraction)} lava` : 'Solid surface'],
     b.parent ? ['Parent planet', parentName] : null,
   ]);

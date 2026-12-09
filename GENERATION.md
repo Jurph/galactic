@@ -178,7 +178,8 @@ radial gradient. Every derived field is listed in `Star.estimated` with per-fiel
 
 3.1 **Entry.** `generate_system_for(record)` gets the galactic setting at the star's position.
 Procedural records call `generate_system_around(seed, code, star, age, galaxy, metallicity)`; real
-records take the catalog path in §9.6.
+records take the catalog path in §9.6. Orbits are placed first (§3.2–3.4), then the belts that
+architecture allows (§3.7), then every body, so bombardment can read the belts (§6.6.3).
 
 3.2 **Planet count.** For main-sequence hosts at 3000–7500 K, draw a host with Kepler-like planets with
 probability `0.30 + 0.43/(1 + exp((T_eff − 6061)/161))`. On success, draw a Poisson count conditioned on
@@ -236,6 +237,39 @@ between stars [32].
 
 3.6 Procedural planets use the star name plus `b, c, d, …` in order of distance. Generated fill-ins
 around real stars use the same convention, skipping letters already assigned to catalog planets.
+Belts take no letters (§3.7).
+
+3.7 **Planetesimal belts** (`belts.py`, `generate.plan_belts`). Each placed orbit's planet type is
+previewed on a fresh copy of that planet's own stream (§4.1), so belts follow the architecture without
+changing any planet's draws.
+
+3.7.1 **Outer (Kuiper-type) belt, every star.** The DEBRIS steady-state model is compatible with all
+stars being born with a narrow belt and puts the Kuiper belt near the population median [127]. Radius
+`r = 73·L^0.19·(1 + 0.17·N(0, 1))` AU (floored at 5% of the median), the ALMA radius–luminosity fit with
+its intrinsic scatter [128]; width `Δr/r = 0.5` [127]. Dust fractional luminosity is log-normal around
+the Kuiper belt's `f = 10⁻⁷` [130] with σ = 1.14 dex, the birth-mass spread of the model [127, 136]. If
+Herschel detects belts above ~10× the Kuiper belt, this shows 19% of belts, against DEBRIS's 17.1% of F–K
+stars [127]. Mass `M = M_KB·(f/f_KB)·(r/40 AU)²` with `M_KB = 0.0197 M⊕` [129]: at fixed grain properties
+dust area goes as `f·r²`, and mass follows area. M dwarfs use the same rule: depth-matched, their
+incidence does not drop from K stars [134]. A stars too: their detection rate matches F–K [135]. Belt
+brightness does not yet decline with age `[TODO - age evolution of belt luminosity]`.
+
+3.7.2 **Inner (asteroid-type) belt.** A gas giant beyond the snow line stops planets forming just inside
+its orbit and leaves an asteroid belt there [131]. Take the innermost GG at `d_eq ≥ 3 AU`; the belt spans
+its 4:1 to 2:1 mean-motion resonances, `a·4^−2/3` to `a·2^−2/3` (2.06–3.28 AU for Jupiter, the main
+belt's edges). If any planet sits in that span, a planet formed there instead and there is no belt. Mass
+is Sol's main belt, 4.0×10⁻⁴ M⊕ [129]; no exoplanet measurement constrains its spread.
+
+3.7.3 **Giant-impact debris rings.** A planet whose giant impact (§5.2) happened within the last 25 Myr,
+the time debris from a Moon-forming impact stays detectable [132], gets one ring along its orbit
+(`Δr/r = 0.5`). The ring carries the 0.4 M⊕ a giant-impact stage ejects [133], apportioned by impactor
+mass over the system's giant impacts. Rings are shown but do not feed the bombardment.
+
+3.7.4 **Belt bodies.** Each belt is one representative body in the planet list, at the belt's middle:
+built by §4 as a small body (AB composition and density) of the belt's mass, without moons or history,
+then typed AB (inner), KB (outer) or DR (debris), with `Body.belt` holding extent, mass, `f` and age.
+Names: `<system> Inner Belt`, `<system> Outer Belt`, `<planet> Debris Ring`. Library counts and the
+body finder skip belts.
 
 ## 4. Planet draws (`generate.generate_planet`)
 
@@ -260,17 +294,18 @@ around M dwarfs [103].
 
 4.1.1 **Fallback type** (`pg.generate_planet_type`). Outside the survey period ranges, and for catalog
 gaps without a supplied or explicit type, retain the weights below. SI = silicate (Mercury-like),
-CT = chthonian (stripped core), AB = asteroid belt.
+CT = chthonian (stripped core). Belts are not drawn as planet types (§3.7); the zone weights below
+renormalize.
 
 | d_eq (AU) | Weights |
 |---|---|
 | < 0.1 | SI .50, TE .25, CT .10, GG .10, SE .05 |
 | 0.1–0.5 | TE .35, SE .40, SI .15, GG .05, IG .05 |
 | 0.5–1.5 | TE .35, SE .45, SI .10, IG .05, GG .05 |
-| 1.5–3 | TE .20, SE .25, IG .25, AB .20, GG .10 |
-| 3–10 | IG .35, GG .40, SE .15, AB .10 |
-| 10–30 | GG .40, IG .45, AB .15 |
-| ≥ 30 | AB .50, IG .30, GG .15, SI .05 |
+| 1.5–3 | TE .20, SE .25, IG .25, GG .10 |
+| 3–10 | IG .35, GG .40, SE .15 |
+| 10–30 | GG .40, IG .45 |
+| ≥ 30 | IG .30, GG .15, SI .05 |
 
 Small planets dominate close in [15, 16, 17, 19]; giants peak beyond the snow line [14]; chthonian
 remnants occur at very short periods [23]. The exact weights are `[TODO - find source for the per-zone
@@ -290,7 +325,7 @@ radius. Its fit covers solar-type hosts and periods of 2–2000 d.
 
 Except where a cold population supplies the mass (§3.2), out-of-grid and explicitly typed draws and
 catalog gaps use `logU` over the type range (Earth masses): SI 0.03–2, TE 0.3–5, SE 5–25, CT 5–50, IG 5–120,
-GG 50–5000, AB 10⁻⁴–10⁻². Ranges follow [24, 26];
+GG 50–5000. Belt bodies take their belt's mass (§3.7). Ranges follow [24, 26];
 log-uniform is `[TODO - find source for log-uniform mass within each type]`.
 
 4.3 **Composition** (`pg.generate_composition`), each field uniform over its type range:
@@ -596,6 +631,12 @@ density, 10 km cap [79]). v∞ = 0.45 v_orb (disk), 1.2 v_orb (comets), 26 km s�
 Densities R 2700, M 5300, O 1700, I 1000 kg m⁻³ [81]. `[TODO - find source for the comet and
 interstellar tail shares, v∞ fractions, reservoir mixtures and size caps]`.
 
+The late streams come from the system's belts (§3.7): local reservoir × the local belt's mass relative
+to Sol's (the inner belt below `d_eq` 3 AU, the outer belt beyond), comets × the outer belt's relative
+mass. A system without an inner belt sends its inner bodies no local vagrants after the early era. The
+early native stream is the leftover disk, not a belt, and is unscaled. Sol's belts are the unit, so the
+lunar calibration holds.
+
 6.6.4 Expected passes inside radius r between sizes: `(r/R_Moon)²·focusing·43·[(L_min/L₃₀₀)^−1.763 −
 (L_cap/L₃₀₀)^−1.763]·share`, with L₃₀₀ the impactor making a 300 km lunar crater. Counts are Poisson;
 diameters from the truncated power law; mass `πρL³/6`; early times exponential, tail uniform.
@@ -762,6 +803,12 @@ fill-ins whose periapsis is inside `1.2 R★` are also dropped; known planets ar
 take their component letter (`GJ 820 A`, `GJ 820 B`), and their planets are named after it. Catalog
 white dwarfs use measured stellar properties and the ordinary planet generator; binary dynamics and a
 dedicated remnant-survival prior are not yet modeled.
+
+9.11 Sol's belts are measured: the main belt between Jupiter's 4:1 and 2:1 resonances (2.06–3.28 AU,
+4.0×10⁻⁴ M⊕) and the Kuiper belt at 30–50 AU (0.0197 M⊕ [129], `f = 10⁻⁷` [130]), named Asteroid Belt
+and Kuiper Belt. Other XML stars get §3.7 belts from their catalog planets. Real stars get them from
+their known planets plus every generated orbit; a fill-in later dropped for crowding a known planet
+sits beside that planet, so the giant-and-gap test barely changes.
 
 ## 10. The Sol exam (`exam.py`)
 

@@ -183,7 +183,7 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
     assert "mass_kg (M sin i / sin i)" in known["Proxima Cen b"].estimated
     assert system.star.source == "catalog" and dict(system.star.catalog_ids)["HIP"] == "70890"
     catalog = list(known.values())
-    fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
+    fill_ins = [planet for planet in system.planets if planet.source == "procgen" and planet.belt is None]
     assert fill_ins == sorted(fill_ins, key=lambda planet: planet.heliocentric_distance_au)
     fill_in_letters = [planet.name.removeprefix(f"{proxima.display_name} ") for planet in fill_ins]
     assert all(len(letter) == 1 and letter.islower() for letter in fill_in_letters)
@@ -202,7 +202,7 @@ def test_real_star_fill_ins_use_the_normal_planet_names():
     gj_820 = star_by_key("HIP 104214")
     assert isinstance(gj_820, RealStar) and not gj_820.known_planets
     system = generate_system_for(gj_820)
-    fill_ins = [planet for planet in system.planets if planet.source == "procgen"]
+    fill_ins = [planet for planet in system.planets if planet.source == "procgen" and planet.belt is None]
     assert [planet.name for planet in fill_ins] == [
         f"{gj_820.display_name} {letter}" for letter in "bcdefghijklmnopqrstuvwxyz"[:len(fill_ins)]
     ]

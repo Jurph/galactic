@@ -12,9 +12,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from .belts import SOL_BELTS, BeltSupply
 from .generate import (
-    build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet, next_semi_major_axis,
-    NO_ATMOSPHERE,
+    belt_bodies, build_atmosphere, composition_from, generate_dwarf_planet, generate_moon, generate_planet,
+    next_semi_major_axis, plan_belts, NO_ATMOSPHERE,
 )
 from .galaxy import setting_from_catalog
 from .orbits import AU_KM
@@ -24,6 +25,7 @@ from .procgen import SeededRandom, calculate_equilibrium_temperature
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / "data" / "milkyway-v005.xml"
 CATALOG_SEED = 20250607  # the XML's own universe seed
+SOL_BELT_NAMES = {"inner": "Asteroid Belt", "outer": "Kuiper Belt"}
 
 # Published origins of Sol's moons; "unknown" where the literature is split.
 #   Luna: giant impact. Galileans and Jupiter's inner moons: native disk (Canup & Ward 2002; Sasaki
@@ -169,25 +171,35 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
         galaxy = setting_from_catalog(*coordinates) if None not in coordinates else None
         for star_node in system.findall("star"):
             star = _star(star_node)
-            planets = []
+            density = galaxy.stellar_density if galaxy else 1.0
             # Unknown orbits: same draw as generate_system (inner edge ∝ √L, then EPOS spacing).
             spacing = SeededRandom(seed, f"catalog/{star.name}/orbits")
             fallback_distance = spacing.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)
+            orbits = []
             for planet_node in star_node.findall("planet"):
+                distance = _float(planet_node, "orbital_distance_au")
+                orbits.append((planet_node, fallback_distance if distance is None else distance))
+                fallback_distance = next_semi_major_axis(spacing, orbits[-1][1])
+            # Sol's belts are measured; every other catalog star gets the procedural ones its planets allow.
+            if star.name == "Sol":
+                belts, belt_names = SOL_BELTS, SOL_BELT_NAMES
+            else:
+                belts = plan_belts(SeededRandom(seed, f"catalog/{star.name}/belts"), star,
+                                   [(distance, node.findtext("type") or "") for node, distance in orbits])
+                belt_names = {"inner": f"{star.name} Inner Belt", "outer": f"{star.name} Outer Belt"}
+            supply = BeltSupply.of(belts)
+            planets = []
+            for planet_node, distance in orbits:
                 name = planet_node.findtext("name") or "?"
                 rng = SeededRandom(seed, f"catalog/{name}")
-                distance = _float(planet_node, "orbital_distance_au")
-                if distance is None:
-                    distance = fallback_distance
                 teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                         _float(planet_node, "albedo") or 0.3)
                 known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq) | _orbit_elements(name)
-                density = galaxy.stellar_density if galaxy else 1.0
                 planet = generate_planet(rng, star, distance, name, age_years=age, known=known, with_moons=False,
-                                         stellar_density=density, history=CATALOG_HISTORY.get(name, ()))
+                                         stellar_density=density, history=CATALOG_HISTORY.get(name, ()),
+                                         belt_supply=supply)
                 if _float(planet_node, "orbital_distance_au") is None:
                     planet = replace(planet, estimated=planet.estimated + ("orbital_distance_au",))
-                fallback_distance = next_semi_major_axis(spacing, distance)
                 moons = []
                 for moon_node in planet_node.findall("moon"):
                     moon_name = moon_node.findtext("name") or "?"
@@ -198,12 +210,15 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                     moons.append(generate_moon(moon_rng, planet, star, semi_major_axis, moon_name, age_years=age,
                                                stellar_density=density, tidal_melt_myr=CATALOG_TIDAL_MELT_MYR.get(moon_name),
                                                origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
-                                               known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq)))
+                                               known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq),
+                                               belt_supply=supply))
                 planets.append(replace(planet, moons=tuple(moons), rings=CATALOG_RINGS.get(name)))
             # solar lists dwarf planets as moons of the star itself.
             for dwarf_node in star_node.findall("moon"):
-                planets.append(_dwarf_planet(dwarf_node, star, seed=seed, age=age,
-                                             density=galaxy.stellar_density if galaxy else 1.0))
+                planets.append(_dwarf_planet(dwarf_node, star, seed=seed, age=age, density=density, supply=supply))
+            planets += belt_bodies(belts, planets, belt_names, seed=seed, name=f"catalog/{star.name}", star=star,
+                                   age_years=age, stellar_density=density, supply=supply,
+                                   source="catalog" if star.name == "Sol" else "procgen")
             planets.sort(key=lambda p: p.orbit.semi_major_axis_km)
             systems.append(StarSystem(name=system_name, seed=seed, age_years=age, star=star, planets=tuple(planets),
                                       galaxy=galaxy))
@@ -224,7 +239,7 @@ def _orbit_elements(name: str) -> dict[str, float]:
     return dict(zip(keys, CATALOG_ORBITS[name]))
 
 
-def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, density: float):
+def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, density: float, supply: BeltSupply):
     name = node.findtext("name") or "?"
     rng = SeededRandom(seed, f"catalog/{name}")
     distance = (_float(node, "orbital_distance_km") or 0.0) / AU_KM
@@ -232,7 +247,8 @@ def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, densit
     known = _known_body(node, rng, is_moon=True, temperature_k=teq) | _orbit_elements(name)
     known["variety"] = known.pop("type_code")
     known.pop("tidal_lock")
-    dwarf = generate_dwarf_planet(rng, star, distance, name, age_years=age, known=known, stellar_density=density)
+    dwarf = generate_dwarf_planet(rng, star, distance, name, age_years=age, known=known, stellar_density=density,
+                                  belt_supply=supply)
     moons = []
     for moon_known in CATALOG_EXTRA_MOONS.get(name, ()):
         moon_name = moon_known["name"]
@@ -240,7 +256,7 @@ def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, densit
         fields = {k: v for k, v in moon_known.items() if k not in ("name", "semi_major_axis_km")}
         moons.append(generate_moon(moon_rng, dwarf, star, moon_known["semi_major_axis_km"], moon_name, age_years=age,
                                    stellar_density=density, origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
-                                   known=fields))
+                                   known=fields, belt_supply=supply))
     return replace(dwarf, moons=tuple(moons))
 
 

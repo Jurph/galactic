@@ -9,6 +9,7 @@ import pytest
 
 import galactic.serve as serve
 from galactic.atlas import Atlas, BodySummary, MODEL_VERSION, nearby_sectors
+from galactic.model import BELT_TYPES
 from galactic.galaxy import MILKY_WAY
 from galactic.generate import generate_system_for
 from galactic.serve import GalaxyServer
@@ -19,10 +20,16 @@ def isolated_atlas(monkeypatch, tmp_path):
     monkeypatch.setattr(serve, "Atlas", lambda: Atlas(tmp_path / "server.sqlite"))
 
 
+def _worlds(planets: list[dict]) -> list[dict]:
+    """A system payload's planets without its belts, which the library does not count."""
+    return [p for p in planets if p["type_code"] not in BELT_TYPES]
+
+
 def _record(*, has_planets: bool | None = None):
     return next(record for _, stars in nearby_sectors(sun_position_pc(), 4, MILKY_WAY)
                 for _, record in stars
-                if has_planets is None or bool(generate_system_for(record).planets) == has_planets)
+                if has_planets is None
+                or any(p.belt is None for p in generate_system_for(record).planets) == has_planets)
 
 
 @pytest.fixture(scope="module")
@@ -175,14 +182,14 @@ def test_full_model_is_reused_and_listed(monkeypatch, isolated_atlas, has_planet
     server = GalaxyServer(1)
     try:
         model = server.system(record.code)
-        assert bool(model["planets"]) == has_planets
+        assert bool(_worlds(model["planets"])) == has_planets
         def unexpected_generation(record):
             raise AssertionError("cached system was regenerated")
         monkeypatch.setattr(serve, "generate_system_for", unexpected_generation)
         assert server.system(record.code) == json.loads(json.dumps(model))
         listed = server.systems()["systems"]
         assert listed[0]["code"] == record.code
-        assert listed[0]["planet_count"] == len(model["planets"])
+        assert listed[0]["planet_count"] == len(_worlds(model["planets"]))
         assert "planets" not in listed[0]
     finally:
         _close(server)

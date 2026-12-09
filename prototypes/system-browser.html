@@ -174,7 +174,7 @@ resizer.onkeydown = ev => {
 // ---------------------------------------------------------------------------- library facts
 function starClass(s) { return (s.spectral_class || s.star?.spectral_class || '').slice(0, 1); }
 function catalogFacts(sys) {
-  const all = sys.planets.flatMap(p => [p, ...p.moons]), counted = all.filter(b => b.type_code !== 'AB');
+  const all = sys.planets.flatMap(p => [p, ...p.moons]), counted = all.filter(b => !b.belt);
   const solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
   return {
     name: sys.name, source: 'catalog', spectral_class: sys.star.spectral_class, age_years: sys.age_years,
@@ -264,7 +264,7 @@ function renderFinder() {
   else {
     const out = [];
     allBodies.forEach(b => {
-      if ((b.kind !== 'planet' && b.kind !== 'moon') || b.type_code === 'AB') return;
+      if ((b.kind !== 'planet' && b.kind !== 'moon') || b.belt) return;
       const g = b.surface_gravity_m_s2 / 9.80665, liquid = b.climate.ocean_fraction > .01, ice = b.climate.ice_cover_fraction > .01;
       if (finder.gravity && Math.abs(g / finder.value - 1) > finder.tolerance / 100) return;
       if (finder.atmosphere && b.atmosphere.kind !== finder.atmosphere) return;
@@ -385,9 +385,10 @@ function refreshLabels() {
   current.display_name = systemLabel();
   renderResults();
 }
+const BELT_TAGS = { inner: 'Asteroid belt', outer: 'Kuiper belt', impact_debris: 'Impact debris' };
 function worldTag(b) {
   if (b.kind === 'star') return `${b.spectral_class} star`;
-  if (b.type_code === 'AB') return 'Asteroid belt';
+  if (b.belt) return BELT_TAGS[b.belt.origin];
   if (b.surface?.biosphere) return 'Biosphere';
   if (b.climate.ocean_fraction > 0.01) return 'Liquid water';
   if (b.climate.melt_fraction > 0.05) return 'Molten surface';

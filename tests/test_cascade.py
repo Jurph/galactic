@@ -20,8 +20,11 @@ def catalog():
 
 def test_sol_has_measured_orbits_and_its_dwarf_planets(catalog):
     sol = next(s for s in catalog if s.name == "Sol System")
-    names = [p.name for p in sol.planets]
+    names = [p.name for p in sol.planets if p.belt is None]
     assert names.index("Ceres") == names.index("Mars") + 1 and names[-1] == "Pluto"  # in orbital order
+    belts = {p.name: (p.type_code, p.belt.inner_au, p.belt.outer_au) for p in sol.planets if p.belt}
+    assert belts == {"Asteroid Belt": ("AB", pytest.approx(2.064, abs=1e-3), pytest.approx(3.277, abs=1e-3)),
+                     "Kuiper Belt": ("KB", 30.0, 50.0)}
     pluto = find_body(catalog, "Pluto")
     assert pluto.type_code == "DW" and [m.name for m in pluto.moons] == ["Charon"]
     assert pluto.orbit.eccentricity == pytest.approx(0.249, abs=1e-3) and pluto.orbit.inclination_deg > 17

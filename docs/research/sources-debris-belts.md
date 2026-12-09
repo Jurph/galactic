@@ -14,6 +14,10 @@ These are starting priors, not accepted project constants. Every percentage belo
 - There is no observed, completeness-corrected probability for belt occurrence jointly by spectral type, age, metallicity, binarity, or planet architecture at Solar-system dust levels. Metallicity has no effect on A-star belt incidence (Thureau et al. 2014); among *known* disk hosts, those with planets are more metal-rich than those without (Cao et al. 2023 catalog; **observation, not completeness-corrected**). A-star belts occur in single and multiple systems at similar rates (Thureau et al. 2014); binary perturbation of planetesimal belts is otherwise a model question (e.g. Xie, Zhou & Ge 2010 for α Cen B; **model result**).
 - A separately verified, model-dependent Solar asteroid-belt dust fractional luminosity was not found in the primary sources used here; do not silently substitute the Kuiper-belt f_d.
 
+## Adopted (2026-12-08)
+
+`belts.py` (GENERATION.md §3.7) takes the model bridge, not the detection floors: every star gets an outer belt placed by Matrà et al. with `f` log-normal around Vitense et al.'s 10⁻⁷ (σ 1.14 dex, Sibthorpe et al.'s birth spread), which shows ~19% of belts above ~10× the Kuiper belt against DEBRIS's 17.1%. The same rule covers M dwarfs (Lestrade et al. 2025) and A stars (Thureau et al. 2014). Inner belts follow Martin & Livio's giant-beyond-the-snow-line architecture with Sol's main-belt mass, since no exoplanet measurement constrains that mass. Giant-impact debris shows for Jackson & Wyatt's ~25 Myr with Genda et al.'s 0.4 M⊕. Not adopted yet: age decline of `f`, warm exozodiacal dust, measured disks of named stars.
+
 ## Sources
 
 | Citation | DOI (Crossref-verified) | Year | Sample & coverage | What it gives the generator | Machine-readable data | Supersedes / tensions |
