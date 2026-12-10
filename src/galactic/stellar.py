@@ -71,7 +71,7 @@ class Host:
 
     @classmethod
     def single(cls, star: Star) -> Host:
-        return cls(label="A", stars=(star,), mass_kg=star.mass_kg, luminosity_solar=star.luminosity_solar,
+        return cls(label=star.component, stars=(star,), mass_kg=star.mass_kg, luminosity_solar=star.luminosity_solar,
                    disk_edge_au=DISK_EDGE_AU * (star.mass_kg / M_SUN) ** 0.7,
                    inner_au=STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM)
 

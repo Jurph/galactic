@@ -32,6 +32,7 @@ class Star:
     estimated: tuple[str, ...] = ()
     catalog_ids: tuple[tuple[str, str], ...] = ()
     provenance: tuple[tuple[str, str], ...] = ()
+    component: str = "A"  # its letter in its star system: "A" for the primary, then "B", "C"…
 
 
 @dataclass(frozen=True, slots=True)

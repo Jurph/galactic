@@ -88,8 +88,36 @@ light = host.light(distance_au)              # what a body at that distance rece
 - Identity: a system code distinct from component identifiers; every body gets a stable identifier, so
   generated names stop being keys.
 - Real multiples merging into one system (Sirius A and B) keep their old codes as aliases that redirect,
-  and their given names move with their bodies; collisions are reported, never dropped. A separate plan,
-  reviewed before code, covers the atlas, names and URLs.
+  and their given names move with their bodies; collisions are reported, never dropped (§5.1).
+
+### 5.1 Identity and migration plan (accepted)
+
+What the data holds: 10,848 real stars in 10,241 CNS5 systems, 564 of them multiples (522 pairs, 41
+triples, one quadruple), 49 with a known planet. 83 catalogue rows stand for more than one star (64 `AB`,
+8 `ABC`, and others): α Centauri A and B share one row and Toliman has none; Castor is two rows, `AB` and
+`CD`; Capella and Alcor are single rows. The XML catalogue lists α Centauri, Sirius and 61 Cygni as two
+systems under one name each, and the server's catalogue map, keyed by name, keeps only one of each. Given
+names live in `names(system_code, body)`, keyed by the generated body name. The atlas already retires a
+code with `systems.replaced_by`, and the server follows it.
+
+1. **Names keyed by body identifier.** One migration re-keys `names.body` from the generated name to
+   `Body.id`, by regenerating each named system and matching names. A row that matches no body moves to a
+   `retired_names` table that the views list. After this, relettering never moves a given name.
+2. **Identifiers in multi-star systems carry their host:** `B/p0`, `AB/p1`, `C/known/Proxima Cen b`.
+   Single-star identifiers stay unprefixed, so the golden systems do not change.
+3. **Real multiples become one system.** Generation groups each CNS5 system. Its code is the primary's
+   code; each companion's old code gets `replaced_by` the primary's, so old URLs redirect and carry the
+   selected body over by identifier.
+4. **Given names follow identifiers.** A merged companion's names move to its host-prefixed identifiers
+   (`p0` around Sirius B becomes `B/p0`). Known planets always survive, since their identifiers come from
+   the catalogue; a name whose body no longer exists is retired, never deleted.
+5. **Rows that stand for several stars** are split by a sourced component table
+   (`data/real-star-components.csv`) for the named and planet-hosting ones; the rest stay one component
+   labelled with its letters and marked unresolved, rather than getting invented companions.
+6. **The XML catalogue** builds one system per `<system>` with all its stars, which ends the name
+   collision.
+7. **The atlas** regenerates on the model-version change; `systems` gains a component count for the
+   galaxy glyph.
 
 ## 6. Views
 
