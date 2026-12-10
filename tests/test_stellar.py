@@ -5,6 +5,7 @@ import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import generate_system_around
+from galactic.multiplicity import component_count, draw_environment
 from galactic.orbits import AU_KM, EARTH_IRRADIANCE_W_M2, SOLAR_LUMINOSITY_W
 from galactic.stars import main_sequence_star
 from galactic.stellar import Host, Pair, PairOrbit, StellarEnvironment, _p_critical, _s_critical
@@ -92,6 +93,13 @@ def test_binary_bodies_stay_inside_their_hosts_windows():
     for body in system.planets:
         inner, outer = windows[body.host]
         assert inner < body.heliocentric_distance_au < outer, body.id
+        if not body.belt:
+            axis, e = body.heliocentric_distance_au, body.orbit.eccentricity
+            assert axis * (1 - e) >= inner * (1 - 1e-12)
+            assert axis * (1 + e) <= outer * (1 + 1e-12)
+        sources = body.illumination.sources
+        assert {source.component for source in sources} == {"A", "B"}
+        assert sum(source.irradiance_w_m2 for source in sources) == pytest.approx(body.illumination.irradiance_w_m2)
         prefix = "" if body.host == "A" else f"{body.host}/"
         assert body.id.startswith(prefix) and body.id[len(prefix):].startswith(("p", "belt/")), body.id
         assert body.name.startswith(f"Twin {body.host} ")
@@ -102,3 +110,23 @@ def test_binary_bodies_stay_inside_their_hosts_windows():
 def test_a_close_companion_leaves_only_circumbinary_bodies():
     system = generate_system_around(7, "Twin", _binary(0.8), age_years=4e9, galaxy=SETTING)
     assert {body.host for body in system.planets} <= {"AB"}
+
+
+@pytest.mark.parametrize(("mass", "orders"), [(0.3, {1, 2, 3}), (1.0, {1, 2, 3, 4}), (2.0, {1})])
+def test_procedural_stellar_families(mass, orders):
+    primary = main_sequence_star("Test system", mass)
+    seen = set()
+    for seed in range(256):
+        env = draw_environment(seed, "Test system", primary)
+        count = len(env.stars)
+        seen.add(count)
+        assert count == component_count(seed, "Test system", primary)
+        assert [star.component for star in env.stars] == list("ABCD"[:count])
+        assert env.stars[0].mass_kg == primary.mass_kg
+        if count == 1:
+            assert env.stars == (primary,)
+        for outer, inner in zip(env.pairs, env.pairs[1:]):
+            peri = outer.semi_major_axis_au * (1 - outer.eccentricity)
+            apo = inner.semi_major_axis_au * (1 + inner.eccentricity)
+            assert peri >= 5 * apo * (1 - 1e-12)
+    assert seen == orders

@@ -1,12 +1,11 @@
 # Binary and multiple stars: design
 
-Status: accepted, in progress (branch `binary-stars`). Goal: star systems with several stars, from wide pairs to
-hierarchical triples; planets around one component (S-type) or a pair (P-type); the companion's effects
-on stability, planet occurrence, belts, light and the sky; real multiples (Sirius, α Centauri, 40 Eridani,
-Castor) as one system each. Terms follow [GLOSSARY.md](GLOSSARY.md); the tree decision is
-[ADR 0001](docs/adr/0001-star-systems-are-trees.md); the science is
-[docs/research/sources-binary-stars.md](docs/research/sources-binary-stars.md). Citations `[n]` refer to
-[bibliography.md](bibliography.md) once rules are adopted.
+Status: implemented on `binary-stars`. Star systems can contain several stars, from wide pairs to
+hierarchical triples and higher orders; planets orbit one component (S-type) or a pair (P-type).
+Real multiples such as Sirius, α Centauri, 40 Eridani and Castor appear as one system each.
+Terms follow [GLOSSARY.md](GLOSSARY.md); the tree decision is
+[ADR 0001](docs/adr/0001-star-systems-are-trees.md). The [research note](docs/research/sources-binary-stars.md)
+and numbered [bibliography](bibliography.md) document the physical priors.
 
 ## Decisions
 
@@ -38,15 +37,11 @@ host = Host.single(star)                     # several stars: StellarEnvironment
 light = host.light(distance_au)              # what a body at that distance receives
 ```
 
-- `Host` (built): label, the stars inside the body's orbit (dominant first), Kepler mass, luminosity,
-  disk edge, and the stable window `inner_au`–`outer_au`. Still to come: the planet-occurrence scale, and
-  the companions whose light and gravity reach the host's bodies.
-- `Light` (built): the distance, the luminosity of the single star that would give the same flux there,
-  the zero-albedo equilibrium temperature, and one `LightSource` per star (temperature, irradiance,
-  angular diameter); total irradiance, insolation-equivalent distance and
-  `equilibrium_temperature_k(albedo)` follow. Each source's direction comes with the light-and-sky slice.
-- `StellarEnvironment` arrives with the first binary slice: built from the component tree, it lists the
-  hosts and gives each host its random streams.
+- `Host` exposes the stars inside its orbit (dominant first), Kepler mass, luminosity,
+  disk edge, stable window, outside companions and the planet-occurrence scale.
+- `Light` carries the orbit-averaged flux of each star and their combined equilibrium temperature.
+  The browser derives the directions from the hierarchy. Rings and ring shadows use the brightest star.
+- `StellarEnvironment` lists the hierarchy and its dynamically available hosts.
 - The stable window guides planning only. `light` never refuses a distance: known planets keep their
   measured orbits even where the stability fits say they should not exist.
 - Generation, belts, bombardment targets, tides, climate and illumination read `Host` and `Light`.
@@ -64,27 +59,23 @@ light = host.light(distance_au)              # what a body at that distance rece
 - **Golden test** (before any refactor): generate fixed procedural systems, Sol, and real single stars,
   and compare every body's physics, names and view seed before and after each step.
 
-## 4. Physics (rules to adopt slice by slice; sources in the research note)
+## 4. Physics
 
 - **Stability:** Holman & Wiegert 1999 S-type and P-type critical semi-major axes, with a margin for
   interacting planets (their own Solar System test went unstable at half the fitted S-type limit).
 - **Occurrence:** S-type planet occurrence falls with separation (none below 1 au, about 15% at 10 au, no
   effect beyond 200 au; Moe & Kratter 2021).
-- **Belts:** circumstellar belts inside the S-type limit, circumbinary belts outside the P-type limit; a
-  companion at a belt's distance removes it (no detected discs for separations of 25–135 au).
+- **Belts:** circumstellar belts inside the S-type limit, circumbinary belts outside the P-type limit.
 - **Gravity:** Kepler periods and Hill radii use the host's mass.
-- **Light:** each component lights every body; climate uses the orbit-averaged sum; the sky shows each
-  sun.
-- **Companions for generated stars:** multiplicity, period, mass ratio and eccentricity by primary type
-  (Raghavan 2010, Winters 2019, Moe & Di Stefano 2017), white-dwarf companions as their own channel.
+- **Light:** climate receives the orbit-averaged sum; the renderer uses each star's colour and direction.
+- **Generated companions:** solar-type and M-dwarf priors from [153] and [154]; see
+  [GENERATION.md](GENERATION.md#0-determinism) for their boundaries and sampling assumptions.
 
 ## 5. Payload, identity and persistence
 
-- Payload schema 2 (built): `StarSystem.stars` (components, primary first; `StarSystem.primary` in
-  Python), `Body.host`, and `schema: 2`. In the browser, `systemStars`/`primaryStar` in `render-core.js`
-  are the only readers of a payload's stars and refuse any other schema; old payloads are regenerated
-  (atlas model version, `python -m galactic.export`), not adapted. Still to come with the binary slices:
-  pair orbits (the hierarchy) and `Illumination.sources`.
+- Payload schema 2 carries the mass-ranked `stars`, outermost-first `pairs`, each body's `host`,
+  and a per-source flux list for multiple-star illumination. The atlas regenerates older payloads;
+  `python -m galactic.export` refreshes the bundled examples.
 - Identity: a system code distinct from component identifiers; every body gets a stable identifier, so
   generated names stop being keys.
 - Real multiples merging into one system (Sirius A and B) keep their old codes as aliases that redirect,
@@ -107,48 +98,27 @@ code with `systems.replaced_by`, and the server follows it.
 2. **Identifiers carry their host (built):** `B/p0`, `AB/p1`, `C/known/Proxima Cen b`. The primary's
    bodies stay unprefixed (`p0`), so a star that gains a companion keeps its bodies' keys, and single
    stars never change.
-3. **Real multiples become one system.** Generation groups each CNS5 system. Its code is the primary's
-   code; each companion's old code gets `replaced_by` the primary's, so old URLs redirect and carry the
-   selected body over by identifier. Components are lettered by mass (A the most massive).
-4. **Given names follow identifiers.** A merged companion's names move to its host's identifiers
-   (`p0` around Sirius B becomes `B/p0`, its star `star/B`). Known planets always survive, since their
-   identifiers come from the catalogue; a name whose body no longer exists stays an orphan, never deleted.
-5. **Rows that stand for several stars** are split by a sourced component table
-   (`data/real-star-components.csv`) for the named and planet-hosting ones; the rest stay one component,
-   marked unresolved, rather than getting invented companions.
-6. **The XML catalogue** builds one system per `<system>` with all its stars, which ends the name
-   collision.
-7. **The atlas** regenerates on the model-version change; `systems` gains a component count for the
-   galaxy glyph.
+3. **Catalogue aliases.** The primary's code identifies the system. Companion URLs open the combined
+   system and legacy body links translate to the new identifier when that body is still present.
+4. **Given names follow identifiers.** A merged companion's `p0` becomes `B/p0` and its star becomes
+   `star/B`. Colliding entries remain visible as orphans. Names of vanished bodies stay as orphans.
+5. **Measured multiples.** Component splits use the sourced mass table; blended objects without a
+   complete set of component masses remain unresolved. Published orbital elements take precedence.
+   For pairs without an orbit solution, a circular orbit uses the projected catalogue separation as
+   a proxy. In both cases unspecified orientation and phase serve the chart, not as an ephemeris.
+6. **XML catalogue.** Each named system is loaded once, with all stars and per-star planetary hosts.
+   Bundled visual binaries use the matching real-star layer's pair orbit.
+7. **Atlas.** The model fingerprint includes multiplicity code and input tables. Cached systems
+   regenerate on demand; the galaxy chart reports component count from the stellar layer.
 
 ## 6. Views
 
-- **Galaxy view:** at galactic scale a multiple system is one point. Show a schematic glyph when zoomed
-  in (the pair's two dots about a common centre, an outer component on a wide ring) and the component
-  count on hover; a single dot when zoomed out.
-- **System view:** the pair circles its barycentre at the centre; planets orbit their host (a moving
-  star for S-type, the barycentre for P-type); an outer component moves on its wide orbit. Orbits use the
-  existing √AU compression; when an outer component is far beyond the planets, the camera focuses one
-  host and a zoom-out level shows the whole hierarchy.
-- **Sky and brief:** several suns in the sky (colour, size, direction from the light sources); the brief
-  names the host and lists each star's light.
-
-## 7. Order of work
-
-1. Fix first, with physics unchanged:
-   - the golden test (done);
-   - stable body identifiers (done);
-   - `stellar.py` with the single-star host, and generation rewired through it (done);
-   - a versioned payload with one browser adapter, and `Body.host` (done).
-2. The identity and migration plan for the atlas, names and URLs (for review).
-3. Slices, each with tests and docs:
-   - generated binaries with S-type planets;
-   - P-type planets and circumbinary belts;
-   - light and sky;
-   - system-view hierarchy;
-   - real-star grouping and migration;
-   - generated triples;
-   - galaxy-view glyph.
+- **Galaxy view:** each system is one map point. Zoom in for a multiple-star glyph; hover to see its
+  component count.
+- **System view:** stars circle their barycentres and planets orbit their assigned host. The
+  **Centre on** selector follows a component or nested pair; **Whole system** frames the hierarchy.
+- **Surface render and brief:** the chart projects each source from its moving position; the browser
+  and sandbox use the epoch geometry. The brief names the host and lists each star's irradiance.
 
 ## Open questions
 

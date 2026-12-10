@@ -91,7 +91,7 @@ const BELT_KINDS = {
 };
 function beltBrief(b, system) {
   const belt = b.belt, [title, origin] = BELT_KINDS[belt.origin];
-  const starName = nameOf(b.system, b.starObj?.name || (system && primaryStar(system).name)) || 'the star';
+  const starName = hostLabel(b, system);
   return briefSection(title, [
     ['Origin', origin],
     ['Extent', `${briefNumber(belt.inner_au)} to ${briefNumber(belt.outer_au)} AU from ${starName}`],
@@ -101,6 +101,18 @@ function beltBrief(b, system) {
     ['Temperature', `${Math.round(b.climate.surface_temperature_k - 273.15)}°C at the middle`],
     belt.age_myr != null ? ['Since the impact', elapsedYears(belt.age_myr * 1e6)] : null,
   ]);
+}
+function hostLabel(b, system) {
+  const host = b.host || system?.stars?.[0]?.component;
+  if (!host) return 'the star';
+  const names = Object.fromEntries((system?.stars || []).map(s => [s.component, s.name]));
+  const label = host.replace(/[()]/g, '').split('').map(c => names[c] || c).join(' + ');
+  return label || 'the star';
+}
+function sourceBrief(b, system) {
+  const sources = b.illumination?.sources || [];
+  if (!sources.length) return null;
+  return ['Starlight', sources.map(s => `${briefNumber(s.irradiance_w_m2)} W/m² from ${s.star || s.component}`).join(' · ')];
 }
 function systemBrief(b, system) {
   const age = system?.age_years;
@@ -117,11 +129,12 @@ function systemBrief(b, system) {
   const airless = b.atmosphere.kind === 'NONE' || !(b.atmosphere.surface_pressure_bar > 0);
   const air = AIR_NAMES[b.atmosphere.kind] || b.atmosphere.kind;
   const parent = b.parent && system?.planets?.find(p => p.name === b.parent);
-  const starName = nameOf(b.system, b.starObj?.name || (system && primaryStar(system).name)) || 'the star';
+  const starName = hostLabel(b, system);
   const parentName = b.parent ? nameOf(b.system, b.parent) : null;
   const lockedName = b.spin.tidal_lock === 'star' ? starName : parentName;
   const spin = spinObliquity(b);
   let html = briefSection(bodyType(b), [
+    ['Host', starName],
     ['Life', s?.biosphere ? 'Biosphere' : c.ocean_fraction > 0.01 ? 'Liquid surface water, no biosphere' : 'No biosphere'],
     ['Landing', b.giant ? 'No solid landing surface' :
       c.melt_fraction > 0.05 ? `Molten surface, ${percent(c.melt_fraction)} lava` : 'Solid surface'],
@@ -136,18 +149,16 @@ function systemBrief(b, system) {
       if (ocean <= 0.005 && ice <= 0.005 && co2 <= 0.005) return ['Water & ice', 'None'];
       let iceText = '';
       if (ice > 0.005) {
-        // Ice fills the coldest places first: the colder end of the profile (pole or night side).
         const atEnd = profile[profile.length - 1] <= profile[0];
-        const region = c.profile_axis === 'latitude' ? (atEnd ? 'Polar ice caps' : 'Equatorial ice belt')
-          : (atEnd ? 'Night-side ice' : 'Day-side ice');
+        const region = c.profile_axis === 'latitude' ? (atEnd ? 'Polar ice caps' : 'Equatorial ice belt') :
+          (atEnd ? 'Night-side ice' : 'Day-side ice');
         iceText = `${region}, ${percent(ice)} of surface`;
       }
       const parts = [ocean > 0.005 && `${percent(ocean)} liquid ocean`, iceText, co2 > 0.005 && `Seasonal CO2 frost caps to ${percent(co2)}`].filter(Boolean);
       return ['Water & ice', parts.join(' · ')];
     })() : null,
-    !airless ?
-      ['Clouds', b.sky.cloud_type === 'none' ? 'No clouds' : `${b.sky.cloud_type.replaceAll('_', ' ')} clouds, ${percent(b.sky.cloud_coverage)} cover`] : null,
-    ['Starlight', `${briefNumber(i.insolation_earth)} × Earth`],
+    !airless ? ['Clouds', b.sky.cloud_type === 'none' ? 'No clouds' : `${b.sky.cloud_type.replaceAll('_', ' ')} clouds, ${percent(b.sky.cloud_coverage)} cover`] : null,
+    sourceBrief(b, system) || ['Starlight', `${briefNumber(i.insolation_earth)} × Earth`],
     ['Day & night', b.spin.tidal_lock === 'star' || b.spin.tidal_lock === 'parent' ?
       `Tidally locked; always faces ${lockedName}` : solarDay(b, parent)],
     ['Seasons', seasons(b, parent)],

@@ -1,6 +1,6 @@
 system,pair,primary,secondary,period_yr,semi_major_axis_au,semi_major_axis_arcsec,eccentricity,inclination_deg,source_doi,source_url,quote
 GJ 559,A-B,A,B,79.762,23.30,17.493,0.51947,79.2430,10.3847/1538-3881/abfaff,https://arxiv.org/pdf/2104.10086,"Table 8: semi-major axis 17.4930 arcsec, inclination 79.2430 deg, period 79.762 yr, eccentricity 0.51947. Derived a_AU = 17.4930 arcsec x (1000/750.81) pc = 23.30 AU."
-GJ 559,AB-C,AB,C,,,,,,,,No orbit-element table for Proxima AB-C was accessible from the fetched source in this pass; this row is intentionally blank.
+GJ 559,AB-C,AB,C,547000,8700,,0.50,107.6,10.1051/0004-6361/201629930,https://arxiv.org/html/1611.03495v3,"Table 3: semi-major axis 8.7 kau, eccentricity 0.50, period 547 ka, inclination 107.6 deg."
 GJ 3193,BC,B,C,36.2,,1.159,0.50,89.64,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 3: preliminary LTT 1445BC orbital period 36.2+/-5.3 years, semi-major axis 1.159+/-0.076 arcseconds, inclination 89.64+/-0.13 degrees, eccentricity 0.50+/-0.11."
 GJ 3193,A-BC,A,BC,250,,,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,The source estimates the A-BC period to be roughly 250 years but gives no fitted orbital elements; semi-major axis and orientation are blank.
 GJ 194,Aa-Ab,Aa,Ab,0.28479,0.74272,0.056442,0.00089,137.156,10.1088/0004-637x/807/1/26,https://arxiv.org/pdf/1505.07461,"Table 1: P = 104.02128 days, a = 56.442 mas, i = 137.156 deg, e = 0.00089, a = 0.74272 au. Derived P_yr = 104.02128/365.25 = 0.28479 yr and a_arcsec = 56.442/1000 = 0.056442 arcsec."
@@ -8,12 +8,12 @@ GJ 278,Aa-Ab,Aa,Ab,0.025223,0.1206,0.008002,0.48769,35.00,10.3847/1538-4357/ac9d
 GJ 278,Ba-Bb,Ba,Bb,0.0080174,0.0519,0.0034442,0,110.50,10.3847/1538-4357/ac9d8d,https://arxiv.org/html/2210.16322,"Table 5: Castor B P = 2.92835083 day, a = 3.4442 mas, i = 110.50 deg; the orbit was assumed circular, so e_B is negligible. Derived P_yr = 2.92835083/365.25 = 0.0080174 yr; a_arcsec = 3.4442/1000 = 0.0034442 arcsec; a_AU = 0.0034442 arcsec x 15.0703 pc = 0.0519 AU."
 GJ 278,A-B,A,B,459.1,101.30,6.722,0.3382,115.107,10.3847/1538-4357/ac9d8d,https://arxiv.org/html/2210.16322,"Table 5: outer Castor AB period 459.1 yr, eccentricity 0.3382, inclination 115.107 deg. Table 6: a_AB = 6.722 arcsec and distance 15.0703 pc. Derived a_AU = 6.722 x 15.0703 = 101.30 AU."
 GJ 278,AB-C,AB,C,14500,1100,71,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,The paper estimates Castor C's orbital period to be roughly 14500 yr and says its linear semimajor axis around Castor AB is roughly 1100 au (roughly 71 arcsec separation at roughly 15 pc).
-Sirius,A-B,A,B,50.13,,,,,10.3847/1538-4357/aa6af8,https://arxiv.org/pdf/1703.10625,Abstract: Sirius is a visual binary containing Sirius A orbited in a 50.13-year period by Sirius B.
-Procyon,A-B,A,B,40.84,,,,,10.1088/0004-637X/813/2/106,https://arxiv.org/pdf/1510.00485,"Abstract: Procyon is a visual binary containing Procyon A, orbited in a 40.84 yr period by Procyon B."
-40 Eri,B-C,B,C,230.29,,,0.43,,10.3847/1538-4357/aa8a63,https://arxiv.org/pdf/1709.00478,The paper states the updated 40 Eri BC orbit has P = 230.29 +/- 0.68 yr and that the eccentricity of the 40 Eri BC orbit is 0.43.
-40 Eri,A-BC,A,BC,,,,,,10.3847/1538-4357/aa8a63,https://arxiv.org/pdf/1709.00478,No fitted A-(BC) orbital elements were quoted in the fetched DOI-backed source; row intentionally blank.
-GJ 3785,Alcor A-B,A,B,100,27.8,1.1095,,,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,"The paper says that if the observed separation corresponds to the semi-major axis (27.8 AU), the predicted period is approximately 100 yr; Table 2 gives separation 1109.5 mas = 1.1095 arcsec. This is a predicted, not fitted, orbit."
-Mizar-Alcor,Mizar-Alcor,Mizar,Alcor,,,,,,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,The source gives physical separation 74 +/- 39 kAU (minimum 18 kAU) but no orbital elements; row intentionally blank.
+GJ 244,A-B,A,B,50.13,,,,,10.3847/1538-4357/aa6af8,https://arxiv.org/pdf/1703.10625,Abstract: Sirius is a visual binary containing Sirius A orbited in a 50.13-year period by Sirius B.
+GJ 280.0,A-B,A,B,40.84,,,,,10.1088/0004-637X/813/2/106,https://arxiv.org/pdf/1510.00485,"Abstract: Procyon is a visual binary containing Procyon A, orbited in a 40.84 yr period by Procyon B."
+GJ 166,B-C,B,C,230.29,,,0.43,,10.3847/1538-4357/aa8a63,https://arxiv.org/pdf/1709.00478,The paper states the updated 40 Eri BC orbit has P = 230.29 +/- 0.68 yr and that the eccentricity of the 40 Eri BC orbit is 0.43.
+GJ 166,A-BC,A,BC,,,,,,10.3847/1538-4357/aa8a63,https://arxiv.org/pdf/1709.00478,No fitted A-(BC) orbital elements were quoted in the fetched DOI-backed source; row intentionally blank.
+GJ 3783,Alcor A-B,A,B,100,27.8,1.1095,,,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,"The paper says that if the observed separation corresponds to the semi-major axis (27.8 AU), the predicted period is approximately 100 yr; Table 2 gives separation 1109.5 mas = 1.1095 arcsec. This is a predicted, not fitted, orbit."
+GJ 3783,Mizar-Alcor,Mizar,Alcor,,,,,,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,The source gives physical separation 74 +/- 39 kAU (minimum 18 kAU) but no orbital elements; row intentionally blank.
 GJ 667,A-B,A,B,,,,,,,,
 GJ 667,AB-C,AB,C,,,,,,,,
 GJ 635,A-B,A,B,,,,,,,,

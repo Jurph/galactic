@@ -22,7 +22,8 @@ from .orbits import AU_KM
 from .stars import blackbody_rgb
 from .model import Event, Rings, Star, StarSystem
 from .procgen import SeededRandom
-from .stellar import Host
+from .real_multiples import real_families
+from .stellar import Host, Pair, PairOrbit, StellarEnvironment
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / "data" / "milkyway-v005.xml"
 CATALOG_SEED = 20250607  # the XML's own universe seed
@@ -164,15 +165,33 @@ def _star(node: ET.Element) -> Star:
 
 def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tuple[StarSystem, ...]:
     root = ET.parse(path).getroot()
+    grouped: dict[str, list[ET.Element]] = {}
+    for row in root.iter("system"):
+        grouped.setdefault(row.findtext("name") or "?", []).append(row)
     systems = []
-    for system in root.iter("system"):
-        system_name = system.findtext("name") or "?"
+    for system_name, rows in grouped.items():
+        system = rows[0]
         age = _float(system, "system_age_years") or 4.6e9
         coordinates = [_float(system, f"galactic_{axis}_ly") for axis in "xyz"]
         galaxy = setting_from_catalog(*coordinates) if None not in coordinates else None
-        for star_node in system.findall("star"):
-            star = _star(star_node)
-            host = Host.single(star)
+        nodes = [node for row in rows for node in row.findall("star")]
+        ordered = sorted(((node, _star(node)) for node in nodes), key=lambda entry: -entry[1].mass_kg)
+        stars = tuple(replace(star, component=chr(ord("A") + i)) for i, (_, star) in enumerate(ordered))
+        # The bundled visual binaries have orbit records in the real-star layer. XML bodies retain
+        # their own measurements and streams, with the current component labels and lighting.
+        sources = {"Alpha Centauri System": "HIP 71683", "Sirius System": "HIP 32349",
+                   "61 Cygni System": "HIP 104214"}
+        family = real_families().get(sources.get(system_name, "")) if len(stars) == 2 else None
+        pair = next((pair for pair in family.environment.pairs if {pair.primary, pair.secondary} == {"A", "B"}),
+                    None) if family else None
+        env = (StellarEnvironment(Pair(stars[0], stars[1], PairOrbit(
+            pair.semi_major_axis_au, pair.eccentricity, pair.inclination_deg, pair.phase_deg,
+            pair.period_days, pair.source))) if pair else None)
+        hosts = {host.label: host for host in env.hosts} if env else {}
+        all_planets = []
+        for (star_node, _), star in zip(ordered, stars):
+            host = hosts.get(star.component) or Host.single(star)
+            id_prefix = "" if star.component == "A" else f"{star.component}/"
             density = galaxy.stellar_density if galaxy else 1.0
             # Unknown orbits: same draw as generate_system (inner edge ∝ √L, then EPOS spacing).
             spacing = SeededRandom(seed, f"catalog/{star.name}/orbits")
@@ -196,7 +215,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                 rng = SeededRandom(seed, f"catalog/{name}")
                 teq = host.light(distance).equilibrium_temperature_k(_float(planet_node, "albedo") or 0.3)
                 known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq) | _orbit_elements(name)
-                planet = generate_planet(rng, host, distance, name, body_id=name, age_years=age, known=known,
+                planet = generate_planet(rng, host, distance, name, body_id=f"{id_prefix}{name}", age_years=age, known=known,
                                          with_moons=False, stellar_density=density,
                                          history=CATALOG_HISTORY.get(name, ()), belt_supply=supply)
                 if _float(planet_node, "orbital_distance_au") is None:
@@ -208,7 +227,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                     semi_major_axis = _float(moon_node, "orbital_distance_km") or planet.radius_km * 10
                     moon_teq = host.light(distance).equilibrium_temperature_k(_float(moon_node, "albedo") or 0.3)
                     moons.append(generate_moon(moon_rng, planet, host, semi_major_axis, moon_name,
-                                               body_id=moon_name, age_years=age,
+                                               body_id=f"{id_prefix}{moon_name}", age_years=age,
                                                stellar_density=density, tidal_melt_myr=CATALOG_TIDAL_MELT_MYR.get(moon_name),
                                                origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
                                                known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq),
@@ -219,10 +238,12 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                 planets.append(_dwarf_planet(dwarf_node, host, seed=seed, age=age, density=density, supply=supply))
             planets += belt_bodies(belts, planets, belt_names, seed=seed, name=f"catalog/{star.name}", host=host,
                                    age_years=age, stellar_density=density, supply=supply,
-                                   source="catalog" if star.name == "Sol" else "procgen")
+                                   source="catalog" if star.name == "Sol" else "procgen", id_prefix=id_prefix)
             planets.sort(key=lambda p: p.orbit.semi_major_axis_km)
-            systems.append(StarSystem(name=system_name, seed=seed, age_years=age, stars=(star,), planets=tuple(planets),
-                                      galaxy=galaxy))
+            all_planets.extend(planets)
+        if stars:
+            systems.append(StarSystem(name=system_name, seed=seed, age_years=age, stars=stars,
+                                      planets=tuple(all_planets), galaxy=galaxy, pairs=env.pairs if env else ()))
     return tuple(systems)
 
 

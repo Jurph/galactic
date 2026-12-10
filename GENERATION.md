@@ -16,9 +16,9 @@ Conventions:
 - `U(a, b)` is uniform on [a, b); `N(μ, σ)` is Gaussian; `logU(a, b)` is `exp(U(ln a, ln b))`;
   `randint(a, b)` includes both ends.
 - Module names are under `src/galactic/` (`generate.py`, `stars.py`, …); `pg.` is `procgen.py`.
-- `M★`, `L★`, `T★`, `R★` belong to the body's host (`stellar.Host`, BINARY-STARS.md): its Kepler mass and
-  luminosity, with temperature-keyed tables and the equilibrium temperature read from its dominant star.
-  Bodies take their light from `Host.light(a)`. A single star is its own host.
+- `M★` and `L★` are the body's host mass and luminosity (`stellar.Host`, [binary stars](BINARY-STARS.md)).
+  Survey tables use the host's most massive star. `Host.light(a)` supplies climate with the combined
+  stellar flux; for a single star it uses the original equilibrium-temperature calculation.
 
 ```mermaid
 flowchart TD
@@ -49,9 +49,8 @@ code, mass, radius, full composition, atmosphere kind and pressure, orbital semi
 temperature. The body name is excluded, so physically identical bodies look identical, and renderers
 seed terrain noise from it.
 
-0.3 **Model version.** The atlas stores a `model_version` per system: a hash of the physics source files
-and the two committed real-star/exoplanet CSVs. A row whose version differs from the running code is
-regenerated on request (`serve.py`) or by `rebuild.py`; see the README.
+0.3 **Model version.** The atlas stores a `model_version` per system: a hash of the generator and its
+committed input tables. A stale row regenerates on request (`serve.py`) or via `rebuild.py`.
 
 0.4 **Body identifiers.** Every body carries an `id`, unique within its star system and independent of its
 display name, taken from where the body came from: `p<slot>` for a generated planet (a real star's fill-in
@@ -59,10 +58,26 @@ keeps its slot when it is relettered), `known/<catalogue name>` for a known exop
 `belt/outer`, `<planet id>/debris` for an impact debris ring, `<planet id>/m<index>` for a moon, and the
 catalogue name for Sol's bodies.
 
-0.5 **Golden systems.** `tests/test_golden.py` regenerates seventeen single-star systems (Sol, procedural
-stars of each class, real stars with known planets, white dwarfs, a brown dwarf and a giant) and compares
-them with recorded payloads: names, types, counts and every stream outcome exactly, floats to 10⁻⁹.
-Refactors keep it green; a deliberate physics change re-records it.
+0.5 **Golden systems.** `tests/test_golden.py` regenerates fixed single and multiple systems and compares
+names, types, counts and stream outcomes exactly, and floats to 10⁻⁹.
+
+0.6 **Stellar hierarchy.** A procedural galaxy record is the primary of one system. Its `/stars` stream
+draws the stellar order: for 0.7–1.3 M☉ F/G/K primaries, 56/33/8/3% single/binary/triple/quadruple
+[153]; for M primaries above 0.08 M☉, 73.2/21.2/5.6% single/binary/triple, matching the multiplicity
+and companion rates in [154] with triples absorbing the extra companions. Other primaries keep one
+star. Each companion draws a mass ratio uniform between `max(0.1, 0.08/M★)` and 1 (design choice);
+mass ranking assigns letters. The inner pair draws `log10(P/day) ~ N(5.03, 2.28)` for solar-type
+primaries [153], or `log10(a/AU) ~ N(1, 0.9)` for M dwarfs (approximation to the broad peak in [154]).
+Outer pairs enclose the previous pair in a nested hierarchy, with pericentre at least five times the
+inner apocentre (design choice). Pairs below 12 days start circular [153]; longer periods draw
+eccentricity in 0–0.65 and inclination from `abs(N(0°, 5°))` (design choices).
+
+Each host lays out planets and belts in its own stable window. Holman & Wiegert [4] set the inner limit
+of a circumbinary orbit and the outer limit of a circumstellar orbit, with the latter halved for
+interacting planets. Drawn eccentricities keep a planet inside that window through its orbit. For a
+component host, nearby stellar partners suppress planetary slots on a log-separation curve through
+1 AU (0%), 10 AU (15%) and 200 AU (100%) [155]. Circumbinary hosts are limited by the stable window and
+disk extent. Every host has its own `name/host/<label>` streams; single-star streams are unchanged.
 
 ## 1. The galaxy (`galaxy.py`)
 

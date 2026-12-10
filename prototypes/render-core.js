@@ -141,10 +141,52 @@ const probit = p => Math.SQRT2 * erfinv(2 * clamp(p, 0.001, 0.999) - 1);
 // ============================================================================
 // cloudHours sets the clouds' drift against the surface; holding it fixed makes them turn with the
 // surface (the GIF export does this so the loop closes).
+function eccentricAnomaly(M, e) {
+  const cycle = 2 * Math.PI;
+  M = ((M % cycle) + cycle) % cycle;
+  let E = e < 0.8 ? M : Math.PI;
+  for (let k = 0; k < 8; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
+}
+function orbitPoint(o, E) {
+  const e = o.eccentricity, w = rad(o.longitude_of_periapsis_deg - o.ascending_node_deg);
+  const node = rad(o.ascending_node_deg), inc = rad(o.inclination_deg);
+  const xp = Math.cos(E) - e, yp = Math.sqrt(1 - e * e) * Math.sin(E);
+  const x1 = xp * Math.cos(w) - yp * Math.sin(w), y1 = xp * Math.sin(w) + yp * Math.cos(w);
+  const y2 = y1 * Math.cos(inc);
+  return [x1 * Math.cos(node) - y2 * Math.sin(node), x1 * Math.sin(node) + y2 * Math.cos(node), y1 * Math.sin(inc)];
+}
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const origin3 = [0, 0, 0];
+function stellarPositions(system, advance = () => 0) {
+  const positions = new Map(), masses = new Map(systemStars(system).map(s => [s.component, s.mass_kg]));
+  const pairs = system.pairs || [];
+  for (let i = pairs.length - 1; i >= 0; i--) {
+    const p = pairs[i]; masses.set(p.label, masses.get(p.primary) + masses.get(p.secondary));
+  }
+  if (!pairs.length) positions.set(primaryStar(system).component, origin3);
+  else positions.set(pairs[0].label, origin3);
+  for (const p of pairs) {
+    const o = { ...p, longitude_of_periapsis_deg: 0, ascending_node_deg: 0 };
+    const rel = mul(orbitPoint(o, eccentricAnomaly(rad(p.phase_deg) + advance(p), p.eccentricity)), p.semi_major_axis_au);
+    const origin = positions.get(p.label), sum = masses.get(p.label);
+    positions.set(p.primary, add3(origin, mul(rel, -masses.get(p.secondary) / sum)));
+    positions.set(p.secondary, add3(origin, mul(rel, masses.get(p.primary) / sum)));
+  }
+  return positions;
+}
+function sourceRays(b, positions, bodyPosition) {
+  return b.lightSources?.map(source => {
+    const position = positions.get(source.component);
+    return { ...source, direction: position ? norm(sub(position, bodyPosition)) : null };
+  }).filter(source => source.direction);
+}
+
 function viewGeometry(b, K, hours, cloudHours = hours) {
-  const s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
-  let c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                          // body → camera
-  c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
+  const s = b.rays?.[0]?.direction || [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0];
+  const heading = Math.atan2(s[1], s[0]) + rad(K.phase);
+  let c = b.viewDirection || [Math.cos(heading), Math.sin(heading), 0];
+  if (!b.viewDirection) c = [c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))];
   const spin = b.spin, tilt = rad(spin.axial_tilt_deg), poleLon = rad(spin.pole_longitude_deg);
   const pole = [Math.sin(tilt) * Math.cos(poleLon), Math.sin(tilt) * Math.sin(poleLon), Math.cos(tilt)];
   // Camera choice: with rings, look at their sunlit face (mirror the camera across the ring plane).
@@ -174,7 +216,8 @@ function viewGeometry(b, K, hours, cloudHours = hours) {
     const xs = toView(x), ys = toView(pole), zs = toView(cross(x, pole));
     return new Float32Array([xs[0], ys[0], zs[0], xs[1], ys[1], zs[1], xs[2], ys[2], zs[2]]); // GLSL: d = R·v
   };
-  return { L: toView(s), rot: basis(meridian), cloudRot: basis(rotateAbout(meridian, pole, 0.7 + 0.05 * 2 * Math.PI * cloudHours / Math.max(spin.rotation_period_hours, 1))) };
+  return { L: toView(s), toView, rot: basis(meridian),
+    cloudRot: basis(rotateAbout(meridian, pole, 0.7 + 0.05 * 2 * Math.PI * cloudHours / Math.max(spin.rotation_period_hours, 1))) };
 }
 
 // ============================================================================
@@ -217,6 +260,18 @@ function interpret(b, K, hours, cloudHours = hours) {
   U.uRot = geo.rot; U.uCloudRot = geo.cloudRot; U.uL = geo.L;
   U.uScale = 0.86 * (1 - K.sizeByRadius) + (0.22 + 0.64 * rel) * K.sizeByRadius;
   U.uLightCol = b.starObj.chromaticity_rgb;
+  if (b.rays?.length > 1) {
+    const count = Math.min(7, b.rays.length), total = b.rays.slice(0, count).reduce((sum, ray) => sum + ray.flux, 0);
+    U.uLightCol = b.rays[0].rgb;
+    U.uKeyWeight = b.rays[0].flux / total;
+    U.uFillN = count - 1;
+    U.uFillDirections = new Float32Array(3 * (count - 1));
+    U.uFillColors = new Float32Array(3 * (count - 1));
+    for (let i = 1; i < count; i++) {
+      U.uFillDirections.set(geo.toView(b.rays[i].direction), 3 * (i - 1));
+      U.uFillColors.set(mul(b.rays[i].rgb, b.rays[i].flux / total), 3 * (i - 1));
+    }
+  }
   U.uExposure = clamp(Math.pow(ill.insolation_earth, K.exposure), 0.15, 3);
   U.uAmb = K.ambient + ill.planetshine_ratio * K.planetshine;
   U.uWrap = K.terminator * Math.sin(rad(Math.min(ill.terminator_width_deg, 60)));
@@ -345,6 +400,8 @@ out vec4 outColor;
 uniform vec2 uRes; uniform uint uSeed; uniform int uKind; uniform int uDebug; uniform int uBg;
 uniform mat3 uRot; uniform mat3 uCloudRot; uniform float uScale;
 uniform vec3 uL; uniform vec3 uLightCol; uniform float uAmb, uWrap, uExposure;
+uniform int uFillN; uniform float uKeyWeight;
+uniform vec3 uFillDirections[6], uFillColors[6];
 uniform float uFreq, uLac, uGain, uWarp, uRidge; uniform int uOct;
 uniform vec3 uStarCol; uniform float uLimb, uGran, uGranFreq, uGlow;
 uniform vec3 cB0, cB1, cB2, cB3, cGasEmit, cChromo; uniform float uBands, uBandWarp, uBandStretch, uTurb, uGasEmit;
@@ -468,13 +525,24 @@ float terrain(vec3 d){
   if (uBasinN > 0) e += basinRelief(d);
   return e;
 }
-// ---- lighting: the host star, scaled by exposure ----
+// ---- lighting: directional stellar flux, scaled by exposure ----
+float diffuseLight(vec3 n, vec3 light) {
+  return clamp((dot(n, light) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
+}
+vec3 surfaceLight(vec3 nG, vec3 nB, vec3 ray, float ocean){
+  float diff = diffuseLight(nB, ray);
+  float term = clamp(diffuseLight(nG, ray) * 4.0, 0.0, 1.0);
+  float spec = ocean > 0.0 ? ocean * uSpec * pow(max(reflect(-ray, nG).z, 0.0), uShine) * step(0.0, dot(nG, ray)) : 0.0;
+  return vec3(uAmb + (1.0 - uAmb) * diff * term, spec, 0.0);
+}
 vec3 shade(vec3 col, vec3 nG, vec3 nB, float ocean, float emit, vec3 emitCol){
-  float diff = clamp((dot(nB, uL) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
-  float term = clamp((dot(nG, uL) + uWrap) / (1.0 + uWrap) * 4.0, 0.0, 1.0);
-  vec3 c = col * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * diff * term);
-  if (ocean > 0.0){ vec3 r = reflect(-uL, nG); c += ocean * uSpec * uLightCol * uExposure * pow(max(r.z, 0.0), uShine) * step(0.0, dot(nG, uL)); }
-  return c + emit * emitCol;
+  vec3 l = surfaceLight(nG, nB, uL, ocean);
+  vec3 c = (col * l.x + l.y) * uLightCol * uKeyWeight;
+  for (int i = 0; i < uFillN; i++) {
+    l = surfaceLight(nG, nB, uFillDirections[i], ocean);
+    c += (col * l.x + l.y) * uFillColors[i];
+  }
+  return c * uExposure + emit * emitCol;
 }
 
 // ---- model temperature profile lookup ----
@@ -670,9 +738,10 @@ vec3 atmosphere(vec3 col, vec2 xy, float r2){
   if (uAtmo <= 0.0) return col;
   float rr = sqrt(r2);
   vec3 n = rr <= 1.0 ? vec3(xy, sqrt(max(1.0 - r2, 0.0))) : vec3(xy / rr, 0.0);
-  float light = clamp(dot(n, uL) + 0.35, 0.0, 1.0);
+  vec3 light = uLightCol * uKeyWeight * clamp(dot(n, uL) + 0.35, 0.0, 1.0);
+  for (int i = 0; i < uFillN; i++) light += uFillColors[i] * clamp(dot(n, uFillDirections[i]) + 0.35, 0.0, 1.0);
   float a = rr <= 1.0 ? pow(1.0 - n.z, 3.0) : pow(max(1.0 - (rr - 1.0) / max(uAtmoThick, 1e-3), 0.0), 2.0);
-  return col + cAtmo * uLightCol * uExposure * uAtmo * a * light;
+  return col + cAtmo * uExposure * uAtmo * a * light;
 }
 float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
@@ -818,8 +887,9 @@ void main(){
           * mix(0.4, 1.0, smoothstep(1.0 - uCloudCov, 1.0 - uCloudCov + 0.4, n));  // thin edges, thick cores
         a *= uCloudAlpha;
         vec3 cc = cCloud * mix(1.0, 0.7 + 0.6 * n, uCloudContrast);
-        float diff = clamp((dot(nc, uL) + uWrap) / (1.0 + uWrap), 0.0, 1.0);
-        col = mix(col, cc * uLightCol * uExposure * (uAmb + (1.0 - uAmb) * diff), a);
+        vec3 light = uLightCol * uKeyWeight * (uAmb + (1.0 - uAmb) * diffuseLight(nc, uL));
+        for (int i = 0; i < uFillN; i++) light += uFillColors[i] * (uAmb + (1.0 - uAmb) * diffuseLight(nc, uFillDirections[i]));
+        col = mix(col, cc * uExposure * light, a);
       }
     }
   }
@@ -865,6 +935,8 @@ const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'u
 const locCache = {};
 const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
 function setUniform(name, v) {
+  if (name === 'uFillN') { gl.uniform1i(loc(name), v); return; }
+  if (name === 'uFillDirections' || name === 'uFillColors') { gl.uniform3fv(loc(name + '[0]'), v); return; }
   if (name === 'uProfile' || name === 'uProfileCold') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
   if (name === 'uRingGaps') { const l = loc('uRingGaps[0]'); if (l !== null) gl.uniform3fv(l, v); return; }
   if (name === 'uVortexGeo' || name === 'uVortexFx') { const l = loc(name + '[0]'); if (l !== null) gl.uniform4fv(l, v); return; }
@@ -880,6 +952,7 @@ function setUniform(name, v) {
 // Defaults for every per-body uniform, so a giant never inherits a rocky body's leftovers.
 const ZERO_BODY = {
   uL: [0, 0, 1], uLightCol: [1, 1, 1], uExposure: 1, uAmb: 0, uWrap: 0,
+  uFillN: 0, uKeyWeight: 1,
   uStarCol: [0, 0, 0], uLimb: 0, uGran: 0, uGranFreq: 1, uGlow: 0,
   cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], cChromo: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
   uBeltLat: 0, uBeltWidth: 0.1, uBeltStrength: 0, uVortexGeo: new Float32Array(16), uVortexFx: new Float32Array(16), uVortexN: 0,
@@ -979,7 +1052,7 @@ function blitRendered(ctx, w, h, dx, dy, dw = w, dh = h) {
 }
 
 // ============================================================================
-// Data: flatten systems into star, planets and their moons, each knowing its star and orbit.
+// Data: flatten systems into star, planets and their moons, each knowing its host and light.
 // ============================================================================
 const systems = [];
 const allBodies = [];
@@ -994,13 +1067,29 @@ const primaryStar = sys => systemStars(sys)[0];
 // Add one exported system (bodies.js entries, or one fetched from `python -m galactic.serve`).
 function addSystem(sys) {
   if (systems.some(s => s.name === sys.name)) return;
-  const stars = systemStars(sys), galaxy = sys.galaxy;  // night-sky setting, separate from each body's atmospheric sky
+  const stars = systemStars(sys), galaxy = sys.galaxy;
+  const byComponent = Object.fromEntries(stars.map(s => [s.component, s]));
   systems.push(sys);
   stars.forEach((star, i) => allBodies.push({ ...star, kind: 'star', system: sys.name, galaxy,
                                                view_seed: ((sys.seed + i) * 2654435761) >>> 0 }));
+  const epoch = sys.pairs?.length ? stellarPositions(sys) : null;
   for (const p of sys.planets) {
-    allBodies.push({ ...p, system: sys.name, galaxy, starObj: stars[0], helioLon: p.orbit.longitude_at_epoch_deg });
-    for (const m of p.moons) allBodies.push({ ...m, system: sys.name, galaxy, starObj: stars[0], helioLon: p.orbit.longitude_at_epoch_deg });
+    const hostStars = (p.host || stars[0].component).split('').map(c => byComponent[c]).filter(Boolean);
+    const orbit = p.orbit;
+    const world = epoch && add3(epoch.get(p.host) || origin3, mul(orbitPoint(orbit,
+      eccentricAnomaly(rad(orbit.longitude_at_epoch_deg - orbit.longitude_of_periapsis_deg), orbit.eccentricity)),
+      p.heliocentric_distance_au));
+    function attach(body) {
+      const lightSources = body.illumination.sources?.map(source => ({
+        component: source.component, flux: source.irradiance_w_m2, rgb: byComponent[source.component].chromaticity_rgb,
+      }));
+      const starObj = byComponent[lightSources?.[0]?.component] || hostStars[0] || stars[0];
+      const b = { ...body, system: sys.name, galaxy, hostStars, starObj, lightSources, helioLon: orbit.longitude_at_epoch_deg };
+      if (world && lightSources?.length) b.rays = sourceRays(b, epoch, world);
+      return b;
+    }
+    allBodies.push(attach(p));
+    for (const m of p.moons) allBodies.push(attach(m));
   }
 }
 ((window.GALAXY && window.GALAXY.systems) || []).forEach(addSystem);
@@ -1014,6 +1103,9 @@ function applyNames(systemName, names) {
     const n = names[b.name];
     b.display_name = n ? n.name : b.name; b.name_source = n ? n.source : 'default';
   }
+}
+function systemEndpoint(code, body) {
+  return '/api/system/' + encodeURIComponent(code) + (body ? '?' + new URLSearchParams({ body }) : '');
 }
 function systemCodeFor(systemName) {
   return systems.find(system => system.name === systemName)?.code || systemName;

@@ -424,9 +424,10 @@ async function loadRequestedSystem() {
   if (!isHttpMode()) throw Error('Generated systems require the local galaxy server');
   const code = requestedCode;
   document.getElementById('status').textContent = `Loading ${code}…`;
-  const response = await fetch('/api/system/' + encodeURIComponent(code));
+  const response = await fetch(systemEndpoint(code, requestedBody));
   const data = await response.json();
   if (!response.ok) throw Error(data.error || response.statusText);
+  requestedBody = data.requested_body || requestedBody;
   addSystem(data); currentSystem = data.name;
 }
 

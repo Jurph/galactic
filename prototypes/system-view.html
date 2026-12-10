@@ -29,6 +29,7 @@
   summary { cursor:pointer; color:#6fd3ff; padding:3px 0; }
   .row { display:grid; grid-template-columns:110px 1fr 46px; gap:6px; align-items:center; margin:2px 0; }
   .row label { color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #hostRow[hidden] { display:none; }
   .row input[type=range] { width:100%; }
   .row output { text-align:right; }
   .row select, .row input[type=color] { width:100%; background:#0b0d13; color:var(--fg); border:1px solid var(--line); font:inherit; }
@@ -59,6 +60,7 @@
 <aside>
   <h1>GALACTIC · SYSTEM VIEW</h1>
   <div class="row"><label>System</label><select id="systemSel"></select><output></output></div>
+  <div class="row" id="hostRow" hidden><label for="hostSel">Centre on</label><select id="hostSel"></select><output></output></div>
   <div class="row"><label title="Orbital periods are log-compressed; this scales the whole clock.">Orbit pace</label><input id="pace" type="range" min="-1.5" max="1.5" step="0.05" value="-1"><output id="paceOut"></output></div>
   <div class="row"><label>Labels</label><select id="labels"><option value="1">On</option><option value="0">Off</option></select><output></output></div>
   <div class="row"><label title="Screen pixels per map pixel: 1 = sharp, 3–4 = chunky.">Map pixel size</label><select id="pixel"><option>1</option><option selected>2</option><option>3</option><option>4</option></select><output></output></div>
@@ -105,15 +107,17 @@ const moonOrbitW = (moon, planet) => bodyW(planet) * (1.6 + 0.9 * Math.sqrt(moon
 // ============================================================================
 const map = document.getElementById('map'), mctx = map.getContext('2d');
 const sky = document.createElement('canvas'), skyCtx = sky.getContext('2d');
-let system = null, star = null, planets = [], belts = [];
+let system = null, star = null, stars = [], planets = [], belts = [];
+let starPositions = new Map(), hostFocus = '';
 let focus = null, cardBody = null;
-let cam = { yaw: rad(-90), pitch: DEFAULT_PITCH, dist: 0, distGoal: 0, target: [0, 0, 0] };
+const cam = { yaw: rad(-90), pitch: DEFAULT_PITCH, dist: 0, distGoal: 0, target: [0, 0, 0] };
 let orbitClock = 0, spinHours = 0, lastFrame = performance.now();  // orbitClock: display seconds
 let drawn = [];  // this frame's sprites, for hit-testing
 
-function systemExtent() {  // farthest apoapsis, so eccentric Plutos stay on screen
+function systemExtent() {  // farthest apoapsis, including the stellar hierarchy
   const reach = p => orbitW(p.orbit.semi_major_axis_km / AU_KM * (1 + p.orbit.eccentricity));
-  return Math.max(0.05, ...planets.map(reach), ...belts.map(b => orbitW(b.belt.outer_au)));
+  const pairReach = Math.max(0, ...(system?.pairs || []).map(p => orbitW(p.semi_major_axis_au * (1 + p.eccentricity))));
+  return Math.max(0.05, pairReach, ...planets.map(reach), ...belts.map(b => orbitW(b.belt.outer_au)));
 }
 // "GX 829-3+1-55 b" → "b": the system's own prefix is noise on its map (catalog names like Earth stay whole).
 // Given names (galactic.names) are shown whole.
@@ -143,13 +147,21 @@ async function loadSystem(name) {
   catch (error) { document.getElementById('err').textContent = `Cannot load names: ${error.message}`; }
   system = systems.find(s => s.name === name) || systems[0];
   const flat = allBodies.filter(b => b.system === system.name);
-  star = flat.find(b => b.kind === 'star');
+  stars = flat.filter(b => b.kind === 'star');
+  star = stars[0];
   const all = flat.filter(b => b.kind === 'planet');
   planets = all.filter(p => !p.belt).map(p => ({ ...p, moonList: flat.filter(m => m.kind === 'moon' && m.parent === p.name) }));
   belts = all.filter(p => p.belt);
   focus = null; closeCard();
+  hostFocus = '';
+  const hostSelect = document.getElementById('hostSel');
+  const choices = [['', 'Whole system'], ...stars.map(s => [s.component, bodyLabel(s)]),
+    ...(system.pairs || []).slice(1).map(p => [p.label, `${p.label} barycentre`])];
+  hostSelect.replaceChildren(...choices.map(([value, label]) => new Option(label, value)));
+  document.getElementById('hostRow').hidden = stars.length < 2;
   cam.target = [0, 0, 0];
   sizeScale = systemExtent() / SOL_EXTENT;
+  if (stars.length > 1) sizeScale = Math.min(sizeScale, 1);
   cam.dist = cam.distGoal = systemExtent() * 2.3;
   updateBrowserLinks();
   renderSky();
@@ -164,39 +176,35 @@ async function loadSystem(name) {
 const DISPLAY_YEAR_S = 20;   // an Earth year at pace ×1
 const PACE_EXPONENT = 0.3;   // displayed period ∝ period^0.3: 1 d → 3.4 s, 88 d → 13 s, 248 yr → 105 s
 const displayPeriodS = days => DISPLAY_YEAR_S * Math.pow(Math.max(days, 1e-3) / 365.25, PACE_EXPONENT);
-function eccentricAnomaly(M, e) {
-  let E = e < 0.8 ? M : Math.PI;
-  for (let k = 0; k < 8; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-  return E;
-}
-// The point at eccentric anomaly E, in units of the semi-major axis: periapsis rotated by ω, tilted by i
-// about the node line, the node line turned by Ω.
-function orbitPoint(o, E) {
-  const e = o.eccentricity, w = rad(o.longitude_of_periapsis_deg - o.ascending_node_deg);
-  const node = rad(o.ascending_node_deg), inc = rad(o.inclination_deg);
-  const xp = Math.cos(E) - e, yp = Math.sqrt(1 - e * e) * Math.sin(E);
-  const x1 = xp * Math.cos(w) - yp * Math.sin(w), y1 = xp * Math.sin(w) + yp * Math.cos(w);
-  const y2 = y1 * Math.cos(inc), z = y1 * Math.sin(inc);
-  return [x1 * Math.cos(node) - y2 * Math.sin(node), x1 * Math.sin(node) + y2 * Math.cos(node), z];
-}
 const meanAnomalyNow = o => rad(o.longitude_at_epoch_deg - o.longitude_of_periapsis_deg)
   + 2 * Math.PI * orbitClock / displayPeriodS(o.period_days);
 function anomalyNow(o) {
-  const M = meanAnomalyNow(o);
-  return eccentricAnomaly(((M % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), o.eccentricity);
+  return eccentricAnomaly(meanAnomalyNow(o), o.eccentricity);
 }
 // √ compression applied along each radius, so an orbit keeps its tilt and its lopsidedness.
 function planetPoint(p, E) {
   const v = mul(orbitPoint(p.orbit, E), p.orbit.semi_major_axis_km / AU_KM), r = Math.hypot(...v) || 1;
   return mul(v, orbitW(r) / r);
 }
-const planetPos = p => planetPoint(p, anomalyNow(p.orbit));
+const planetPos = p => add3(hostPosition(p.host || star.component), planetPoint(p, anomalyNow(p.orbit)));
 function moonPoint(m, planet, pPos, E) {
   const v = mul(orbitPoint(m.orbit, E), m.orbit.semi_major_axis_km / planet.radius_km), r = Math.hypot(...v) || 1;
   const d = bodyW(planet) * (1.6 + 0.9 * Math.sqrt(r));
   return [pPos[0] + v[0] / r * d, pPos[1] + v[1] / r * d, pPos[2] + v[2] / r * d];
 }
 const moonPos = (m, planet, pPos) => moonPoint(m, planet, pPos, anomalyNow(m.orbit));
+function compressAU(v) { const r = Math.hypot(...v); return r ? mul(v, orbitW(r) / r) : origin3; }
+function hostPosition(host) { return compressAU(starPositions.get(host) || origin3); }
+function positionFor(b) { return b.kind === 'star' ? hostPosition(b.component) : planetPos(b); }
+function shiftHost(host) {
+  hostFocus = host; focus = null; closeCard();
+  const attached = [...planets, ...belts].filter(p => p.host === host);
+  const companions = system.pairs?.find(p => p.label === host);
+  const extent = Math.max(0.35, companions ? orbitW(companions.semi_major_axis_au * (1 + companions.eccentricity)) : 0,
+    ...attached.map(p => orbitW(p.belt?.outer_au ?? p.heliocentric_distance_au * (1 + p.orbit.eccentricity))));
+  cam.distGoal = (host ? extent : systemExtent()) * 2.3;
+}
+document.getElementById('hostSel').onchange = event => shiftHost(event.target.value);
 
 // ============================================================================
 // Camera: perspective around a target; screen up is the projection of north (as in the sandbox).
@@ -239,8 +247,9 @@ function tileScale(b) {
 
 // Light from the star's real direction: the sandbox's camera is described by the phase angle (camera
 // azimuth from the star direction, around north) and elevation, both read off the 3D geometry here.
-function spriteKnobs(pos, cv) {
-  const toStar = norm(sub([0, 0, 0], pos)), toCam = norm(sub(cv.pos, pos));
+function spriteKnobs(pos, cv, b) {
+  const source = b?.starObj?.component && starPositions.get(b.starObj.component);
+  const toStar = norm(sub(compressAU(source || [0, 0, 0]), pos)), toCam = norm(sub(cv.pos, pos));
   const phase = Math.atan2(toCam[1], toCam[0]) - Math.atan2(toStar[1], toStar[0]);
   return { ...knobs, phase: phase * 180 / Math.PI, viewEl: Math.asin(clamp(toCam[2], -1, 1)) * 180 / Math.PI, sizeByRadius: 0, stars: 0, neb: 0 };
 }
@@ -251,8 +260,15 @@ function drawSprite(b, pos, cv) {
   const tile = Math.round(clamp(2 * r / tileScale(b), 3, 384));
   if (s.x + tile < 0 || s.y + tile < 0 || s.x - tile > map.width || s.y - tile > map.height) return;
   const body = b.kind === 'star' ? b : { ...b, helioLon: Math.atan2(pos[1], pos[0]) * 180 / Math.PI };
+  if (b.lightSources?.length) {
+    const orbitBody = b.kind === 'moon' ? planets.find(p => p.name === b.parent) : b;
+    const center = starPositions.get(b.host) || origin3;
+    const point = add3(center, mul(orbitPoint(orbitBody.orbit, anomalyNow(orbitBody.orbit)), orbitBody.heliocentric_distance_au));
+    body.rays = sourceRays(b, starPositions, point);
+    body.viewDirection = norm(sub(cv.pos, pos));
+  }
   if (b.spin?.spin_orbit_ratio) body.meanAnomaly = meanAnomalyNow(b.orbit);
-  renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, K: b.kind === 'star' ? knobs : spriteKnobs(pos, cv) });
+  renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, K: b.kind === 'star' ? knobs : spriteKnobs(pos, cv, b) });
   blitRendered(mctx, tile, tile, Math.round(s.x - tile / 2), Math.round(s.y - tile / 2));
   drawn.push({ b, x: s.x, y: s.y, r: Math.max(r, 3), depth: s.depth });
   if (document.getElementById('labels').value === '1') {
@@ -280,14 +296,14 @@ function drawOrbit(cv, pointAt, style, dashed = false) {
 const BELT_LOOK = { inner: { tint: [20, 10, 0], z: 0.03 }, outer: { tint: [0, 8, 24], z: 0.12 }, impact_debris: { tint: [30, 4, -10], z: 0.02 } };
 function drawBelt(cv, belt) {
   const { inner_au: inner, outer_au: outer, origin } = belt.belt, look = BELT_LOOK[origin];
-  const middle = (inner + outer) / 2, period = belt.orbit.period_days || 1000;
+  const middle = (inner + outer) / 2, period = belt.orbit.period_days || 1000, base = hostPosition(belt.host || star.component);
   let seed = belt.view_seed >>> 0;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let i = 0; i < 1200; i++) {
     const au = inner + (outer - inner) * (rnd() + rnd()) / 2, r = orbitW(au);
     const a = rnd() * 2 * Math.PI + 2 * Math.PI * orbitClock / displayPeriodS(period * (au / middle) ** 1.5);
     const z = (rnd() - 0.5) * look.z * r;
-    const s = project(cv, [r * Math.cos(a), r * Math.sin(a), z]); if (!s) continue;
+    const s = project(cv, add3(base, [r * Math.cos(a), r * Math.sin(a), z])); if (!s) continue;
     const v = 70 + rnd() * 90, [dr, dg, db] = look.tint;
     mctx.fillStyle = `rgba(${v + dr},${v + dg},${v + db},${0.35 + rnd() * 0.5})`;
     mctx.fillRect(Math.round(s.x), Math.round(s.y), rnd() < 0.08 ? 2 : 1, 1);
@@ -301,19 +317,17 @@ function drawMap() {
   drawn = [];
   for (const belt of belts) drawBelt(cv, belt);
   for (const p of planets) {
-    const style = p === focus ? 'rgba(140,170,220,0.55)' : p.type_code === 'DW' ? 'rgba(90,110,150,0.25)' : 'rgba(90,110,150,0.32)';
-    drawOrbit(cv, E => planetPoint(p, E), style, p.type_code === 'DW');  // dwarf planets dashed
+    const origin = hostPosition(p.host || star.component);
+    const style = p === focus ? 'rgba(140,170,220,0.55)' : 'rgba(90,110,150,0.32)';
+    drawOrbit(cv, E => add3(origin, planetPoint(p, E)), style, p.type_code === 'DW');
   }
-  // Everything visible this frame, far to near: the star, the planets, and the focused planet's moons.
-  const items = [{ b: star, pos: [0, 0, 0] }];
+  const items = stars.map(s => ({ b: s, pos: hostPosition(s.component) }));
   for (const p of planets) {
     const pos = planetPos(p);
     items.push({ b: p, pos });
-    if (p === focus) {
-      for (const m of p.moonList) {
-        drawOrbit(cv, E => moonPoint(m, p, pos, E), 'rgba(90,110,150,0.25)');
-        items.push({ b: m, pos: moonPos(m, p, pos) });
-      }
+    if (p === focus) for (const m of p.moonList) {
+      drawOrbit(cv, E => moonPoint(m, p, pos, E), 'rgba(90,110,150,0.25)');
+      items.push({ b: m, pos: moonPos(m, p, pos) });
     }
   }
   for (const it of items) { const s = project(cv, it.pos); it.depth = s ? s.depth : -1; }
@@ -411,14 +425,17 @@ addEventListener('mouseup', ev => {
   map.classList.remove('dragging');
   if (drag && !drag.moved && !cardBody) {
     const b = hit(ev);
-    if (b && (b === focus || b.kind === 'moon' || b.kind === 'star')) openCard(b);
-    else if (b && b.kind === 'planet') flyTo(b);
+    if (b && (b === focus || b.kind === 'moon' || (b.kind === 'star' && stars.length === 1))) openCard(b);
+    else if (b) flyTo(b);
   }
   drag = null;
 });
 map.addEventListener('wheel', ev => { ev.preventDefault(); cam.distGoal *= Math.exp(ev.deltaY * 0.0012); }, { passive: false });
 addEventListener('keydown', ev => {
-  if (ev.key === 'Escape') { if (cardBody) closeCard(); else if (focus) flyTo(null); }
+  if (ev.key === 'Escape') {
+    if (cardBody) closeCard();
+    else if (focus || hostFocus) { document.getElementById('hostSel').value = ''; shiftHost(''); }
+  }
   else if (ev.key === 'Enter' && !cardBody) openCard(focus || star);
 });
 document.getElementById('card').addEventListener('click', ev => { if (ev.target.id === 'card') closeCard(); });
@@ -455,8 +472,9 @@ function frame(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.1); lastFrame = now;
   orbitClock += dt * 10 ** +pace.value;
   spinHours += dt * knobs.timeScale;
-  // Ease toward the focus (it keeps moving along its orbit) and toward the wanted zoom.
-  const goal = focus ? planetPos(focus) : [0, 0, 0];
+  starPositions = stellarPositions(system, pair => 2 * Math.PI * orbitClock / displayPeriodS(pair.period_days));
+  // Ease toward the moving focus, or the whole system's barycentre.
+  const goal = focus ? positionFor(focus) : hostPosition(hostFocus);
   const ease = 1 - Math.exp(-dt * 4);
   cam.target = cam.target.map((v, i) => v + (goal[i] - v) * ease);
   cam.dist += (cam.distGoal - cam.dist) * ease;
@@ -469,7 +487,8 @@ function frame(now) {
 if (!systems.length) document.getElementById('err').textContent = 'bodies.js is missing or empty: from galactic/, run  uv run python -m galactic.export prototypes/bodies.js';
 document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
 whenProgramReady(async () => {
-  const params = new URLSearchParams(location.search), code = params.get('code'), requestedBody = params.get('body');
+  const params = new URLSearchParams(location.search), code = params.get('code');
+  let requestedBody = params.get('body');
   try { await loadStarNames(); }
   catch (error) { document.getElementById('err').textContent = `Cannot load star names: ${error.message}`; }
   fillSystemSelect();
@@ -477,10 +496,10 @@ whenProgramReady(async () => {
     let name = params.get('system') || 'Sol System';
     if (code && !systems.some(s => s.name === code || (code === 'Sol' && s.name === 'Sol System'))) {
       document.getElementById('status').textContent = `Building ${code}…`;
-      const response = await fetch('/api/system/' + encodeURIComponent(code));
+      const response = await fetch(systemEndpoint(code, requestedBody));
       const data = await response.json();
       if (!response.ok) throw Error(data.error || response.statusText);
-      data.code = code;
+      requestedBody = data.requested_body || requestedBody;
       addSystem(data);
       name = data.name;
       fillSystemSelect();
@@ -502,7 +521,7 @@ whenProgramReady(async () => {
       const body = allBodies.find(b => b.system === name && b.name === requestedBody);
       if (body) {
         const planet = planets.find(p => p.name === (body.kind === 'moon' ? body.parent : body.name));
-        if (planet) flyTo(planet);
+        if (planet || body.kind === 'star') flyTo(planet || body);
         updateBrowserLinks(body);
       }
     }

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Union
 
 from . import procgen as pg
-from .model import Star, StellarPair
+from .model import LightSource, Star, StellarPair
 from .orbits import (
     AU_KM,
     SOLAR_LUMINOSITY_W,
@@ -26,16 +26,6 @@ from .orbits import (
 M_SUN = 1.989e30
 DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
 STELLAR_SURFACE_MARGIN = 1.2  # no orbit (or periapsis) within this many stellar radii
-
-
-@dataclass(frozen=True, slots=True)
-class LightSource:
-    """One star's light at a body."""
-
-    star: str
-    temperature_k: float
-    irradiance_w_m2: float
-    angular_diameter_deg: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,9 +62,11 @@ class PairOrbit:
     eccentricity: float
     inclination_deg: float = 0.0
     phase_deg: float = 0.0
+    observed_period_days: float | None = None
+    source: str | None = None
 
     def period_days(self, total_mass_kg: float) -> float:
-        return orbital_period_days(self.semi_major_axis_au * AU_KM, total_mass_kg)
+        return self.observed_period_days or orbital_period_days(self.semi_major_axis_au * AU_KM, total_mass_kg)
 
 
 def _node_mass(node: Node) -> float:
@@ -156,7 +148,7 @@ class Host:
     def light(self, distance_au: float) -> Light:
         if len(self.stars) == 1 and not self.companions:
             star = self.star
-            sources = (LightSource(star.name, star.temperature_k, irradiance_w_m2(star, distance_au),
+            sources = (LightSource(star.name, star.component, star.temperature_k, irradiance_w_m2(star, distance_au),
                                    star_angular_diameter_deg(star, distance_au)),)
             blackbody = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, 0.0)
             return Light(distance_au, self.luminosity_solar, blackbody, sources)
@@ -167,7 +159,7 @@ class Host:
                      math.sqrt(1 - comp.eccentricity ** 2),
                      star_angular_diameter_deg(comp.star, comp.distance_au)) for comp in self.companions]
         entries.sort(key=lambda entry: entry[1], reverse=True)
-        sources = tuple(LightSource(star.name, star.temperature_k, flux, angular)
+        sources = tuple(LightSource(star.name, star.component, star.temperature_k, flux, angular)
                         for star, flux, angular in entries)
         flux = sum(entry[1] for entry in entries)
         luminosity = flux * 4 * math.pi * (distance_au * AU_KM * 1000) ** 2 / SOLAR_LUMINOSITY_W
@@ -217,7 +209,7 @@ class StellarEnvironment:
             orbit = node.orbit
             pair = StellarPair(node.label, _node_label(node.primary), _node_label(node.secondary),
                                orbit.semi_major_axis_au, orbit.eccentricity, orbit.inclination_deg, orbit.phase_deg,
-                               node.period_days)
+                               node.period_days, orbit.source)
             return (pair, *visit(node.primary), *visit(node.secondary))
         return visit(self.root)
 

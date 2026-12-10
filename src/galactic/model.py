@@ -188,6 +188,15 @@ class GiantAtmosphere:
     structure: GiantStructure
 
 @dataclass(frozen=True, slots=True)
+class LightSource:
+    star: str
+    component: str
+    temperature_k: float
+    irradiance_w_m2: float
+    angular_diameter_deg: float
+
+
+@dataclass(frozen=True, slots=True)
 class Illumination:
     irradiance_w_m2: float
     insolation_earth: float  # irradiance relative to Earth's
@@ -195,6 +204,7 @@ class Illumination:
     terminator_width_deg: float  # stellar disc + atmospheric twilight
     planetshine_ratio: float  # light from the parent planet relative to direct starlight (moons)
     subsolar_latitude_deg: float  # season at epoch, from tilt, pole longitude and orbital phase
+    sources: tuple[LightSource, ...] = ()  # component fluxes for a multiple-star system
 
 
 EventKind = Literal[
@@ -319,6 +329,7 @@ class StellarPair:
     inclination_deg: float
     phase_deg: float  # mean anomaly at epoch
     period_days: float
+    source: str | None = None  # catalogue DOI or method for an estimated orbit
 
 
 @dataclass(frozen=True, slots=True)

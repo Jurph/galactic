@@ -1,40 +1,40 @@
 #, ,S,o,u,r,c,e,s, ,c,h,e,c,k,e,d, ,2,0,2,6,-,1,2,-,0,9,;, ,e,v,e,r,y, ,n,u,m,e,r,i,c, ,v,a,l,u,e, ,i,s, ,q,u,o,t,e,d, ,a,t, ,i,t,s, ,s,o,u,r,c,e, ,U,R,L,.
 #, ,B,l,a,n,k, ,f,i,e,l,d,s, ,m,e,a,n, ,n,o, ,a,c,c,e,s,s,i,b,l,e, ,D,O,I,-,b,a,c,k,e,d, ,q,u,o,t,e, ,w,a,s, ,f,o,u,n,d, ,f,o,r, ,t,h,a,t, ,s,t,a,r,/,f,i,e,l,d, ,i,n, ,t,h,i,s, ,p,a,s,s,.
 system,row_code,row_component,star,name,spectral_type,mass_solar,radius_solar,temperature_k,luminosity_solar,source_doi,source_url,quote
-GJ 559, HIP 71683 AB,A,alpha Cen A,alpha Cen A,G2V,1.0788,1.2175,,1.5059,10.3847/1538-3881/abfaff,https://arxiv.org/pdf/2104.10086,Table 8: Mass of A (M_sun) 1.0788 +/- 0.0029; Radius of A (R_sun) 1.2175 +/- 0.0055; Luminosity of A (L_sun) 1.5059 +/- 0.0019.
-GJ 559, HIP 71683 AB,B,alpha Cen B,alpha Cen B,K1V,0.9092,0.8591,,0.4981,10.3847/1538-3881/abfaff,https://arxiv.org/pdf/2104.10086,Table 8: Mass of B (M_sun) 0.9092 +/- 0.0025; Radius of B (R_sun) 0.8591 +/- 0.0036; Luminosity of B (L_sun) 0.4981 +/- 0.0007.
-GJ 559, HIP 71683 AB,A,alpha Cen A,alpha Cen A,G2V,,,,,10.1051/0004-6361/201629505,https://arxiv.org/pdf/1610.06079,"The main components are dwarf stars of G2V (component A, HD 128620) and K1V (component B, HD 128621) spectral types."
-GJ 559, HIP 71683 AB,B,alpha Cen B,alpha Cen B,K1V,,,,,10.1051/0004-6361/201629505,https://arxiv.org/pdf/1610.06079,"The main components are dwarf stars of G2V (component A, HD 128620) and K1V (component B, HD 128621) spectral types."
-GJ 3193, HIP 14101 ABC,A,LTT 1445 A,LTT 1445 A,M dwarf,0.257,0.268,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 1, LTT 1445ABC: Mass (M_sun) A 0.257+/-0.014; Radius (R_sun) A 0.268+/-0.027."
-GJ 3193, HIP 14101 ABC,B,LTT 1445 B,LTT 1445 B,M dwarf,0.215,0.236,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 1, B-Deblended: Mass (M_sun) 0.215+/-0.014; Radius (R_sun) 0.236+/-0.027."
-GJ 3193, HIP 14101 ABC,C,LTT 1445 C,LTT 1445 C,M dwarf,0.161,0.197,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 1, C-Deblended: Mass (M_sun) 0.161+/-0.014; Radius (R_sun) 0.197+/-0.027."
-GJ 194, HIP 24608 AB,Aa,Capella Aa,Capella Aa,G8 III,2.5687,11.98,4970,78.7,10.1088/0004-637x/807/1/26,https://arxiv.org/pdf/1505.07461,"Abstract: masses 2.5687 +/- 0.0074 M_sun and 2.4828 +/- 0.0067 M_sun, radii 11.98 +/- 0.57 R_sun and 8.83 +/- 0.33 R_sun, effective temperatures 4970 +/- 50 K and 5730 +/- 60 K, luminosities 78.7 +/- 4.2 L_sun and 72.7 +/- 3.6 L_sun."
-GJ 194, HIP 24608 AB,Ab,Capella Ab,Capella Ab,G0 III,2.4828,8.83,5730,72.7,10.1088/0004-637x/807/1/26,https://arxiv.org/pdf/1505.07461,"Abstract: masses 2.5687 +/- 0.0074 M_sun and 2.4828 +/- 0.0067 M_sun, radii 11.98 +/- 0.57 R_sun and 8.83 +/- 0.33 R_sun, effective temperatures 4970 +/- 50 K and 5730 +/- 60 K, luminosities 78.7 +/- 4.2 L_sun and 72.7 +/- 3.6 L_sun."
-GJ 278, HIP 36850 AB, Aa,Castor Aa,Castor Aa,A-type,2.371,2.089,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Table 6: M_Aa (M_sun) 2.371 +/- 0.015; Section 4: R_Aa = 2.089 +/- 0.005 R_sun.
-GJ 278, HIP 36850 AB, Ab,Castor Ab,Castor Ab,M dwarf,0.3859,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/html/2210.16322,Table 6: M_Ab (M_sun) 0.3859 +/- 0.0018.
-GJ 278, HIP 36850 AB, Ba,Castor Ba,Castor Ba,A-type,1.789,1.648,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Table 6: M_Ba (M_sun) 1.789 +/- 0.016. Section 4: R_Ba = 1.648 +/- 0.011 R_sun.
-GJ 278, HIP 36850 AB, Bb,Castor Bb,Castor Bb,M dwarf,0.3865,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/html/2210.16322,Table 6: M_Bb (M_sun) 0.3865 +/- 0.0020.
-GJ 278, HIP 36850 AB,Ca,YY Gem Ca,YY Gem Ca,M dwarf,,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Castor C (YY Gem) is a physically related companion and is also a spectroscopic binary; both YY Gem components are M dwarfs.
-GJ 278, HIP 36850 AB,Cb,YY Gem Cb,YY Gem Cb,M dwarf,,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Castor C (YY Gem) is a physically related companion and is also a spectroscopic binary; both YY Gem components are M dwarfs.
-GJ 3785, HIP 65477 CD,A,Alcor A,Alcor A,A5Vn,1.8,,8030,12.8825,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,Table 1: Alcor properties: T_eff 8030 K; spectral type A5Vn; log(L/L_sun) 1.11 dex; Mass 1.8 M_sun. Derived luminosity is 10^1.11 = 12.8825 L_sun.
-GJ 3785, HIP 65477 CD,B,Alcor B,Alcor B,M2V,0.30,,3437,0.01023,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,"Section 4.1 scenario 3: a low-mass star with absolute M magnitude 6.83 translates into mass 0.30 M_sun, predicted T_eff = 3437 K, log(L/L_sun) = -1.99, and spectral type approximately M2V. Derived luminosity is 10^-1.99 = 0.01023 L_sun."
-GJ 667, HIP 84709 AB,A,A,A,,,,,,,,
-GJ 667, HIP 84709 AB,B,B,B,,,,,,,,
-GJ 667, HIP 84709 AB,C,C,C,,,,,,,,
-GJ 635, HIP 81693 AB,Tianji A,Tianji A,Tianji A,,,,,,,,
-GJ 635, HIP 81693 AB,Tianji B,Tianji B,Tianji B,,,,,,,,
-GJ 575, HIP 73695 AB,Quadrans A,Quadrans A,Quadrans A,,,,,,,,
-GJ 575, HIP 73695 AB,Quadrans B,Quadrans B,Quadrans B,,,,,,,,
-GJ 331, HIP 44127 ABC,Talitha A,Talitha A,Talitha A,,,,,,,,
-GJ 331, HIP 44127 ABC,Talitha B,Talitha B,Talitha B,,,,,,,,
-GJ 331, HIP 44127 ABC,Talitha C,Talitha C,Talitha C,,,,,,,,
-GJ 501, HIP 64241 AB,Diadem A,Diadem A,Diadem A,,,,,,,,
-GJ 501, HIP 64241 AB,Diadem B,Diadem B,Diadem B,,,,,,,,
-GJ 822.1, HIP 104887 AB,Enduri Senggu A,Enduri Senggu A,Enduri Senggu A,,,,,,,,
-GJ 822.1, HIP 104887 AB,Enduri Senggu B,Enduri Senggu B,Enduri Senggu B,,,,,,,,
-GJ 4229, HIP 108162 AB,HD 207496 A,HD 207496 A,HD 207496 A,,,,,,,,
-GJ 4229, HIP 108162 AB,HD 207496 B,HD 207496 B,HD 207496 B,,,,,,,,
-GJ 106.1, HIP 12706 AB,Kaffaljidhma A,Kaffaljidhma A,Kaffaljidhma A,,,,,,,,
-GJ 106.1, HIP 12706 AB,Kaffaljidhma B,Kaffaljidhma B,Kaffaljidhma B,,,,,,,,
-GJ 321.3, HIP 42913 AB,Alsephina A,Alsephina A,Alsephina A,,,,,,,,
-GJ 321.3, HIP 42913 AB,Alsephina B,Alsephina B,Alsephina B,,,,,,,,
+GJ 559,HIP 71683,AB,A,alpha Cen A,G2V,1.0788,1.2175,,1.5059,10.3847/1538-3881/abfaff,https://arxiv.org/pdf/2104.10086,Table 8: Mass of A (M_sun) 1.0788 +/- 0.0029; Radius of A (R_sun) 1.2175 +/- 0.0055; Luminosity of A (L_sun) 1.5059 +/- 0.0019.
+GJ 559,HIP 71683,AB,B,alpha Cen B,K1V,0.9092,0.8591,,0.4981,10.3847/1538-3881/abfaff,https://arxiv.org/pdf/2104.10086,Table 8: Mass of B (M_sun) 0.9092 +/- 0.0025; Radius of B (R_sun) 0.8591 +/- 0.0036; Luminosity of B (L_sun) 0.4981 +/- 0.0007.
+GJ 559,HIP 71683,AB,A,alpha Cen A,G2V,,,,,10.1051/0004-6361/201629505,https://arxiv.org/pdf/1610.06079,"The main components are dwarf stars of G2V (component A, HD 128620) and K1V (component B, HD 128621) spectral types."
+GJ 559,HIP 71683,AB,B,alpha Cen B,K1V,,,,,10.1051/0004-6361/201629505,https://arxiv.org/pdf/1610.06079,"The main components are dwarf stars of G2V (component A, HD 128620) and K1V (component B, HD 128621) spectral types."
+GJ 3193,HIP 14101,ABC,A,LTT 1445 A,M dwarf,0.257,0.268,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 1, LTT 1445ABC: Mass (M_sun) A 0.257+/-0.014; Radius (R_sun) A 0.268+/-0.027."
+GJ 3193,HIP 14101,ABC,B,LTT 1445 B,M dwarf,0.215,0.236,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 1, B-Deblended: Mass (M_sun) 0.215+/-0.014; Radius (R_sun) 0.236+/-0.027."
+GJ 3193,HIP 14101,ABC,C,LTT 1445 C,M dwarf,0.161,0.197,,,10.3847/1538-3881/ab364d,https://arxiv.org/pdf/1906.10147,"Table 1, C-Deblended: Mass (M_sun) 0.161+/-0.014; Radius (R_sun) 0.197+/-0.027."
+GJ 194,HIP 24608,AB,Aa,Capella Aa,G8 III,2.5687,11.98,4970,78.7,10.1088/0004-637x/807/1/26,https://arxiv.org/pdf/1505.07461,"Abstract: masses 2.5687 +/- 0.0074 M_sun and 2.4828 +/- 0.0067 M_sun, radii 11.98 +/- 0.57 R_sun and 8.83 +/- 0.33 R_sun, effective temperatures 4970 +/- 50 K and 5730 +/- 60 K, luminosities 78.7 +/- 4.2 L_sun and 72.7 +/- 3.6 L_sun."
+GJ 194,HIP 24608,AB,Ab,Capella Ab,G0 III,2.4828,8.83,5730,72.7,10.1088/0004-637x/807/1/26,https://arxiv.org/pdf/1505.07461,"Abstract: masses 2.5687 +/- 0.0074 M_sun and 2.4828 +/- 0.0067 M_sun, radii 11.98 +/- 0.57 R_sun and 8.83 +/- 0.33 R_sun, effective temperatures 4970 +/- 50 K and 5730 +/- 60 K, luminosities 78.7 +/- 4.2 L_sun and 72.7 +/- 3.6 L_sun."
+GJ 278,HIP 36850,AB,Aa,Castor Aa,A-type,2.371,2.089,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Table 6: M_Aa (M_sun) 2.371 +/- 0.015; Section 4: R_Aa = 2.089 +/- 0.005 R_sun.
+GJ 278,HIP 36850,AB,Ab,Castor Ab,M dwarf,0.3859,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/html/2210.16322,Table 6: M_Ab (M_sun) 0.3859 +/- 0.0018.
+GJ 278,HIP 36850,AB,Ba,Castor Ba,A-type,1.789,1.648,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Table 6: M_Ba (M_sun) 1.789 +/- 0.016. Section 4: R_Ba = 1.648 +/- 0.011 R_sun.
+GJ 278,HIP 36850,AB,Bb,Castor Bb,M dwarf,0.3865,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/html/2210.16322,Table 6: M_Bb (M_sun) 0.3865 +/- 0.0020.
+GJ 278,Gaia DR3 892348454394856064,CD,Ca,YY Gem Ca,M dwarf,,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Castor C (YY Gem) is a physically related companion and is also a spectroscopic binary; both YY Gem components are M dwarfs.
+GJ 278,Gaia DR3 892348454394856064,CD,Cb,YY Gem Cb,M dwarf,,,,,10.3847/1538-4357/ac9d8d,https://arxiv.org/pdf/2210.16322,Castor C (YY Gem) is a physically related companion and is also a spectroscopic binary; both YY Gem components are M dwarfs.
+GJ 3783,HIP 65477,CD,A,Alcor A,A5Vn,1.8,,8030,12.8825,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,Table 1: Alcor properties: T_eff 8030 K; spectral type A5Vn; log(L/L_sun) 1.11 dex; Mass 1.8 M_sun. Derived luminosity is 10^1.11 = 12.8825 L_sun.
+GJ 3783,HIP 65477,CD,B,Alcor B,M2V,0.30,,3437,0.01023,10.1088/0004-6256/139/3/919,https://arxiv.org/pdf/0911.5028,"Section 4.1 scenario 3: a low-mass star with absolute M magnitude 6.83 translates into mass 0.30 M_sun, predicted T_eff = 3437 K, log(L/L_sun) = -1.99, and spectral type approximately M2V. Derived luminosity is 10^-1.99 = 0.01023 L_sun."
+GJ 667,HIP 84709,AB,A,A,,,,,,,,
+GJ 667,HIP 84709,AB,B,B,,,,,,,,
+GJ 667,HIP 84709,AB,C,C,,,,,,,,
+GJ 635,HIP 81693,AB,A,Tianji A,,,,,,,,
+GJ 635,HIP 81693,AB,B,Tianji B,,,,,,,,
+GJ 575,HIP 73695,AB,A,Quadrans A,,,,,,,,
+GJ 575,HIP 73695,AB,B,Quadrans B,,,,,,,,
+GJ 331,HIP 44127,ABC,A,Talitha A,,,,,,,,
+GJ 331,HIP 44127,ABC,B,Talitha B,,,,,,,,
+GJ 331,HIP 44127,ABC,C,Talitha C,,,,,,,,
+GJ 501,HIP 64241,AB,A,Diadem A,,,,,,,,
+GJ 501,HIP 64241,AB,B,Diadem B,,,,,,,,
+GJ 822.1,HIP 104887,AB,A,Enduri Senggu A,,,,,,,,
+GJ 822.1,HIP 104887,AB,B,Enduri Senggu B,,,,,,,,
+GJ 4229,HIP 108162,AB,A,HD 207496 A,,,,,,,,
+GJ 4229,HIP 108162,AB,B,HD 207496 B,,,,,,,,
+GJ 106.1,HIP 12706,AB,A,Kaffaljidhma A,,,,,,,,
+GJ 106.1,HIP 12706,AB,B,Kaffaljidhma B,,,,,,,,
+GJ 321.3,HIP 42913,AB,A,Alsephina A,,,,,,,,
+GJ 321.3,HIP 42913,AB,B,Alsephina B,,,,,,,,

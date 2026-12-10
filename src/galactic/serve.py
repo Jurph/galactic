@@ -45,8 +45,10 @@ from .atlas import PRESETS, Atlas, Prepared, nearby_sectors, prepare, summarize,
 from .catalog import load_catalog
 from .find import star_by_code
 from .galaxy import MILKY_WAY, arm_paths, gas_portrait, stellar_density
-from .generate import generate_system_for
-from .stars import ReplacedStar, StarLike, sun_position_pc
+from .generate import generate_real_system, generate_system_for
+from .multiplicity import component_count
+from .real_multiples import real_families
+from .stars import ReplacedStar, StarLike, real_star_by_key, sun_position_pc
 
 PROTOTYPES = Path(__file__).resolve().parents[2] / "prototypes"
 MAX_STAR_RADIUS_PC = 40.0
@@ -107,6 +109,8 @@ class GalaxyServer:
             payloads = {code: self._current_payload(code) for code in legacy}
             with self._db_lock, self._atlas() as atlas:
                 naming.migrate_names(atlas, payloads)
+        with self._atlas() as atlas:
+            atlas.merge_catalogue_aliases()
         if not no_refresh:
             self._refresh_thread = threading.Thread(target=self._refresh_loop, daemon=True)
             self._refresh_thread.start()
@@ -192,13 +196,20 @@ class GalaxyServer:
         density = stellar_density(math.hypot(*center[:2]) / 1000, center[2])
         radius = min(radius, MAX_STAR_RADIUS_PC, 20 / max(1, density) ** (1 / 3))
         rows = []
+        families = real_families()
         for _, stars in nearby_sectors(center, radius, MILKY_WAY):
             for _, r in stars:
                 star = r.star()
+                family = families.get(r.code)
+                if family is not None:
+                    star = family.environment.stars[0]
+                    count = len(family.environment.stars)
+                else:
+                    count = 1 if star.source == "catalog" or r.remnant else component_count(r.seed, r.code, star)
                 rows.append({"code": r.code, "name": r.display_name, "x": r.x_pc, "y": r.y_pc, "z": r.z_pc,
                              "class": star.spectral_class, "teff": round(star.temperature_k),
                              "lum": star.luminosity_solar, "mass": r.mass_solar, "age": r.age_gyr,
-                             "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
+                             "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb, "components": count})
         with self._atlas() as atlas:
             given = atlas.star_names([row["code"] for row in rows])
             for row in rows:
@@ -211,26 +222,42 @@ class GalaxyServer:
                     row["reasons"] = [BADGE_LABELS[p] for p in row["badges"]]
         return {"center": center, "radius": radius, "stars": rows}
 
-    def system(self, code):
+    def system(self, code, body=None):
         self._last_request = time.monotonic()
         if code == "Sol":
             return deepcopy(_catalog()["Sol System"])
+        original = real_star_by_key(code)
         with self._db_lock, self._atlas() as atlas:
             if replacement := atlas.replacement(code):
                 code = replacement
-            cached = atlas.model(code)
-            if cached is not None and not atlas.is_stale(code):
-                return cached
             try:
                 record = star_by_code(code)
             except ReplacedStar as error:
-                atlas.mark_replaced(code, error.replacement.code)
-                code, record = error.replacement.code, error.replacement
+                atlas.mark_replaced(error.code, error.replacement.code)
+                record = error.replacement
             code = record.code
-            system = generate_system_for(record)
-            atlas.store_model(record, system)
+            model = atlas.model(code)
+            if model is None or atlas.is_stale(code):
+                atlas.store_model(record, generate_system_for(record))
+                model = atlas.model(code)
             atlas.db.commit()
-            return atlas.model(code)
+        assert model is not None
+        model["code"] = code
+        if body and original is not None and (family := real_families().get(original.code)) is not None:
+            # A URL may predate this merge and still name the body as it was in the standalone system.
+            current = naming.entries(model)
+            component = family.assignments[original.code]
+            mapped = naming.component_key(component, body)
+            companion = original.code != code
+            entry = next((entry for entry in current if entry.name == body or
+                          entry.key == (mapped if companion else body)), None)
+            if entry is None and not any(entry.key == body for entry in current):
+                legacy = asdict(generate_real_system(original, legacy=True))
+                old_key = next((entry.key for entry in naming.entries(legacy) if entry.name == body), body)
+                new_key = naming.component_key(component, old_key)
+                entry = next((entry for entry in current if entry.key == new_key), None)
+            model["requested_body"] = entry.name if entry else None
+        return model
 
     def bodies(self, gravity_g=None, tolerance=0.15, atmosphere=None, water=None):
         if gravity_g is not None:
@@ -302,6 +329,8 @@ class GalaxyServer:
     def _current_payload(self, code):
         """The system stored under names key `code` as it generates now; None once `code` names no system
         (its star was replaced, or the code is unknown), so its given names stay orphans."""
+        if (real := real_star_by_key(code)) is not None and real.code == code:
+            return asdict(generate_real_system(real, legacy=True))
         try:
             key, system = self._named_system(code)
         except (LookupError, ValueError):
@@ -589,7 +618,7 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
                 elif url.path == "/api/discoveries":
                     body = server.discoveries(q.get("preset", "interesting"), self._point(q), float(q.get("r", 30)))
                 elif url.path.startswith("/api/system/"):
-                    body = server.system(unquote(url.path[len("/api/system/"):]))
+                    body = server.system(unquote(url.path[len("/api/system/"):]), q.get("body"))
                 elif url.path.startswith("/api/names/"):
                     body = server.names(unquote(url.path[len("/api/names/"):]))
                 elif url.path == "/api/systems":

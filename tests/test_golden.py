@@ -1,4 +1,4 @@
-"""Golden systems: refactors must not change what single-star systems generate.
+"""Golden systems: unrelated systems keep their generated physics across refactors.
 
 Each fixture's full payload (`asdict(StarSystem)`) is stored gzipped in tests/golden/. The test
 regenerates it and compares: strings, integers, booleans, list lengths and keys exactly (names, types,
@@ -40,9 +40,9 @@ def _procedural(seed: int, spectral_class: str) -> Callable[[], Any]:
 
 def _record(code: str) -> Callable[[], Any]:
     def build():
-        from galactic.find import star_by_code
+        from galactic.stars import star_by_key
         from galactic.generate import generate_system_for
-        return generate_system_for(star_by_code(code))
+        return generate_system_for(star_by_key(code))
     return build
 
 
@@ -105,7 +105,7 @@ def differences(old: Any, new: Any, path: str = "$", ignore: frozenset[str] = fr
 
 
 @pytest.mark.parametrize("fixture", sorted(FIXTURES))
-def test_single_star_systems_regenerate_unchanged(fixture: str):
+def test_systems_regenerate_unchanged(fixture: str):
     expected = json.loads(gzip.decompress(_path(fixture).read_bytes()))
     changed = differences(expected, payload(FIXTURES[fixture]()))
     assert not changed, f"{fixture} changed:\n" + "\n".join(changed)

@@ -338,10 +338,10 @@ async function openSystem(entry, bodyName = null) {
   if (!system) {
     $('status').textContent = `Loading ${key(entry)}…`;
     try {
-      const response = await fetch('/api/system/' + encodeURIComponent(entry.code));
+      const response = await fetch(systemEndpoint(entry.code, bodyName));
       const data = await response.json();
       if (!response.ok) throw Error(data.error || response.statusText);
-      data.code = entry.code;
+      bodyName = data.requested_body || bodyName;
       if (serial !== selectionSerial) return;
       addSystem(data); system = systems.find(s => s.name === data.name);
     } catch (error) {
@@ -359,9 +359,10 @@ async function openSystem(entry, bodyName = null) {
     // Opening a stale atlas row may regenerate it. Reconcile the picker immediately so its counts,
     // feature flags, and cards all describe the same model.
     const facts = catalogFacts(system);
-    entry = { ...entry, ...facts, code: entry.code || requestedKey, source: 'generated',
-      distance_pc: entry.distance_pc ?? facts.distance_pc };
-    const existing = library.findIndex(s => key(s) === requestedKey);
+    const code = system.code || entry.code || requestedKey;
+    const existing = library.findIndex(s => key(s) === code);
+    entry = { ...entry, ...facts, code, source: 'generated',
+      distance_pc: library[existing]?.distance_pc ?? entry.distance_pc ?? facts.distance_pc };
     if (existing >= 0) library[existing] = entry; else library.push(entry);
   }
   current = entry; currentSystem = system;

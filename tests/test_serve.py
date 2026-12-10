@@ -319,7 +319,9 @@ def test_given_names_reach_every_listing(isolated_atlas):
         server.set_name(record.code, {"body": star, "name": "Angeline"})
         assert server.systems()["systems"][0]["display_name"] == "Angeline"
         planets = [row for row in server.bodies()["bodies"] if row["kind"] == "planet"]
-        assert planets and all(row["display_name"].startswith("Angeline ") for row in planets)
+        primary_worlds = {planet["name"] for planet in model["planets"] if planet["host"] == "A"}
+        assert {row["name"] for row in planets if row["display_name"].startswith("Angeline ")} == primary_worlds
+        assert primary_worlds
         assert {row["system_display_name"] for row in planets} == {"Angeline"}
         server.set_name("Sol", {"body": "Earth", "name": "Terra"})
         assert server.names("Sol System")["names"]["Earth"] == {"name": "Terra", "source": "user"}
@@ -336,12 +338,13 @@ def test_real_star_aliases_use_the_permanent_code_for_names(isolated_atlas):
     server = GalaxyServer(1, no_refresh=True)
     try:
         model = server.system("Proxima Centauri")
-        assert model["name"] == "Proxima Centauri"
+        assert model["code"] == "HIP 71683"
+        assert len(model["stars"]) == 3
         state = server.names("Proxima Centauri")
-        assert state["system"] == "HIP 70890"
+        assert state["system"] == "HIP 71683"
         assert state["names"]["Proxima Centauri"]["name"] == "Proxima Centauri"
         server.set_name("Proxima Centauri", {"body": "Proxima Centauri", "name": "Nearest Star"})
-        assert server.star_names()["names"]["HIP 70890"] == "Nearest Star"
+        assert server.names("HIP 71683")["names"]["Proxima Centauri"]["name"] == "Nearest Star"
     finally:
         _close(server)
 
@@ -355,9 +358,11 @@ def test_server_start_moves_legacy_names_to_body_keys(isolated_atlas):
     server = GalaxyServer(1, no_refresh=True)
     try:
         with serve.Atlas() as atlas:
-            assert atlas.given_names("HIP 70890") == {"star/A": ("Nearest Star", "user"),
-                                                      "known/Proxima Cen b": ("Ember", "user")}
+            assert not atlas.given_names("HIP 70890")
+            assert atlas.given_names("HIP 71683") == {"star/C": ("Nearest Star", "user"),
+                                                      "C/known/Proxima Cen b": ("Ember", "user")}
         assert server.names("Proxima Centauri")["names"]["Proxima Cen b"]["name"] == "Ember"
-        assert server.star_names()["names"]["HIP 70890"] == "Nearest Star"
+        assert server.system("HIP 70890", "known/Proxima Cen b")["requested_body"] == "Proxima Cen b"
+        assert server.names("HIP 71683")["names"]["Proxima Centauri"]["name"] == "Nearest Star"
     finally:
         _close(server)

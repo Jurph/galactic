@@ -6,6 +6,7 @@ import pytest
 
 from galactic.galaxy import MILKY_WAY
 from galactic.generate import AU_KM, M_EARTH, generate_system_for
+from galactic.real_multiples import real_families
 from galactic.realstars import (RealStarRow, galactic_lb, galactocentric_pc, merge, reconcile,
                                 reconcile_gaia_colour, share_companion_distances, temperature_of_bv)
 from galactic.stars import (
@@ -202,7 +203,9 @@ def test_catalog_stars_replace_the_procedural_solar_neighbourhood():
         for star in sector_stars(sector)
         if star.distance_pc(sun) <= 25
     ]
-    expected = [star for star in real_stars() if star.distance_pc(sun) <= 25]
+    families = real_families()
+    expected = [star for star in real_stars() if star.distance_pc(sun) <= 25
+                and (star.code not in families or families[star.code].primary.code == star.code)]
     assert len(actual) == len(expected) > 5_000
     assert all(isinstance(star, RealStar) for star in actual)
     assert {star.code for star in actual} == {star.code for star in expected}
@@ -226,11 +229,16 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
     assert known["Proxima Cen b"].radius_km == pytest.approx(1.02 * 6371)
     assert known["Proxima Cen b"].mass_kg >= 1.055 * M_EARTH
     assert "mass_kg (M sin i / sin i)" in known["Proxima Cen b"].estimated
-    assert system.primary.source == "catalog" and dict(system.primary.catalog_ids)["HIP"] == "70890"
+    assert [star.component for star in system.stars] == ["A", "B", "C"]
+    proxima_star = system.stars[2]
+    assert dict(proxima_star.catalog_ids)["HIP"] == "70890"
+    assert all(body.host == "C" and body.id == f"C/known/{body.name}" for body in known.values())
+    assert [(pair.label, pair.semi_major_axis_au) for pair in system.pairs] == [("(AB)C", 8700), ("AB", 23.30)]
     catalog = list(known.values())
-    fill_ins = [planet for planet in system.planets if planet.source == "procgen" and planet.belt is None]
+    fill_ins = [planet for planet in system.planets
+                if planet.source == "procgen" and planet.belt is None and planet.host == "C"]
     assert fill_ins == sorted(fill_ins, key=lambda planet: planet.heliocentric_distance_au)
-    fill_in_letters = [planet.name.removeprefix(f"{proxima.display_name} ") for planet in fill_ins]
+    fill_in_letters = [planet.name.rsplit(" ", 1)[-1] for planet in fill_ins]
     assert all(len(letter) == 1 and letter.islower() for letter in fill_in_letters)
     assert set(fill_in_letters).isdisjoint({"b", "d"})
     assert len({planet.name for planet in system.planets}) == len(system.planets)
@@ -238,7 +246,7 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
         for planet in catalog:
             mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
             mutual_hill = mean_axis * (
-                (fill_in.mass_kg + planet.mass_kg) / (3 * system.primary.mass_kg)
+                (fill_in.mass_kg + planet.mass_kg) / (3 * proxima_star.mass_kg)
             ) ** (1 / 3)
             assert abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) >= 10 * mutual_hill
 
@@ -247,17 +255,30 @@ def test_real_star_fill_ins_use_the_normal_planet_names():
     gj_820 = star_by_key("HIP 104214")
     assert isinstance(gj_820, RealStar) and not gj_820.known_planets
     system = generate_system_for(gj_820)
-    fill_ins = [planet for planet in system.planets if planet.source == "procgen" and planet.belt is None]
-    assert [planet.name for planet in fill_ins] == [
-        f"{gj_820.display_name} {letter}" for letter in "bcdefghijklmnopqrstuvwxyz"[:len(fill_ins)]
-    ]
+    for star in system.stars:
+        fill_ins = [planet for planet in system.planets
+                    if planet.source == "procgen" and planet.belt is None and planet.host == star.component]
+        assert [planet.name.rsplit(" ", 1)[-1] for planet in fill_ins] == list(
+            "bcdefghijklmnopqrstuvwxyz"[:len(fill_ins)])
 
 
 def test_binary_components_that_share_a_catalog_name_get_their_component_letters():
     first, second = star_by_key("HIP 104214"), star_by_key("HIP 104217")
     assert (first.display_name, second.display_name) == ("GJ 820 A", "GJ 820 B")
-    assert (generate_system_for(first).name, generate_system_for(second).name) == ("GJ 820 A", "GJ 820 B")
+    system = generate_system_for(first)
+    assert system == generate_system_for(second)
+    assert [star.name for star in system.stars] == ["GJ 820 A", "GJ 820 B"]
+    assert system.pairs[0].source == "projected CNS5 separation"
     assert star_by_key("GJ 820 B") == second
+
+
+def test_ltt1445_planets_stay_with_their_observed_host():
+    record = star_by_key("HIP 14101")
+    system = generate_system_for(record)
+    assert len(system.stars) == 3
+    planets = {planet.name: planet for planet in system.planets if planet.source == "catalog"}
+    assert set(planets) == {planet.name for planet in record.known_planets}
+    assert planets and all(planet.host == "A" for planet in planets.values())
 
 
 def test_catalog_giants_and_white_dwarfs_keep_unusual_stellar_properties():

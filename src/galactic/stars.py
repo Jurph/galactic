@@ -233,6 +233,8 @@ class RealStar(StarRecord):
     estimated: tuple[str, ...]
     known_planets: tuple[KnownPlanet, ...]
     system_stars: int
+    component: str
+    system: str
     giant: bool
     white_dwarf: bool
 
@@ -487,7 +489,8 @@ def real_stars(spec: GalaxySpec = MILKY_WAY) -> tuple[RealStar, ...]:
             temperature_k_value=temperature, radius_solar_value=radius,
             luminosity_solar_value=luminosity, spectral_type=row["spectral_type"], catalog_ids=ids,
             provenance=provenance, estimated=estimated, known_planets=planets.get(code, ()),
-            system_stars=_integer(row["system_stars"]) or 1, giant=giant, white_dwarf=white_dwarf,
+            system_stars=_integer(row["system_stars"]) or 1, component=row["component"], system=row["system"],
+            giant=giant, white_dwarf=white_dwarf,
         ))
     return tuple(result)
 
@@ -595,7 +598,12 @@ def sector_stars(
     sector: tuple[int, int, int], spec: GalaxySpec = MILKY_WAY,
 ) -> tuple[StarLike, ...]:
     """Real and procedural stars in one sector, deterministic and density-corrected."""
-    return _sector_layout(sector, spec)[0]
+    from .real_multiples import real_families
+
+    candidates = _sector_layout(sector, spec)[0]
+    families = real_families(spec)
+    return tuple(star for star in candidates
+                 if (family := families.get(star.code)) is None or family.primary.code == star.code)
 
 
 def _nearest_real_star(record: StarRecord, spec: GalaxySpec) -> RealStar:

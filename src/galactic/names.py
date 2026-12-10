@@ -205,6 +205,12 @@ def migrate_names(atlas, payloads: dict[str, dict | None]) -> None:
     atlas.db.commit()
 
 
+def component_key(component: str, key: str) -> str:
+    if key == PRIMARY_STAR_KEY:
+        return f"star/{component}"
+    return key if component == "A" else f"{component}/{key}"
+
+
 def move_names(atlas, from_code: str, to_code: str, mapping: dict[str, str]) -> None:
     """Move the given names of `from_code` to `to_code`, re-keyed by `mapping` (old key -> new key; keys
     it lacks keep theirs). A name whose new key is already named in `to_code` stays an orphan of

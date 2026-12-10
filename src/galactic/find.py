@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .atlas import PRESETS, Atlas, Match, find
 from .export import to_js
-from .generate import generate_system_for
+from .real_multiples import real_families
 from .stars import ReplacedStar, StarLike, star_by_key
 
 LY_PER_PC = 3.26156
@@ -27,7 +27,10 @@ LY_PER_PC = 3.26156
 
 def star_by_code(code: str) -> StarLike:
     try:
-        return star_by_key(code)
+        record = star_by_key(code)
+        if (family := real_families().get(record.code)) is not None and record.code != family.primary.code:
+            raise ReplacedStar(record.code, family.primary)
+        return record
     except (ValueError, IndexError) as error:
         raise SystemExit(str(error)) from error
 

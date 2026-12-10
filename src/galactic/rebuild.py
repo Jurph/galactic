@@ -42,6 +42,8 @@ def _records(path: Path):
 def rebuild(path: Path, workers: int | None = None, all_systems: bool = False, vacuum: bool = False) -> tuple[int, int]:
     """Refresh stale rows in place, preserving the discovered code set."""
     path = Path(path)
+    with Atlas(path) as atlas:
+        atlas.merge_catalogue_aliases()
     records, replacements, retired = _records(path)
     with Atlas(path) as atlas:
         for code, replacement in replacements:

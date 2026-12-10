@@ -8,6 +8,7 @@
 |---|---|---|
 | Akeson et al., “Precision Millimeter Astrometry of the α Centauri AB System”, AJ 162, 14 (2021) | [10.3847/1538-3881/abfaff](https://doi.org/10.3847/1538-3881/abfaff) | α Cen A/B orbit, masses, radii, luminosities |
 | Kervella et al., “The radii and limb darkenings of α Centauri A and B”, A&A 597, A137 (2017) | [10.1051/0004-6361/201629505](https://doi.org/10.1051/0004-6361/201629505) | α Cen A/B spectral types (the radii used come from Akeson et al.); not a Proxima orbit solution |
+| Kervella, Thévenin & Lovis, “Proxima’s orbit around α Centauri”, A&A 598, L7 (2017) | [10.1051/0004-6361/201629930](https://doi.org/10.1051/0004-6361/201629930) | Proxima orbit about the α Cen A/B barycentre |
 | Winters et al., “Three Red Suns in the Sky”, AJ 158, 152 (2019) | [10.3847/1538-3881/ab364d](https://doi.org/10.3847/1538-3881/ab364d) | LTT 1445 A/B/C masses, radii, BC preliminary orbit |
 | Torres et al., “Capella Revisited”, ApJ 807, 26 (2015) | [10.1088/0004-637x/807/1/26](https://doi.org/10.1088/0004-637x/807/1/26) | Capella Aa/Ab masses, radii, temperatures, luminosities and orbit |
 | Torres et al., “The Orbits and Dynamical Masses of the Castor System”, ApJ 941, 8 (2022) | [10.3847/1538-4357/ac9d8d](https://doi.org/10.3847/1538-4357/ac9d8d) | Castor Aa/Ab, Ba/Bb masses and inner/outer orbits; Castor C wide-orbit estimate |
@@ -51,6 +52,7 @@ A filled field means at least one quoted line in `real-star-components.csv`; `M/
 | Pair | P | a (AU) | a (arcsec) | e | i |
 |---|---:|---:|---:|---:|---:|
 | α Cen A-B | yes | derived | yes | yes | yes |
+| Proxima about α Cen AB | yes | yes | no | yes | yes |
 | LTT 1445 B-C | yes | no | yes | yes | yes |
 | LTT 1445 A-BC | rough estimate only | no | no | no | no |
 | Capella Aa-Ab | derived | yes | derived | yes | yes |
@@ -70,4 +72,5 @@ Blank component fields mean that no accessible source fetched in this pass suppl
 
 Two known cross-match hazards are recorded explicitly. (1) GJ 667’s planet host is component C, while the real-stars row is the A+B pair; the components CSV therefore includes A, B, and C and does not copy C’s 0.33-M_sun planet-host value onto A or B. (2) CNS5 has extra Capella-system Gaia rows labelled A and B in addition to HIP 24608’s Aa+Ab row. Their H/L identification requires a Gaia-position/source-ID cross-match and is not asserted here; no unsourced H/L numbers are added.
 
-The α Cen AB orbit is not Proxima’s orbit. The `AB-C` row is left blank rather than mislabelling the A-B orbit as the Proxima orbit.
+Proxima’s orbit uses Kervella, Thévenin & Lovis, Table 3: semi-major axis 8.7 kau, eccentricity 0.50,
+period 547 ka and inclination 107.6°. The A–B orbit uses Akeson et al., Table 8.

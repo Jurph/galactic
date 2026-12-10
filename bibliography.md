@@ -435,3 +435,20 @@ otherwise title and venue.
 - **[152] Jones, J., White, R. J., Boyajian, T., et al. (2015).** The Ages of A-Stars. I. Interferometric
   Observations and Age Estimates for Stars in the Ursa Major Moving Group. *ApJ* 813, 58.
   [DOI](https://doi.org/10.1088/0004-637X/813/1/58). Used in: `data/real-star-ages.csv` (Mizar).
+
+## Stellar multiplicity
+
+- **[153] Raghavan, D., McAlister, H. A., Henry, T. J., et al. (2010).** A Survey of Stellar Families:
+  Multiplicity of Solar-type Stars. *ApJS* 190, 1. [DOI](https://doi.org/10.1088/0067-0049/190/1/1).
+  Used in: `multiplicity.py` (solar-type multiplicity and period draws).
+- **[154] Winters, J. G., Henry, T. J., Jao, W.-C., et al. (2019).** The Solar Neighborhood. XLV. The
+  Stellar Multiplicity Rate of M Dwarfs Within 25 pc. *AJ* 157, 216.
+  [DOI](https://doi.org/10.3847/1538-3881/ab05dc). Used in: `multiplicity.py` (M-dwarf multiplicity
+  and companion separation).
+- **[155] Moe, M. & Kratter, K. M. (2021).** Impact of binary stars on planet statistics – I. Planet
+  occurrence rates and trends with stellar mass. *MNRAS* 507, 3593.
+  [DOI](https://doi.org/10.1093/mnras/stab2328). Used in: `stellar.py` (suppression of circumstellar
+  planet formation in close pairs).
+- **[156] Kervella, P., Thévenin, F. & Lovis, C. (2017).** Proxima’s orbit around α Centauri. *A&A* 598,
+  L7. [DOI](https://doi.org/10.1051/0004-6361/201629930). Used in: `data/real-star-orbits.csv`
+  (Proxima about the α Centauri A/B barycentre).

@@ -33,11 +33,13 @@ from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_sat
 from .model import (
     BELT_TYPE, Atmosphere, Belt, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem,
 )
+from .multiplicity import draw_environment
 from .orbits import (
     AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin,
     orbital_period_days, planetshine_ratio, rayleigh,
     subsolar_latitude_deg, terminator_width_deg,
 )
+from .real_multiples import real_families
 from .procgen import SeededRandom
 from .stars import (
     R_SUN_KM, KnownPlanet, RealStar, StarLike, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature,
@@ -298,6 +300,7 @@ def assemble(
         terminator_width_deg=terminator_width_deg(star_diameter, atmosphere, radius_km),
         planetshine_ratio=planetshine_ratio(parent.albedo, parent.radius_km, orbit.semi_major_axis_km) if parent else 0.0,
         subsolar_latitude_deg=subsolar_latitude_deg(spin.axial_tilt_deg, spin.pole_longitude_deg, heliocentric_longitude_deg),
+        sources=light.sources if len(light.sources) > 1 else (),
     )
     return Body(
         id=body_id, name=name, kind=kind, type_code=type_code, source=source, host=host.label,
@@ -400,12 +403,19 @@ def generate_planet(
                              atmosphere, composition, equilibrium_temperature_k=first_teq)
 
     albedo = inputs.pick("albedo", draw_albedo)
+
+    def draw_eccentricity() -> float:
+        eccentricity = (_system_eccentricity(rng, host.star, radius, period, distance_au, rv=mass_prior_kg is not None)
+                        if system_eccentricity and not inputs.is_catalog else rayleigh(rng, 0.05, 0.6))
+        if not inputs.is_catalog and len(light.sources) > 1:
+            # Keep the full excursion within the host's conservative window.
+            return min(eccentricity, 1 - host.inner_au / distance_au, host.outer_au / distance_au - 1)
+        return eccentricity
+
     orbit = Orbit(
         semi_major_axis_km=distance_au * AU_KM,
         period_days=inputs.pick("orbital_period_days", lambda: period),
-        eccentricity=inputs.pick("eccentricity", lambda: _system_eccentricity(
-            rng, host.star, radius, period, distance_au, rv=mass_prior_kg is not None)
-            if system_eccentricity and not inputs.is_catalog else rayleigh(rng, 0.05, 0.6)),
+        eccentricity=inputs.pick("eccentricity", draw_eccentricity),
         inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 2))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
         # Orientation is free; the eccentricity fits do not provide an apsidal model.
@@ -815,7 +825,7 @@ def _known_inputs(record: RealStar, planet: KnownPlanet, host: Host) -> _KnownIn
 
 def _known_planet(
     record: RealStar, planet: KnownPlanet, host: Host, galaxy: GalacticSetting, *, with_moons: bool = True,
-    belt_supply: BeltSupply | None = None,
+    belt_supply: BeltSupply | None = None, id_prefix: str = "",
 ) -> Body:
     inputs = _known_inputs(record, planet, host)
     known = {
@@ -826,7 +836,7 @@ def _known_planet(
         "eccentricity": planet.eccentricity,
     }
     body = generate_planet(
-        inputs.rng, host, inputs.distance_au, planet.name, body_id=f"known/{planet.name}",
+        inputs.rng, host, inputs.distance_au, planet.name, body_id=f"{id_prefix}known/{planet.name}",
         age_years=record.age_gyr * 1e9, known=known,
         with_moons=with_moons, stellar_density=galaxy.stellar_density,
         metallicity_dex=record.metallicity_dex, belt_supply=belt_supply,
@@ -854,23 +864,25 @@ def _rename_generated_planet(planet: Body, name: str) -> Body:
     return replace(planet, name=name, moons=moons)
 
 
-def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
-    setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
-    star = record.star()
-    host = Host.single(star)
+def _real_host_bodies(record: RealStar, host: Host, setting: GalacticSetting, prefix: str, id_prefix: str,
+                      stream: str) -> list[Body]:
     age_years = record.age_gyr * 1e9
-    slots = _plan_orbits(record.seed, record.code, host)
+    slots = _plan_orbits(record.seed, stream, host)
+    if host.occurrence < 1:
+        survives = SeededRandom(record.seed, f"{stream}/occurrence")
+        slots = [slot for slot in slots if survives.uniform(0, 1) < host.occurrence]
     # The belts follow the known planets and every generated slot; a fill-in later dropped for crowding a
     # known planet sits next to that planet, so the giant-and-gap test barely changes.
     architecture = [(k.distance_au, k.type_code) for k in (_known_inputs(record, p, host) for p in record.known_planets)]
-    architecture += [(slot.distance_au, _slot_type(record.seed, record.code, slot, host, record.metallicity_dex))
+    architecture += [(slot.distance_au, _slot_type(record.seed, stream, slot, host, record.metallicity_dex))
                      for slot in slots]
-    belts = plan_belts(SeededRandom(record.seed, f"{record.code}/belts"), host, architecture)
+    belts = plan_belts(SeededRandom(record.seed, f"{stream}/belts"), host, architecture)
     supply = BeltSupply.of(belts)
-    generated = _build_planets(record.seed, record.code, host, slots, prefix=record.display_name, id_prefix="",
+    generated = _build_planets(record.seed, stream, host, slots, prefix=prefix, id_prefix=id_prefix,
                                age_years=age_years, galaxy=setting, metallicity_dex=record.metallicity_dex,
                                supply=supply)
-    known = [_known_planet(record, planet, host, setting, belt_supply=supply) for planet in record.known_planets]
+    known = [_known_planet(record, planet, host, setting, belt_supply=supply, id_prefix=id_prefix)
+             for planet in record.known_planets]
     fill_ins = sorted((
         planet for planet in generated
         if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > host.inner_au
@@ -878,16 +890,52 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     ), key=lambda planet: planet.heliocentric_distance_au)
     known_letters = {planet.name.rpartition(" ")[2] for planet in known}
     available_letters = (letter for letter in PLANET_LETTERS if letter not in known_letters)
-    fill_ins = [_rename_generated_planet(planet, f"{record.display_name} {next(available_letters)}")
+    fill_ins = [_rename_generated_planet(planet, f"{prefix} {next(available_letters)}")
                 for planet in fill_ins]
     planets = [*known, *fill_ins]
-    prefix = record.display_name
     planets += belt_bodies(belts, planets, {"inner": f"{prefix} Inner Belt", "outer": f"{prefix} Outer Belt"},
-                           seed=record.seed, name=record.code, host=host, age_years=age_years,
-                           stellar_density=setting.stellar_density, supply=supply)
-    return StarSystem(name=record.display_name, seed=record.seed, age_years=age_years, stars=(star,),
-                      planets=tuple(sorted(planets, key=lambda body: body.heliocentric_distance_au)),
-                      galaxy=setting, metallicity_dex=record.metallicity_dex)
+                           seed=record.seed, name=stream, host=host, age_years=age_years,
+                           stellar_density=setting.stellar_density, supply=supply, id_prefix=id_prefix)
+    return sorted(planets, key=lambda body: body.heliocentric_distance_au)
+
+
+def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY, *, legacy: bool = False) -> StarSystem:
+    family = None if legacy else real_families(spec).get(record.code)
+    if family is not None:
+        record = family.primary
+    setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
+    age_years = record.age_gyr * 1e9
+    if family is None:
+        star = record.star()
+        planets = _real_host_bodies(record, Host.single(star), setting, record.display_name, "", record.code)
+        return StarSystem(name=record.display_name, seed=record.seed, age_years=age_years, stars=(star,),
+                          planets=tuple(planets), galaxy=setting, metallicity_dex=record.metallicity_dex)
+
+    env = family.environment
+    by_host = {family.assignments[member.code]: member for member in family.records}
+    planets: list[Body] = []
+    for host in env.hosts:
+        stream, prefix, id_prefix = _host_streams(record.code, record.display_name, env, host)
+        if len(host.stars) == 1:
+            prefix = host.star.name
+        member = by_host.get(host.label)
+        if member is None:
+            planets += _host_bodies(record.seed, stream, host, prefix=prefix, id_prefix=id_prefix,
+                                    age_years=age_years, galaxy=setting, metallicity_dex=record.metallicity_dex)
+        else:
+            # Use former standalone streams for attached components: slot keys retain their meaning.
+            planets += _real_host_bodies(member, host, setting, prefix, id_prefix, member.code)
+    # Published planets survive even if the fit leaves their component no stable window.
+    present = {planet.name for planet in planets if planet.source == "catalog"}
+    for star in env.stars:
+        member = by_host.get(star.component)
+        if member is not None:
+            prefix = "" if star.component == "A" else f"{star.component}/"
+            planets.extend(_known_planet(member, planet, Host.single(star), setting, id_prefix=prefix)
+                           for planet in member.known_planets if planet.name not in present)
+    return StarSystem(name=record.display_name, seed=record.seed, age_years=age_years, stars=env.stars,
+                      planets=tuple(planets), galaxy=setting, metallicity_dex=record.metallicity_dex,
+                      pairs=env.pairs)
 
 
 def generate_system_for(record: StarLike, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
@@ -897,6 +945,6 @@ def generate_system_for(record: StarLike, spec: GalaxySpec = MILKY_WAY) -> StarS
     if record.remnant:
         raise ValueError(f"{record.code} has left the main sequence; remnant systems are not modelled yet")
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
-    return generate_system_around(record.seed, record.code, StellarEnvironment.single(record.star()),
+    return generate_system_around(record.seed, record.code, draw_environment(record.seed, record.code, record.star()),
                                   age_years=record.age_gyr * 1e9,
                                   galaxy=setting, metallicity_dex=record.metallicity_dex)

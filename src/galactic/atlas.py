@@ -27,8 +27,10 @@ from pathlib import Path
 from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
 from .model import BELT_TYPES, Body, StarSystem
+from . import names as naming
 from .names import PRIMARY_STAR_KEY
 from .population import GRID_DIR, GRID_FILES
+from .real_multiples import real_families
 from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -193,9 +195,11 @@ def model_inputs() -> list[Path]:
     catalog tables."""
     package = Path(__file__).parent
     code = ("generate.py", "procgen.py", "atmospheres.py", "belts.py", "bombardment.py", "climate.py",
-            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py")
+            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "stellar.py", "surface.py",
+            "multiplicity.py", "real_multiples.py", "population.py")
     return ([package / name for name in code] + [GRID_DIR / name for name in GRID_FILES]
-            + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv")])
+            + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv",
+                                             "real-star-components.csv", "real-star-orbits.csv")])
 
 
 def model_version() -> str:
@@ -264,6 +268,24 @@ class Atlas:
     def replacement(self, code: str) -> str | None:
         row = self.db.execute("SELECT replaced_by FROM systems WHERE code = ?", (code,)).fetchone()
         return row[0] if row else None
+
+    def merge_catalogue_aliases(self) -> None:
+        """Move names from standalone components, then retire their atlas rows."""
+        if naming.legacy_codes(self):
+            return  # the server converts generated names to stable keys before merging
+        families = real_families(self.spec)
+        codes = self.db.execute(
+            "SELECT code FROM systems WHERE replaced_by IS NULL UNION SELECT system_code FROM names"
+        ).fetchall()
+        for (code,) in codes:
+            family = families.get(code)
+            if family is None or code == family.primary.code:
+                continue
+            component = family.assignments[code]
+            mapping = {key: naming.component_key(component, key) for key in self.given_names(code)}
+            naming.move_names(self, code, family.primary.code, mapping)
+            self.mark_replaced(code, family.primary.code)
+        self.db.commit()
 
     def mark_replaced(self, code: str, replacement: str) -> None:
         """Retire a generated atlas row while retaining its code and user-given names."""
