@@ -149,16 +149,9 @@ and the late bombardment streams scale with them. Open items:
 
 ## Binary and multiple stars
 
-solar's data model allowed binary stars; the catalog loader splits a multi-star system into one
-system per star, and procgen never makes binaries. To work out:
-- Architecture: close binaries (planets circle both stars around the shared barycenter, like
-  Kepler-16) versus wide ones (each star keeps its own planets, the companion a distant perturber).
-  Where is the stability boundary (Holman & Wiegert 1999: circumbinary orbits beyond ~2–4× the
-  binary separation; S-type orbits inside ~0.2–0.5× it)?
-- Light: two light sources with their own colors, so two terminators, double shadows, and climate
-  from summed insolation.
-- Bombardment and history: a companion stirs the reservoir and truncates the disk.
-- System view: the barycenter at the origin, stars orbiting it; the camera centers there.
+The catalog loader still splits a multi-star system into one system per star, and procgen never makes
+binaries. The design, the order of work and the open questions are in [BINARY-STARS.md](BINARY-STARS.md)
+(proposed); the science is in `docs/research/sources-binary-stars.md`.
 
 ## System Browser (`prototypes/system-browser.html`)
 
