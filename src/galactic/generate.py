@@ -251,7 +251,7 @@ def vagrant_target(
 
 
 def assemble(
-    *, rng: SeededRandom, name: str, kind: str, type_code: str, source: str, star: Star, parent: Body | None,
+    *, rng: SeededRandom, body_id: str, name: str, kind: str, type_code: str, source: str, star: Star, parent: Body | None,
     mass_kg: float, radius_km: float, density_kg_m3: float, albedo: float, composition: Composition,
     atmosphere: Atmosphere, orbit: Orbit, heliocentric_distance_au: float, heliocentric_longitude_deg: float,
     spin: Spin, age_years: float, estimated: tuple[str, ...] = (), stellar_density: float = 1.0,
@@ -307,7 +307,7 @@ def assemble(
         subsolar_latitude_deg=subsolar_latitude_deg(spin.axial_tilt_deg, spin.pole_longitude_deg, heliocentric_longitude_deg),
     )
     return Body(
-        name=name, kind=kind, type_code=type_code, source=source, star=star.name,
+        id=body_id, name=name, kind=kind, type_code=type_code, source=source, star=star.name,
         parent=parent.name if parent else None, mass_kg=mass_kg, radius_km=radius_km,
         density_kg_m3=density_kg_m3, albedo=albedo, equilibrium_temperature_k=teq,
         surface_gravity_m_s2=gravity, escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass_kg, radius_km),
@@ -351,7 +351,7 @@ def _draw_type(
 
 
 def generate_planet(
-    rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float,
+    rng: SeededRandom, star: Star, distance_au: float, name: str, *, body_id: str, age_years: float,
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
     mass_prior_kg: float | None = None, system_eccentricity: bool = False, belt_supply: BeltSupply | None = None,
@@ -441,7 +441,8 @@ def generate_planet(
     spin = inputs.spin(initial_spin, budget.evolve(spin, age_years - last_spin_change,
                                                   resonance_rng=resonance_rng), budget)
     planet = assemble(
-        rng=rng, name=name, kind="planet", type_code=ptype, source="catalog" if inputs.is_catalog else "procgen",
+        rng=rng, body_id=body_id, name=name, kind="planet", type_code=ptype,
+        source="catalog" if inputs.is_catalog else "procgen",
         star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
@@ -480,7 +481,7 @@ def moon_raw_composition(rng: SeededRandom, variety: str) -> dict[str, Any]:
 
 
 def generate_moon(
-    rng: SeededRandom, planet: Body, star: Star, semi_major_axis_km: float, name: str, *,
+    rng: SeededRandom, planet: Body, star: Star, semi_major_axis_km: float, name: str, *, body_id: str,
     age_years: float, mass_kg: float | None = None, variety: str | None = None, origin: str = "native",
     inclination_deg: float | None = None, known: dict[str, Any] | None = None, stellar_density: float = 1.0,
     tidal_melt_myr: float | None = None, formation_myr: float = 0.0, belt_supply: BeltSupply | None = None,
@@ -519,7 +520,8 @@ def generate_moon(
     spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years - formation_myr * 1e6,
                                                   resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     moon = assemble(
-        rng=rng, name=name, kind="moon", type_code=variety, source="catalog" if inputs.is_catalog else "procgen",
+        rng=rng, body_id=body_id, name=name, kind="moon", type_code=variety,
+        source="catalog" if inputs.is_catalog else "procgen",
         star=star, parent=planet, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=planet.orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
@@ -530,7 +532,8 @@ def generate_moon(
 
 
 def generate_dwarf_planet(
-    rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float, known: dict[str, Any],
+    rng: SeededRandom, star: Star, distance_au: float, name: str, *, body_id: str, age_years: float,
+    known: dict[str, Any],
     stellar_density: float = 1.0, belt_supply: BeltSupply | None = None,
 ) -> Body:
     """A dwarf planet (Pluto, Ceres): a small body circling the star, built like a moon (its composition
@@ -562,7 +565,7 @@ def generate_dwarf_planet(
     spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years,
                                                   resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     return assemble(
-        rng=rng, name=name, kind="planet", type_code="DW", source="catalog", star=star, parent=None,
+        rng=rng, body_id=body_id, name=name, kind="planet", type_code="DW", source="catalog", star=star, parent=None,
         mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo, composition=composition,
         atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
@@ -578,7 +581,8 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
         moon_rng = SeededRandom(rng.randint(0, 2**31 - 1), f"{planet.name}/moon{index}")
         moons.append(generate_moon(
             moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
-            f"{planet.name} {ROMAN[index]}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
+            f"{planet.name} {ROMAN[index]}", body_id=f"{planet.id}/m{index}", age_years=age_years,
+            mass_kg=spec.mass_kg, variety=spec.variety,
             stellar_density=stellar_density, origin=spec.origin, inclination_deg=spec.inclination_deg,
             tidal_melt_myr=spec.tidal_melt_myr, formation_myr=spec.formation_myr, belt_supply=belt_supply))
     return tuple(moons)
@@ -678,7 +682,7 @@ def _build_planets(
     galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply,
 ) -> list[Body]:
     return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), star, slot.distance_au,
-                            f"{prefix} {PLANET_LETTERS[slot.index]}", age_years=age_years,
+                            f"{prefix} {PLANET_LETTERS[slot.index]}", body_id=f"p{slot.index}", age_years=age_years,
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
                             system_eccentricity=slot.system_eccentricity, belt_supply=supply)
@@ -698,13 +702,15 @@ def belt_bodies(
 ) -> list[Body]:
     """Representative bodies for the belts (`names` by origin) and for recent giant-impact debris rings.
     The views draw belts as scattered dust and boulders; the body carries the belt's total mass."""
-    def body(stream: str, belt: Belt, body_name: str) -> Body:
+    def body(stream: str, belt: Belt, body_name: str, body_id: str) -> Body:
         made = generate_planet(SeededRandom(seed, f"{name}/belt/{stream}"), star, (belt.inner_au + belt.outer_au) / 2,
-                               body_name, age_years=age_years, planet_type="AB", mass_prior_kg=belt.mass_kg,
-                               with_moons=False, stellar_density=stellar_density, belt_supply=supply)
+                               body_name, body_id=body_id, age_years=age_years, planet_type="AB",
+                               mass_prior_kg=belt.mass_kg, with_moons=False, stellar_density=stellar_density,
+                               belt_supply=supply)
         return replace(made, type_code=BELT_TYPE[belt.origin], belt=belt, history=(), source=source)
-    bodies = [body(belt.origin, belt, names[belt.origin]) for belt in belts]
-    bodies += [body(planet.name, ring, f"{planet.name} Debris Ring") for planet, ring in impact_debris(planets, age_years / 1e6)]
+    bodies = [body(belt.origin, belt, names[belt.origin], f"belt/{belt.origin}") for belt in belts]
+    bodies += [body(planet.name, ring, f"{planet.name} Debris Ring", f"{planet.id}/debris")
+               for planet, ring in impact_debris(planets, age_years / 1e6)]
     return bodies
 
 
@@ -796,7 +802,8 @@ def _known_planet(
         "eccentricity": planet.eccentricity,
     }
     body = generate_planet(
-        inputs.rng, star, inputs.distance_au, planet.name, age_years=record.age_gyr * 1e9, known=known,
+        inputs.rng, star, inputs.distance_au, planet.name, body_id=f"known/{planet.name}",
+        age_years=record.age_gyr * 1e9, known=known,
         with_moons=with_moons, stellar_density=galaxy.stellar_density,
         metallicity_dex=record.metallicity_dex, belt_supply=belt_supply,
     )

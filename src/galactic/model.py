@@ -254,6 +254,7 @@ class Belt:
 
 @dataclass(frozen=True, slots=True)
 class Body:
+    id: str  # stable within its star system across regeneration and renaming: "p3", "known/<name>", "belt/outer", "<planet id>/m0"
     name: str
     kind: BodyKind
     type_code: str  # planets: SI TE SE CT IG GG; belts: AB (inner) KB (outer) DR (impact debris); moons: R I O T M (metallic)

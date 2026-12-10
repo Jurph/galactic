@@ -215,7 +215,7 @@ def _median_moon_spacing(planet: Body) -> tuple[float, float] | None:
 def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_book: bool) -> Result:
     prior = None if closed_book else catalog_planet_classes()[real.name]
     def draw(rng: SeededRandom) -> Body:
-        return generate_planet(rng, star, real.heliocentric_distance_au, real.name, age_years=age_years,
+        return generate_planet(rng, star, real.heliocentric_distance_au, real.name, body_id=real.id, age_years=age_years,
                                planet_type=prior)
     def extra(real: Body, bodies: list[Body]) -> list[Grade]:
         textbook = TEXTBOOK_MOON_SYSTEMS[real.name]
@@ -268,7 +268,7 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
                                equilibrium_temperature_k=parent.equilibrium_temperature_k, events=events)
         spec = min(plan.moons, key=lambda m: abs(math.log(m.semi_major_axis_planet_radii / target)), default=None)
         known = None if closed_book else {"type_code": real.type_code}
-        return generate_moon(rng, parent, star, real.orbit.semi_major_axis_km, real.name, age_years=age_years,
+        return generate_moon(rng, parent, star, real.orbit.semi_major_axis_km, real.name, body_id=real.id, age_years=age_years,
                              mass_kg=spec.mass_kg if spec else None, variety=spec.variety if spec else None,
                              origin=spec.origin if spec else "unknown",
                              inclination_deg=spec.inclination_deg if spec else None, known=known,

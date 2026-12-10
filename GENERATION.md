@@ -50,6 +50,17 @@ seed terrain noise from it.
 and the two committed real-star/exoplanet CSVs. A row whose version differs from the running code is
 regenerated on request (`serve.py`) or by `rebuild.py`; see the README.
 
+0.4 **Body identifiers.** Every body carries an `id`, unique within its star system and independent of its
+display name, taken from where the body came from: `p<slot>` for a generated planet (a real star's fill-in
+keeps its slot when it is relettered), `known/<catalogue name>` for a known exoplanet, `belt/inner` and
+`belt/outer`, `<planet id>/debris` for an impact debris ring, `<planet id>/m<index>` for a moon, and the
+catalogue name for Sol's bodies.
+
+0.5 **Golden systems.** `tests/test_golden.py` regenerates seventeen single-star systems (Sol, procedural
+stars of each class, real stars with known planets, white dwarfs, a brown dwarf and a giant) and compares
+them with recorded payloads: names, types, counts and every stream outcome exactly, floats to 10⁻⁹.
+Refactors keep it green; a deliberate physics change re-records it.
+
 ## 1. The galaxy (`galaxy.py`)
 
 1.1 **Galaxy specification.** `GalaxySpec` holds the parameters; `MILKY_WAY` sets:

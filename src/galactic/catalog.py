@@ -195,9 +195,9 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                 teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                         _float(planet_node, "albedo") or 0.3)
                 known = _known_body(planet_node, rng, is_moon=False, temperature_k=teq) | _orbit_elements(name)
-                planet = generate_planet(rng, star, distance, name, age_years=age, known=known, with_moons=False,
-                                         stellar_density=density, history=CATALOG_HISTORY.get(name, ()),
-                                         belt_supply=supply)
+                planet = generate_planet(rng, star, distance, name, body_id=name, age_years=age, known=known,
+                                         with_moons=False, stellar_density=density,
+                                         history=CATALOG_HISTORY.get(name, ()), belt_supply=supply)
                 if _float(planet_node, "orbital_distance_au") is None:
                     planet = replace(planet, estimated=planet.estimated + ("orbital_distance_au",))
                 moons = []
@@ -207,7 +207,8 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                     semi_major_axis = _float(moon_node, "orbital_distance_km") or planet.radius_km * 10
                     moon_teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance,
                                                                  _float(moon_node, "albedo") or 0.3)
-                    moons.append(generate_moon(moon_rng, planet, star, semi_major_axis, moon_name, age_years=age,
+                    moons.append(generate_moon(moon_rng, planet, star, semi_major_axis, moon_name,
+                                               body_id=moon_name, age_years=age,
                                                stellar_density=density, tidal_melt_myr=CATALOG_TIDAL_MELT_MYR.get(moon_name),
                                                origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
                                                known=_known_body(moon_node, moon_rng, is_moon=True, temperature_k=moon_teq),
@@ -247,14 +248,15 @@ def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, densit
     known = _known_body(node, rng, is_moon=True, temperature_k=teq) | _orbit_elements(name)
     known["variety"] = known.pop("type_code")
     known.pop("tidal_lock")
-    dwarf = generate_dwarf_planet(rng, star, distance, name, age_years=age, known=known, stellar_density=density,
-                                  belt_supply=supply)
+    dwarf = generate_dwarf_planet(rng, star, distance, name, body_id=name, age_years=age, known=known,
+                                  stellar_density=density, belt_supply=supply)
     moons = []
     for moon_known in CATALOG_EXTRA_MOONS.get(name, ()):
         moon_name = moon_known["name"]
         moon_rng = SeededRandom(seed, f"catalog/{name}/{moon_name}")
         fields = {k: v for k, v in moon_known.items() if k not in ("name", "semi_major_axis_km")}
-        moons.append(generate_moon(moon_rng, dwarf, star, moon_known["semi_major_axis_km"], moon_name, age_years=age,
+        moons.append(generate_moon(moon_rng, dwarf, star, moon_known["semi_major_axis_km"], moon_name,
+                                   body_id=moon_name, age_years=age,
                                    stellar_density=density, origin=CATALOG_MOON_ORIGIN.get(moon_name, "unknown"),
                                    known=fields, belt_supply=supply))
     return replace(dwarf, moons=tuple(moons))

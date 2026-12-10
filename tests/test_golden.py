@@ -111,6 +111,13 @@ def test_single_star_systems_regenerate_unchanged(fixture: str):
     assert not changed, f"{fixture} changed:\n" + "\n".join(changed)
 
 
+@pytest.mark.parametrize("fixture", sorted(FIXTURES))
+def test_body_ids_are_unique_within_each_system(fixture: str):
+    bodies = [body for planet in FIXTURES[fixture]().planets for body in (planet, *planet.moons)]
+    ids = [body.id for body in bodies]
+    assert all(ids) and len(set(ids)) == len(ids), sorted(ids)
+
+
 def record() -> None:
     GOLDEN_DIR.mkdir(exist_ok=True)
     for fixture, build in sorted(FIXTURES.items()):
