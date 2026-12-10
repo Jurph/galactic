@@ -715,10 +715,11 @@ def belt_bodies(
 def _host_streams(name: str, label: str, environment: StellarEnvironment, host: Host) -> tuple[str, str, str]:
     """(stream root, body-name prefix, identifier prefix) for one host's bodies. A single star keeps the
     system's own streams, names and identifiers, so single-star systems never change; each host of several
-    stars draws from its own and carries its label (BINARY-STARS.md §3)."""
+    stars draws from its own and names its bodies with its label (BINARY-STARS.md §3). Identifiers carry
+    the label except around the primary, so a star that gains a companion keeps its bodies' keys."""
     if len(environment.stars) == 1:
         return name, label, ""
-    return f"{name}/host/{host.label}", f"{label} {host.label}", f"{host.label}/"
+    return f"{name}/host/{host.label}", f"{label} {host.label}", "" if host.label == "A" else f"{host.label}/"
 
 
 def _host_bodies(

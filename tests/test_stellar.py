@@ -92,7 +92,9 @@ def test_binary_bodies_stay_inside_their_hosts_windows():
     for body in system.planets:
         inner, outer = windows[body.host]
         assert inner < body.heliocentric_distance_au < outer, body.id
-        assert body.id.startswith(f"{body.host}/") and body.name.startswith(f"Twin {body.host} ")
+        prefix = "" if body.host == "A" else f"{body.host}/"
+        assert body.id.startswith(prefix) and body.id[len(prefix):].startswith(("p", "belt/")), body.id
+        assert body.name.startswith(f"Twin {body.host} ")
     assert len({body.id for body in system.planets}) == len(system.planets)
     assert generate_system_around(7, "Twin", env, age_years=4e9, galaxy=SETTING) == system
 
