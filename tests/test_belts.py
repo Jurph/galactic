@@ -14,6 +14,7 @@ from galactic.generate import PLANET_LETTERS, generate_system_around
 from galactic.model import Event
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
+from galactic.stellar import StellarEnvironment
 
 JUPITER = (5.2026, "GG")
 
@@ -58,7 +59,7 @@ def test_every_system_has_one_outer_belt_and_belts_take_no_planet_letters():
     star = main_sequence_star("Sol", 1.0)
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
     for seed in range(16):
-        system = generate_system_around(seed, "Survey", star, age_years=4e9, galaxy=setting)
+        system = generate_system_around(seed, "Survey", StellarEnvironment.single(star), age_years=4e9, galaxy=setting)
         assert [b.name for b in system.planets if b.type_code == "KB"] == ["Survey Outer Belt"]
         worlds = [b.name for b in system.planets if b.belt is None]
         assert sorted(worlds) == [f"Survey {letter}" for letter in PLANET_LETTERS[:len(worlds)]]

@@ -42,7 +42,7 @@ from .procgen import SeededRandom
 from .stars import (
     R_SUN_KM, KnownPlanet, RealStar, StarLike, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature,
 )
-from .stellar import M_SUN, Host, Light
+from .stellar import M_SUN, Host, Light, StellarEnvironment
 from .surface import (
     ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, resurfacing_rate, tidal_heating_relative_to_io,
 )
@@ -594,7 +594,7 @@ def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
     star = make_star(rng, f"{name} A", spectral_class)
     oldest = min(10.0, 0.95 * lifetime_gyr(star.mass_kg / M_SUN))
     age = rng.uniform(min(1.0, oldest / 2), oldest) * 1e9
-    return generate_system_around(seed, name, star, age_years=age, galaxy=setting)
+    return generate_system_around(seed, name, StellarEnvironment.single(star), age_years=age, galaxy=setting)
 
 
 def _inner_orbits(rng: SeededRandom, host: Host, count: int) -> list[float]:
@@ -673,11 +673,12 @@ def _slot_type(seed: int, name: str, slot: _Slot, host: Host, metallicity_dex: f
 
 
 def _build_planets(
-    seed: int, name: str, host: Host, slots: list[_Slot], *, prefix: str, age_years: float,
+    seed: int, name: str, host: Host, slots: list[_Slot], *, prefix: str, id_prefix: str, age_years: float,
     galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply,
 ) -> list[Body]:
     return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), host, slot.distance_au,
-                            f"{prefix} {PLANET_LETTERS[slot.index]}", body_id=f"p{slot.index}", age_years=age_years,
+                            f"{prefix} {PLANET_LETTERS[slot.index]}", body_id=f"{id_prefix}p{slot.index}",
+                            age_years=age_years,
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
                             system_eccentricity=slot.system_eccentricity, belt_supply=supply)
@@ -685,15 +686,17 @@ def _build_planets(
 
 
 def plan_belts(rng: SeededRandom, host: Host, planets: list[tuple[float, str]]) -> tuple[Belt, ...]:
-    """The belts a system keeps, from its planets' (semi-major axis in au, type code)."""
+    """The belts a system keeps, from its planets' (semi-major axis in au, type code); a belt the host's
+    stable window cannot hold is cleared by the companion."""
     inner = inner_belt(planets, host.luminosity_solar)
     outer = outer_belt(rng, host.luminosity_solar)
-    return (outer,) if inner is None else (inner, outer)
+    belts = (outer,) if inner is None else (inner, outer)
+    return tuple(belt for belt in belts if host.inner_au <= belt.inner_au and belt.outer_au <= host.outer_au)
 
 
 def belt_bodies(
     belts: tuple[Belt, ...], planets: list[Body], names: dict[str, str], *, seed: int, name: str, host: Host,
-    age_years: float, stellar_density: float, supply: BeltSupply, source: str = "procgen",
+    age_years: float, stellar_density: float, supply: BeltSupply, source: str = "procgen", id_prefix: str = "",
 ) -> list[Body]:
     """Representative bodies for the belts (`names` by origin) and for recent giant-impact debris rings.
     The views draw belts as scattered dust and boulders; the body carries the belt's total mass."""
@@ -703,29 +706,55 @@ def belt_bodies(
                                mass_prior_kg=belt.mass_kg, with_moons=False, stellar_density=stellar_density,
                                belt_supply=supply)
         return replace(made, type_code=BELT_TYPE[belt.origin], belt=belt, history=(), source=source)
-    bodies = [body(belt.origin, belt, names[belt.origin], f"belt/{belt.origin}") for belt in belts]
+    bodies = [body(belt.origin, belt, names[belt.origin], f"{id_prefix}belt/{belt.origin}") for belt in belts]
     bodies += [body(planet.name, ring, f"{planet.name} Debris Ring", f"{planet.id}/debris")
                for planet, ring in impact_debris(planets, age_years / 1e6)]
     return bodies
 
 
-def generate_system_around(
-    seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting, metallicity_dex: float = 0.0,
-) -> StarSystem:
-    """Place the orbits, keep the belts that architecture allows, then build every body against them."""
-    host = Host.single(star)
-    slots = _plan_orbits(seed, name, host)
-    belts = plan_belts(SeededRandom(seed, f"{name}/belts"), host,
-                       [(slot.distance_au, _slot_type(seed, name, slot, host, metallicity_dex)) for slot in slots])
+def _host_streams(name: str, label: str, environment: StellarEnvironment, host: Host) -> tuple[str, str, str]:
+    """(stream root, body-name prefix, identifier prefix) for one host's bodies. A single star keeps the
+    system's own streams, names and identifiers, so single-star systems never change; each host of several
+    stars draws from its own and carries its label (BINARY-STARS.md §3)."""
+    if len(environment.stars) == 1:
+        return name, label, ""
+    return f"{name}/host/{host.label}", f"{label} {host.label}", f"{host.label}/"
+
+
+def _host_bodies(
+    seed: int, stream: str, host: Host, *, prefix: str, id_prefix: str, age_years: float, galaxy: GalacticSetting,
+    metallicity_dex: float,
+) -> list[Body]:
+    """One host's planets and belts: place the orbits, keep the belts that architecture allows, then build
+    every body against them. A close companion suppresses planet formation, slot by slot (Moe & Kratter
+    2021); slots keep their indices, so the survivors' streams do not depend on it."""
+    slots = _plan_orbits(seed, stream, host)
+    if host.occurrence < 1:
+        survives = SeededRandom(seed, f"{stream}/occurrence")
+        slots = [slot for slot in slots if survives.uniform(0, 1) < host.occurrence]
+    belts = plan_belts(SeededRandom(seed, f"{stream}/belts"), host,
+                       [(slot.distance_au, _slot_type(seed, stream, slot, host, metallicity_dex)) for slot in slots])
     supply = BeltSupply.of(belts)
-    planets = _build_planets(seed, name, host, slots, prefix=name, age_years=age_years, galaxy=galaxy,
-                             metallicity_dex=metallicity_dex, supply=supply)
-    planets += belt_bodies(belts, planets, {"inner": f"{name} Inner Belt", "outer": f"{name} Outer Belt"},
-                           seed=seed, name=name, host=host, age_years=age_years,
-                           stellar_density=galaxy.stellar_density, supply=supply)
-    return StarSystem(name=name, seed=seed, age_years=age_years, stars=(star,),
-                      planets=tuple(sorted(planets, key=lambda body: body.heliocentric_distance_au)),
-                      galaxy=galaxy, metallicity_dex=metallicity_dex)
+    planets = _build_planets(seed, stream, host, slots, prefix=prefix, id_prefix=id_prefix, age_years=age_years,
+                             galaxy=galaxy, metallicity_dex=metallicity_dex, supply=supply)
+    planets += belt_bodies(belts, planets, {"inner": f"{prefix} Inner Belt", "outer": f"{prefix} Outer Belt"},
+                           seed=seed, name=stream, host=host, age_years=age_years,
+                           stellar_density=galaxy.stellar_density, supply=supply, id_prefix=id_prefix)
+    return sorted(planets, key=lambda body: body.heliocentric_distance_au)
+
+
+def generate_system_around(
+    seed: int, name: str, environment: StellarEnvironment, *, age_years: float, galaxy: GalacticSetting,
+    metallicity_dex: float = 0.0,
+) -> StarSystem:
+    """Every host's bodies, host by host in the environment's order."""
+    planets: list[Body] = []
+    for host in environment.hosts:
+        stream, prefix, id_prefix = _host_streams(name, name, environment, host)
+        planets += _host_bodies(seed, stream, host, prefix=prefix, id_prefix=id_prefix, age_years=age_years,
+                                galaxy=galaxy, metallicity_dex=metallicity_dex)
+    return StarSystem(name=name, seed=seed, age_years=age_years, stars=environment.stars, planets=tuple(planets),
+                      galaxy=galaxy, metallicity_dex=metallicity_dex, pairs=environment.pairs)
 
 
 def _known_planet_type(planet: KnownPlanet, mass_earth: float | None, fallback: str) -> str:
@@ -837,8 +866,9 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
                      for slot in slots]
     belts = plan_belts(SeededRandom(record.seed, f"{record.code}/belts"), host, architecture)
     supply = BeltSupply.of(belts)
-    generated = _build_planets(record.seed, record.code, host, slots, prefix=record.display_name, age_years=age_years,
-                               galaxy=setting, metallicity_dex=record.metallicity_dex, supply=supply)
+    generated = _build_planets(record.seed, record.code, host, slots, prefix=record.display_name, id_prefix="",
+                               age_years=age_years, galaxy=setting, metallicity_dex=record.metallicity_dex,
+                               supply=supply)
     known = [_known_planet(record, planet, host, setting, belt_supply=supply) for planet in record.known_planets]
     fill_ins = sorted((
         planet for planet in generated
@@ -866,5 +896,6 @@ def generate_system_for(record: StarLike, spec: GalaxySpec = MILKY_WAY) -> StarS
     if record.remnant:
         raise ValueError(f"{record.code} has left the main sequence; remnant systems are not modelled yet")
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
-    return generate_system_around(record.seed, record.code, record.star(), age_years=record.age_gyr * 1e9,
+    return generate_system_around(record.seed, record.code, StellarEnvironment.single(record.star()),
+                                  age_years=record.age_gyr * 1e9,
                                   galaxy=setting, metallicity_dex=record.metallicity_dex)

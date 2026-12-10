@@ -307,6 +307,21 @@ PAYLOAD_SCHEMA = 2  # 2: StarSystem.stars and Body.host replace StarSystem.star 
 
 
 @dataclass(frozen=True, slots=True)
+class StellarPair:
+    """One pair of a star system's hierarchy: two parts (a component's letter, or a nested pair's label)
+    orbiting their barycentre."""
+
+    label: str  # "AB", "(AB)C"
+    primary: str  # the more massive part
+    secondary: str
+    semi_major_axis_au: float  # of the relative orbit
+    eccentricity: float
+    inclination_deg: float
+    phase_deg: float  # mean anomaly at epoch
+    period_days: float
+
+
+@dataclass(frozen=True, slots=True)
 class StarSystem:
     name: str
     seed: int
@@ -315,6 +330,7 @@ class StarSystem:
     planets: tuple[Body, ...] = field(default=())
     galaxy: GalacticSetting | None = None
     metallicity_dex: float = 0.0  # the primary's [Fe/H]
+    pairs: tuple[StellarPair, ...] = ()  # the hierarchy, outermost first; empty for a single star
     schema: int = PAYLOAD_SCHEMA
 
     @property

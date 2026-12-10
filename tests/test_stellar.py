@@ -3,9 +3,13 @@ from dataclasses import replace
 
 import pytest
 
+from galactic.galaxy import MILKY_WAY, setting_at
+from galactic.generate import generate_system_around
 from galactic.orbits import AU_KM, EARTH_IRRADIANCE_W_M2, SOLAR_LUMINOSITY_W
 from galactic.stars import main_sequence_star
 from galactic.stellar import Host, Pair, PairOrbit, StellarEnvironment, _p_critical, _s_critical
+
+SETTING = setting_at(8.2, 0.0, 0.0, MILKY_WAY)
 
 
 def twins():
@@ -71,3 +75,28 @@ def test_single_host_is_unchanged():
     assert env.hosts == (Host.single(a),)
     for distance in (0.5, 1, 3):
         assert env.hosts[0].light(distance) == Host.single(a).light(distance)
+
+
+def _binary(separation_au: float) -> StellarEnvironment:
+    a = replace(main_sequence_star("Twin A", 1.0), component="A")
+    b = replace(main_sequence_star("Twin B", 0.8), component="B")
+    return StellarEnvironment(Pair(a, b, PairOrbit(separation_au, 0.3)))
+
+
+def test_binary_bodies_stay_inside_their_hosts_windows():
+    env = _binary(40)
+    system = generate_system_around(7, "Twin", env, age_years=4e9, galaxy=SETTING)
+    windows = {host.label: (host.inner_au, host.outer_au) for host in env.hosts}
+    assert [star.component for star in system.stars] == ["A", "B"] and [p.label for p in system.pairs] == ["AB"]
+    assert {body.host for body in system.planets} <= set(windows) and system.planets
+    for body in system.planets:
+        inner, outer = windows[body.host]
+        assert inner < body.heliocentric_distance_au < outer, body.id
+        assert body.id.startswith(f"{body.host}/") and body.name.startswith(f"Twin {body.host} ")
+    assert len({body.id for body in system.planets}) == len(system.planets)
+    assert generate_system_around(7, "Twin", env, age_years=4e9, galaxy=SETTING) == system
+
+
+def test_a_close_companion_leaves_only_circumbinary_bodies():
+    system = generate_system_around(7, "Twin", _binary(0.8), age_years=4e9, galaxy=SETTING)
+    assert {body.host for body in system.planets} <= {"AB"}

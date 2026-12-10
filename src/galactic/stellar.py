@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Union
 
 from . import procgen as pg
-from .model import Star
+from .model import Star, StellarPair
 from .orbits import (
     AU_KM,
     SOLAR_LUMINOSITY_W,
@@ -205,7 +205,21 @@ class StellarEnvironment:
 
     @property
     def stars(self) -> tuple[Star, ...]:
-        return _node_stars(self.root)
+        """Every component, most massive (the primary, A) first."""
+        return tuple(sorted(_node_stars(self.root), key=lambda star: -star.mass_kg))
+
+    @property
+    def pairs(self) -> tuple[StellarPair, ...]:
+        """The hierarchy as the payload carries it: every pair, outermost first."""
+        def visit(node: Node) -> tuple[StellarPair, ...]:
+            if isinstance(node, Star):
+                return ()
+            orbit = node.orbit
+            pair = StellarPair(node.label, _node_label(node.primary), _node_label(node.secondary),
+                               orbit.semi_major_axis_au, orbit.eccentricity, orbit.inclination_deg, orbit.phase_deg,
+                               node.period_days)
+            return (pair, *visit(node.primary), *visit(node.secondary))
+        return visit(self.root)
 
     @property
     def hosts(self) -> tuple[Host, ...]:
