@@ -10,6 +10,7 @@ from pathlib import Path
 from .galaxy import MILKY_WAY, setting_at
 from .generate import M_EARTH, R_EARTH_KM, _known_planet, _known_planet_type
 from .stars import KnownPlanet, RealStar, real_stars
+from .stellar import Host
 
 DEFAULT_REPORT = Path(__file__).resolve().parents[2] / "reports" / "real-planets-exam.md"
 
@@ -34,7 +35,7 @@ def _same(actual: float, expected: float) -> bool:
 
 def _check(star: RealStar, planet: KnownPlanet) -> tuple[list[str], bool]:
     setting = setting_at(star.radius_kpc, star.azimuth_deg, star.z_pc, MILKY_WAY)
-    body = _known_planet(star, planet, setting, with_moons=False)
+    body = _known_planet(star, planet, Host.single(star.star()), setting, with_moons=False)
     failures = []
     prefix = f"{star.code} / {planet.name}"
     if body.source != "catalog":

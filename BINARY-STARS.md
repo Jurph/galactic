@@ -1,6 +1,6 @@
 # Binary and multiple stars: design
 
-Status: proposed (branch `binary-stars`). Goal: star systems with several stars, from wide pairs to
+Status: accepted, in progress (branch `binary-stars`). Goal: star systems with several stars, from wide pairs to
 hierarchical triples; planets around one component (S-type) or a pair (P-type); the companion's effects
 on stability, planet occurrence, belts, light and the sky; real multiples (Sirius, α Centauri, 40 Eridani,
 Castor) as one system each. Terms follow [GLOSSARY.md](GLOSSARY.md); the tree decision is
@@ -13,8 +13,10 @@ Castor) as one system each. Terms follow [GLOSSARY.md](GLOSSARY.md); the tree de
 | Question | Decision |
 |---|---|
 | Model | A star system's components form a tree of pairs; every body names its host (ADR 0001). |
-| Seam | One deep module, `stellar.py`, answers every stellar question the generator asks; nothing else reads `Star` fields for physics. |
+| Seam | One deep module, `stellar.py`, answers every stellar question the generator asks; generation reads a body's `Host` and its `Light`, never `Star` fields for physics. |
 | Single stars | The degenerate tree. Same random streams, same draws, same physics, proven by a golden test. |
+| Primary | The most massive component is A, whatever order a catalogue lists them in. |
+| Body host | `Body.host` (`A`, `B`, `AB`) replaces `Body.star` in payload version 2. |
 | Physics authority | Python. The browser renders light sources and orbits it is given. |
 | Payload | Versioned: the system lists components and hierarchy; bodies carry their host. |
 | Views | Galaxy view: a schematic multiple-star glyph. System view: the animated hierarchy, focused on one host, with a zoom level for wide outer orbits. |
@@ -32,21 +34,25 @@ Castor) as one system each. Terms follow [GLOSSARY.md](GLOSSARY.md); the tree de
 ## 2. The seam: `stellar.py`
 
 ```python
-env = StellarEnvironment.single(star)        # or StellarEnvironment.multiple(root)
-for host in env.hosts:                       # one host for a single star
-    c = env.at(distance_au, host)            # Conditions for a body at that distance from that host
+host = Host.single(star)                     # several stars: StellarEnvironment(root).hosts
+light = host.light(distance_au)              # what a body at that distance receives
 ```
 
-- `Host`: label, component identifiers, Kepler mass (the component's, or the pair's total), the stable
-  distance window, and the planet-occurrence scale for that host.
-- `Conditions`: orbit-averaged total insolation (the climate input), insolation-equivalent distance,
-  disk edge, snow line, orbital speed, belt supply, and one light source per component (colour, angular
-  size, flux share, direction) for rendering and the sky.
-- The stable window guides planning only. `at` never refuses a distance: known planets keep their
+- `Host` (built): label, the stars inside the body's orbit (dominant first), Kepler mass, luminosity,
+  disk edge, and the stable window `inner_au`–`outer_au`. Still to come: the planet-occurrence scale, and
+  the companions whose light and gravity reach the host's bodies.
+- `Light` (built): the distance, the luminosity of the single star that would give the same flux there,
+  the zero-albedo equilibrium temperature, and one `LightSource` per star (temperature, irradiance,
+  angular diameter); total irradiance, insolation-equivalent distance and
+  `equilibrium_temperature_k(albedo)` follow. Each source's direction comes with the light-and-sky slice.
+- `StellarEnvironment` arrives with the first binary slice: built from the component tree, it lists the
+  hosts and gives each host its random streams.
+- The stable window guides planning only. `light` never refuses a distance: known planets keep their
   measured orbits even where the stability fits say they should not exist.
-- Generation, belts, bombardment targets, tides, climate and illumination read `Host` and `Conditions`
-  instead of `Star`. The single-star adapter is a pure wrapper with no draws: window `(0, ∞)`,
-  occurrence scale 1, today's formulas.
+- Generation, belts, bombardment targets, tides, climate and illumination read `Host` and `Light`.
+  Population tables calibrated on single stars (survey occurrence, period bounds, atmosphere classes, the
+  Kepler eccentricity sample) read `host.star`, the dominant component. `Host.single` reproduces the
+  single-star formulas exactly: every golden system regenerates bit for bit.
 
 ## 3. Determinism
 
@@ -97,10 +103,10 @@ for host in env.hosts:                       # one host for a single star
 ## 7. Order of work
 
 1. Fix first, with physics unchanged:
-   - the golden test;
-   - stable body identifiers;
-   - `stellar.py` with the single-star adapter, and generation split around it;
-   - a versioned payload with one browser adapter.
+   - the golden test (done);
+   - stable body identifiers (done);
+   - `stellar.py` with the single-star host, and generation rewired through it (done);
+   - a versioned payload with one browser adapter (with `Body.host`).
 2. The identity and migration plan for the atlas, names and URLs (for review).
 3. Slices, each with tests and docs:
    - generated binaries with S-type planets;
@@ -113,6 +119,4 @@ for host in env.hosts:                       # one host for a single star
 
 ## Open questions
 
-- `Body.star` becomes `Body.host` in payload version 2 (proposed).
-- Which component is the primary when a catalogue lists them otherwise (proposed: the most massive).
 - The white-dwarf-companion fraction by primary type has no source yet (research note, "Unresolved").

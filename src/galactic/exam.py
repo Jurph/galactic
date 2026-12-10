@@ -22,8 +22,9 @@ from .bombardment import MIN_BASIN_FRACTION
 from .catalog import catalog_planet_classes, find_body, load_catalog
 from .generate import generate_moon, generate_planet, vagrant_target
 from .history import plan_satellites, roll_events
-from .model import Body, Star, StarSystem
+from .model import Body, StarSystem
 from .procgen import SeededRandom
+from .stellar import Host
 from .surface import ONE_BAR_OVER_EFFECTIVE
 
 # Planet temperature yardsticks from NASA's Planetary Fact Sheet (giants at 1 bar).
@@ -212,10 +213,10 @@ def _median_moon_spacing(planet: Body) -> tuple[float, float] | None:
     return median(periods), median(separations)
 
 
-def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_book: bool) -> Result:
+def exam_planet(real: Body, host: Host, age_years: float, draws: int, closed_book: bool) -> Result:
     prior = None if closed_book else catalog_planet_classes()[real.name]
     def draw(rng: SeededRandom) -> Body:
-        return generate_planet(rng, star, real.heliocentric_distance_au, real.name, body_id=real.id, age_years=age_years,
+        return generate_planet(rng, host, real.heliocentric_distance_au, real.name, body_id=real.id, age_years=age_years,
                                planet_type=prior)
     def extra(real: Body, bodies: list[Body]) -> list[Grade]:
         textbook = TEXTBOOK_MOON_SYSTEMS[real.name]
@@ -248,16 +249,15 @@ def exam_planet(real: Body, star: Star, age_years: float, draws: int, closed_boo
     return _exam(real, draw, draws, closed_book, extra)
 
 
-def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int, closed_book: bool) -> Result:
+def exam_moon(real: Body, parent: Body, host: Host, age_years: float, draws: int, closed_book: bool) -> Result:
     """Given the parent and the orbit: roll the parent's history, take the planned moon nearest the
     real orbit, and build it. Origin is graded where the literature agrees on one."""
-    hill = pg.calculate_hill_sphere_radius_km(parent.mass_kg, star.mass_kg, parent.heliocentric_distance_au,
+    hill = pg.calculate_hill_sphere_radius_km(parent.mass_kg, host.mass_kg, parent.heliocentric_distance_au,
                                               parent.orbit.eccentricity)
     target = real.orbit.semi_major_axis_km / parent.radius_km
-    parent_target = vagrant_target(star, mass_kg=parent.mass_kg, radius_km=parent.radius_km,
-                                   density_kg_m3=parent.density_kg_m3,
-                                   heliocentric_distance_au=parent.heliocentric_distance_au, age_years=age_years,
-                                   stellar_density=1.0, icy=parent.composition.ice >= 0.3)
+    parent_target = vagrant_target(host, host.light(parent.heliocentric_distance_au), mass_kg=parent.mass_kg,
+                                   radius_km=parent.radius_km, density_kg_m3=parent.density_kg_m3,
+                                   age_years=age_years, stellar_density=1.0, icy=parent.composition.ice >= 0.3)
 
     parent_class = catalog_planet_classes().get(parent.name, parent.type_code)
 
@@ -268,7 +268,7 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
                                equilibrium_temperature_k=parent.equilibrium_temperature_k, events=events)
         spec = min(plan.moons, key=lambda m: abs(math.log(m.semi_major_axis_planet_radii / target)), default=None)
         known = None if closed_book else {"type_code": real.type_code}
-        return generate_moon(rng, parent, star, real.orbit.semi_major_axis_km, real.name, body_id=real.id, age_years=age_years,
+        return generate_moon(rng, parent, host, real.orbit.semi_major_axis_km, real.name, body_id=real.id, age_years=age_years,
                              mass_kg=spec.mass_kg if spec else None, variety=spec.variety if spec else None,
                              origin=spec.origin if spec else "unknown",
                              inclination_deg=spec.inclination_deg if spec else None, known=known,
@@ -285,16 +285,17 @@ def exam_moon(real: Body, parent: Body, star: Star, age_years: float, draws: int
 
 def run(draws: int = 200) -> list[Result]:
     sol: StarSystem = next(s for s in load_catalog() if s.name == "Sol System")
+    host = Host.single(sol.star)
     results = []
     for closed_book in (False, True):
         for planet in sol.planets:
             if planet.type_code == "DW" or planet.belt:  # procgen doesn't make these as worlds: nothing to grade
                 continue
-            results.append(exam_planet(planet, sol.star, sol.age_years, draws, closed_book))
+            results.append(exam_planet(planet, host, sol.age_years, draws, closed_book))
         for name in EXAM_MOONS:
             moon = find_body((sol,), name)
             parent = find_body((sol,), moon.parent)
-            results.append(exam_moon(moon, parent, sol.star, sol.age_years, draws, closed_book))
+            results.append(exam_moon(moon, parent, host, sol.age_years, draws, closed_book))
     return results
 
 

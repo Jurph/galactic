@@ -16,6 +16,9 @@ Conventions:
 - `U(a, b)` is uniform on [a, b); `N(μ, σ)` is Gaussian; `logU(a, b)` is `exp(U(ln a, ln b))`;
   `randint(a, b)` includes both ends.
 - Module names are under `src/galactic/` (`generate.py`, `stars.py`, …); `pg.` is `procgen.py`.
+- `M★`, `L★`, `T★`, `R★` belong to the body's host (`stellar.Host`, BINARY-STARS.md): its Kepler mass and
+  luminosity, with temperature-keyed tables and the equilibrium temperature read from its dominant star.
+  Bodies take their light from `Host.light(a)`. A single star is its own host.
 
 ```mermaid
 flowchart TD

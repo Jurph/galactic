@@ -7,6 +7,7 @@ from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet, generate_sys
 from galactic.population import cold_m_dwarfs, draw, epos_first_period, inner_planet_count, kepler_eccentricity, rv_eccentricity
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
+from galactic.stellar import Host
 
 
 @pytest.mark.parametrize(('temperature', 'first', 'last', 'max_radius'), [
@@ -37,7 +38,7 @@ def test_survey_period_domain(temperature, first, last, max_radius):
 
 def test_catalog_measurements_win_inside_survey_domain():
     star = main_sequence_star('Sol', 1.0)
-    body = generate_planet(SeededRandom(0, 'catalog'), star, 0.1, 'Catalog b', body_id="test", age_years=1e9,
+    body = generate_planet(SeededRandom(0, 'catalog'), Host.single(star), 0.1, 'Catalog b', body_id="test", age_years=1e9,
                            known={'mass_kg': 0.08 * M_EARTH, 'radius_km': 0.4 * R_EARTH_KM, 'eccentricity': 0.927},
                            with_moons=False)
     assert (body.mass_kg, body.radius_km) == (0.08 * M_EARTH, 0.4 * R_EARTH_KM)
@@ -156,7 +157,7 @@ def test_uncovered_inner_orbits_keep_the_previous_draw(host_mass: float, distanc
     star = main_sequence_star("Uncovered", host_mass)
 
     def planet(system_eccentricity: bool):
-        return generate_planet(SeededRandom(17, "Uncovered b"), star, distance_au, "Uncovered b",
+        return generate_planet(SeededRandom(17, "Uncovered b"), Host.single(star), distance_au, "Uncovered b",
                                body_id="test", age_years=1e9, with_moons=False, system_eccentricity=system_eccentricity)
 
     assert planet(True) == planet(False)

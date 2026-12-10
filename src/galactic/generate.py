@@ -34,19 +34,19 @@ from .model import (
     BELT_TYPE, Atmosphere, Belt, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem,
 )
 from .orbits import (
-    AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin, irradiance_w_m2,
-    orbital_period_days, planetshine_ratio, rayleigh, star_angular_diameter_deg,
+    AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin,
+    orbital_period_days, planetshine_ratio, rayleigh,
     subsolar_latitude_deg, terminator_width_deg,
 )
 from .procgen import SeededRandom
 from .stars import (
     R_SUN_KM, KnownPlanet, RealStar, StarLike, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature,
 )
+from .stellar import M_SUN, Host, Light
 from .surface import (
     ONE_BAR_OVER_EFFECTIVE, derive_giant, derive_surface, resurfacing_rate, tidal_heating_relative_to_io,
 )
 
-M_SUN = 1.989e30
 M_EARTH = 5.972e24
 R_EARTH_KM = 6371.0
 GAS_TYPES = frozenset({"GG", "IG"})
@@ -60,8 +60,6 @@ CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
 SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Mercury 0.09)
 VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface frost
 WATER_FREEZING_K = 273.15
-DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
-STELLAR_SURFACE_MARGIN = 1.2  # no orbit (or periapsis) within this many stellar radii
 # Adjacent planets: dimensionless spacing D = 2(a₂ − a₁)/(a₂ + a₁) is log-normal, log₁₀ D ~ N(−0.39, 0.18):
 # EPOS's fit to Kepler DR25 multis (Mulders et al. 2018 [97], Table 2), peaking at period ratio ~1.8.
 SPACING_LOG10_D, SPACING_SIGMA_DEX = -0.39, 0.18
@@ -121,10 +119,6 @@ def make_star(rng: SeededRandom, name: str, spectral_class: str | None = None) -
         return main_sequence_star(name, kroupa_mass(rng))
     low, high = pg.STAR_TYPE_TEMPERATURE_RANGES[spectral_class]
     return main_sequence_star(name, mass_for_temperature(rng.uniform(low, min(high, 45000.0))))
-
-
-def insolation_equivalent_au(star: Star, distance_au: float) -> float:
-    return distance_au / math.sqrt(star.luminosity_solar)
 
 
 def composition_from(raw: dict[str, Any]) -> Composition:
@@ -197,19 +191,18 @@ class _Inputs:
 
 
 def _spin_budget(
-    orbit: Orbit, mass: float, radius: float, star: Star, parent: Body | None,
-    distance_au: float, albedo: float, atmosphere: Atmosphere, composition: Composition,
-    initial_spin: Spin, *, giant: bool = False,
+    orbit: Orbit, mass: float, radius: float, host: Host, parent: Body | None, light: Light, albedo: float,
+    atmosphere: Atmosphere, composition: Composition, initial_spin: Spin, *, giant: bool = False,
 ) -> TidalSpinBudget:
     # Fix the liquid inventory at its pre-tidal climate to avoid a spin/climate feedback loop.
     ocean = 0.0
     if (not giant and atmosphere.kind != "H2_HE" and composition.water_coverage > TRACE_FRACTION
             and atmosphere.surface_pressure_bar >= WATER_TRIPLE_POINT_BAR):
-        teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, albedo)
+        teq = light.equilibrium_temperature_k(albedo)
         ocean = derive_climate(teq, atmosphere, composition, locked_to_star=False,
                                axial_tilt_deg=initial_spin.axial_tilt_deg, solid_surface=True).ocean_fraction
-    flux = irradiance_w_m2(star, distance_au) if parent is None and not giant and atmosphere.present else 0.0
-    return TidalSpinBudget.for_orbit(orbit, mass, radius, parent.mass_kg if parent else star.mass_kg,
+    flux = light.irradiance_w_m2 if parent is None and not giant and atmosphere.present else 0.0
+    return TidalSpinBudget.for_orbit(orbit, mass, radius, parent.mass_kg if parent else host.mass_kg,
                                     target="parent" if parent else "star", giant=giant,
                                     ocean_fraction=ocean, atmosphere=atmosphere, stellar_flux=flux)
 
@@ -231,27 +224,27 @@ def view_seed(*parts: Any) -> int:
 
 
 def vagrant_target(
-    star: Star, *, mass_kg: float, radius_km: float, density_kg_m3: float, heliocentric_distance_au: float,
-    age_years: float, stellar_density: float, icy: bool, parent: Body | None = None, moon_orbit_km: float = 0.0,
+    host: Host, light: Light, *, mass_kg: float, radius_km: float, density_kg_m3: float, age_years: float,
+    stellar_density: float, icy: bool, parent: Body | None = None, moon_orbit_km: float = 0.0,
     supply: BeltSupply | None = None,
 ) -> Target:
-    """What the vagrant reservoir sees: the body, its heliocentric motion, a moon's parent's pull, and the
-    belts that feed it (Sol's when `supply` is None)."""
+    """What the vagrant reservoir sees: the body, its motion around its host, a moon's parent's pull, and
+    the belts that feed it (Sol's when `supply` is None)."""
     supply = supply or BeltSupply()
-    d_eq = insolation_equivalent_au(star, heliocentric_distance_au)
+    d_eq = light.insolation_equivalent_au
     return Target(
         mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
-        orbital_speed_km_s=math.sqrt(G * star.mass_kg / (heliocentric_distance_au * AU_KM * 1000)) / 1000,
+        orbital_speed_km_s=math.sqrt(G * host.mass_kg / (light.distance_au * AU_KM * 1000)) / 1000,
         insolation_equivalent_au=d_eq,
         age_years=age_years, stellar_density=stellar_density,
         parent_escape_km_s=math.sqrt(2 * G * parent.mass_kg / (moon_orbit_km * 1000)) / 1000 if parent else 0.0,
-        icy=icy, reservoir_scale=(star.mass_kg / M_SUN) ** 0.3 / math.sqrt(star.luminosity_solar),
-        inside_disk=heliocentric_distance_au <= DISK_EDGE_AU * (star.mass_kg / M_SUN) ** 0.7,
+        icy=icy, reservoir_scale=(host.mass_kg / M_SUN) ** 0.3 / math.sqrt(host.luminosity_solar),
+        inside_disk=light.distance_au <= host.disk_edge_au,
         local_supply=supply.inner if d_eq < SNOW_LINE_EQUIVALENT_AU else supply.outer, comet_supply=supply.outer)
 
 
 def assemble(
-    *, rng: SeededRandom, body_id: str, name: str, kind: str, type_code: str, source: str, star: Star, parent: Body | None,
+    *, rng: SeededRandom, body_id: str, name: str, kind: str, type_code: str, source: str, host: Host, parent: Body | None,
     mass_kg: float, radius_km: float, density_kg_m3: float, albedo: float, composition: Composition,
     atmosphere: Atmosphere, orbit: Orbit, heliocentric_distance_au: float, heliocentric_longitude_deg: float,
     spin: Spin, age_years: float, estimated: tuple[str, ...] = (), stellar_density: float = 1.0,
@@ -259,12 +252,13 @@ def assemble(
     belt_supply: BeltSupply | None = None,
 ) -> Body:
     """Derive everything that follows from a body's physical inputs."""
-    teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, heliocentric_distance_au, albedo)
+    light = host.light(heliocentric_distance_au)
+    teq = light.equilibrium_temperature_k(albedo)
     gravity = G * mass_kg / (radius_km * 1000) ** 2
     is_gas = type_code in GAS_TYPES or atmosphere.kind == "H2_HE"
     locked_to_star = spin.tidal_lock == "star"
     seed = view_seed(type_code, mass_kg, radius_km, composition, atmosphere.kind,
-                     atmosphere.surface_pressure_bar, orbit.semi_major_axis_km, star.temperature_k)
+                     atmosphere.surface_pressure_bar, orbit.semi_major_axis_km, host.star.temperature_k)
     if is_gas:
         giant, sky = derive_giant(
             rng, type_code, teq, composition, mass_kg, age_years,
@@ -283,10 +277,9 @@ def assemble(
         tidal = tidal_heating_relative_to_io(parent.mass_kg, radius_km, orbit.semi_major_axis_km) if parent else 0.0
         resurfacing = resurfacing_rate(mass_kg, climate, tidal, icy=composition.ice >= 0.3)
         # Vagrants see the body's heliocentric motion; a moon's parent focuses them onto it.
-        target = vagrant_target(star, mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
-                                heliocentric_distance_au=heliocentric_distance_au, age_years=age_years,
-                                stellar_density=stellar_density, icy=composition.ice >= 0.3, parent=parent,
-                                moon_orbit_km=orbit.semi_major_axis_km, supply=belt_supply)
+        target = vagrant_target(host, light, mass_kg=mass_kg, radius_km=radius_km, density_kg_m3=density_kg_m3,
+                                age_years=age_years, stellar_density=stellar_density, icy=composition.ice >= 0.3,
+                                parent=parent, moon_orbit_km=orbit.semi_major_axis_km, supply=belt_supply)
         embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in giant_impacts if e.kind == "giant_impact")
         craters = bombard(
             SeededRandom(seed, "bombardment"), target, embryos, climate=climate,
@@ -296,8 +289,8 @@ def assemble(
         surface = derive_surface(rng, radius_km=radius_km, surface_gravity_m_s2=gravity, composition=composition,
                                  atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal,
                                  resurfacing=resurfacing, craters=craters)
-    irradiance = irradiance_w_m2(star, heliocentric_distance_au)
-    star_diameter = star_angular_diameter_deg(star, heliocentric_distance_au)
+    irradiance = light.irradiance_w_m2
+    star_diameter = light.star_angular_diameter_deg
     illumination = Illumination(
         irradiance_w_m2=irradiance,
         insolation_earth=irradiance / EARTH_IRRADIANCE_W_M2,
@@ -307,7 +300,7 @@ def assemble(
         subsolar_latitude_deg=subsolar_latitude_deg(spin.axial_tilt_deg, spin.pole_longitude_deg, heliocentric_longitude_deg),
     )
     return Body(
-        id=body_id, name=name, kind=kind, type_code=type_code, source=source, star=star.name,
+        id=body_id, name=name, kind=kind, type_code=type_code, source=source, star=host.star.name,
         parent=parent.name if parent else None, mass_kg=mass_kg, radius_km=radius_km,
         density_kg_m3=density_kg_m3, albedo=albedo, equilibrium_temperature_k=teq,
         surface_gravity_m_s2=gravity, escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass_kg, radius_km),
@@ -333,34 +326,36 @@ def _system_eccentricity(rng: SeededRandom, star: Star, radius_km: float, period
 
 
 def _draw_type(
-    rng: SeededRandom, inputs: _Inputs, star: Star, distance_au: float, *, planet_type: str | None,
+    rng: SeededRandom, inputs: _Inputs, host: Host, light: Light, *, planet_type: str | None,
     mass_prior_kg: float | None, metallicity_dex: float,
 ) -> tuple[population.DrawnPlanet | None, str]:
     """A survey draw where one applies, else the catalog's type or procgen's table. These are the first
     draws on a planet's stream, so a fresh copy of the stream previews the type before the planet exists."""
-    d_eq = insolation_equivalent_au(star, distance_au)
+    d_eq = light.insolation_equivalent_au
     survey = None
     if not inputs.is_catalog and planet_type is None:
-        period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
-        survey = (population.draw(rng, temperature_k=star.temperature_k, period_days=period, insolation_earth=d_eq**-2)
+        period = orbital_period_days(light.distance_au * AU_KM, host.mass_kg)
+        survey = (population.draw(rng, temperature_k=host.star.temperature_k, period_days=period,
+                                  insolation_earth=d_eq**-2)
                   if mass_prior_kg is None else population.cold_body(rng, mass_prior_kg / M_EARTH))
     ptype = (survey.type_code if survey is not None else
              inputs.pick("type_code", lambda: planet_type or pg.generate_planet_type(
-                 rng, d_eq, generation_spectral_class(star), metallicity_dex)))
+                 rng, d_eq, generation_spectral_class(host.star), metallicity_dex)))
     return survey, ptype
 
 
 def generate_planet(
-    rng: SeededRandom, star: Star, distance_au: float, name: str, *, body_id: str, age_years: float,
+    rng: SeededRandom, host: Host, distance_au: float, name: str, *, body_id: str, age_years: float,
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
     mass_prior_kg: float | None = None, system_eccentricity: bool = False, belt_supply: BeltSupply | None = None,
 ) -> Body:
     inputs = _Inputs(known)
-    d_eq = insolation_equivalent_au(star, distance_au)
-    generation_class = generation_spectral_class(star)
-    period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
-    survey, ptype = _draw_type(rng, inputs, star, distance_au, planet_type=planet_type,
+    light = host.light(distance_au)
+    d_eq = light.insolation_equivalent_au
+    generation_class = generation_spectral_class(host.star)
+    period = orbital_period_days(distance_au * AU_KM, host.mass_kg)
+    survey, ptype = _draw_type(rng, inputs, host, light, planet_type=planet_type,
                                mass_prior_kg=mass_prior_kg, metallicity_dex=metallicity_dex)
     raw_composition = pg.generate_composition(rng, ptype)
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
@@ -380,15 +375,15 @@ def generate_planet(
             radius = inputs.pick("radius_km", lambda: radius_from_density_km(mass, density_raw))
     density = inputs.pick("density_kg_m3", lambda: mass / (4 / 3 * math.pi * (radius * 1000) ** 3))
     first_albedo = pg.generate_albedo(rng, raw_composition, ptype, has_atmosphere=False)
-    first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, first_albedo)
+    first_teq = light.equilibrium_temperature_k(first_albedo)
 
     def draw_atmosphere() -> Atmosphere:
         if ptype in GAS_TYPES:
             kind = pg.determine_atmosphere_type(rng, ptype, d_eq, 0.0, first_teq, generation_class)
         else:
             kind = solid_atmosphere_type(
-                rng, planet_type=ptype, insolation_earth=star.luminosity_solar / distance_au**2,
-                star_temperature_k=star.temperature_k, luminosity_solar=star.luminosity_solar,
+                rng, planet_type=ptype, insolation_earth=light.luminosity_solar / distance_au**2,
+                star_temperature_k=host.star.temperature_k, luminosity_solar=host.luminosity_solar,
                 escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass, radius),
                 equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=generation_class,
                 water_coverage=composition.water_coverage, age_years=age_years)
@@ -409,7 +404,7 @@ def generate_planet(
         semi_major_axis_km=distance_au * AU_KM,
         period_days=inputs.pick("orbital_period_days", lambda: period),
         eccentricity=inputs.pick("eccentricity", lambda: _system_eccentricity(
-            rng, star, radius, period, distance_au, rv=mass_prior_kg is not None)
+            rng, host.star, radius, period, distance_au, rv=mass_prior_kg is not None)
             if system_eccentricity and not inputs.is_catalog else rayleigh(rng, 0.05, 0.6)),
         inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 2))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
@@ -419,18 +414,18 @@ def generate_planet(
     )
     initial_spin = generate_spin(rng, kind="planet", type_code=ptype)
     giant = ptype in GAS_TYPES
-    budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
+    budget = _spin_budget(orbit, mass, radius, host, None, light, albedo,
                           atmosphere, composition, initial_spin, giant=giant)
     resonance_rng = inputs.resonance_rng(rng, budget)
     spin = initial_spin
     last_spin_change = 0.0
-    hill = pg.calculate_hill_sphere_radius_km(mass, star.mass_kg, distance_au, orbit.eccentricity)
+    hill = pg.calculate_hill_sphere_radius_km(mass, host.mass_kg, distance_au, orbit.eccentricity)
     # Encounter history: catalog planets carry the published one; procgen rolls its own.
     events: tuple[Event, ...] = history
     if not inputs.is_catalog:
-        target = vagrant_target(star, mass_kg=mass, radius_km=radius, density_kg_m3=density,
-                                heliocentric_distance_au=distance_au, age_years=age_years,
-                                stellar_density=stellar_density, icy=composition.ice >= 0.3, supply=belt_supply)
+        target = vagrant_target(host, light, mass_kg=mass, radius_km=radius, density_kg_m3=density,
+                                age_years=age_years, stellar_density=stellar_density,
+                                icy=composition.ice >= 0.3, supply=belt_supply)
         events = roll_events(rng, planet_type=ptype, target=target, hill_radius_km=hill)
         for event in events:
             if event.kind == "giant_impact":
@@ -443,7 +438,7 @@ def generate_planet(
     planet = assemble(
         rng=rng, body_id=body_id, name=name, kind="planet", type_code=ptype,
         source="catalog" if inputs.is_catalog else "procgen",
-        star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
+        host=host, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
         estimated=tuple(inputs.estimated), stellar_density=stellar_density, giant_impacts=events,
@@ -455,7 +450,7 @@ def generate_planet(
     plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,
                            hill_radius_km=hill, age_years=age_years,
                            equilibrium_temperature_k=planet.equilibrium_temperature_k, events=events)
-    moons = realize_moons(rng, planet, star, age_years, plan, stellar_density, belt_supply)
+    moons = realize_moons(rng, planet, host, age_years, plan, stellar_density, belt_supply)
     rings = with_resonance_gaps(plan.rings, [(m.orbit.semi_major_axis_km / radius, m.mass_kg) for m in moons], mass)
     return replace(planet, moons=moons, rings=rings, history=plan.events)
 
@@ -481,7 +476,7 @@ def moon_raw_composition(rng: SeededRandom, variety: str) -> dict[str, Any]:
 
 
 def generate_moon(
-    rng: SeededRandom, planet: Body, star: Star, semi_major_axis_km: float, name: str, *, body_id: str,
+    rng: SeededRandom, planet: Body, host: Host, semi_major_axis_km: float, name: str, *, body_id: str,
     age_years: float, mass_kg: float | None = None, variety: str | None = None, origin: str = "native",
     inclination_deg: float | None = None, known: dict[str, Any] | None = None, stellar_density: float = 1.0,
     tidal_melt_myr: float | None = None, formation_myr: float = 0.0, belt_supply: BeltSupply | None = None,
@@ -498,7 +493,8 @@ def generate_moon(
     density = inputs.pick("density_kg_m3", lambda: pg.calculate_density_from_composition(rng, raw_composition, None))
     radius = inputs.pick("radius_km", lambda: radius_from_density_km(mass, density))
     distance_au = planet.heliocentric_distance_au
-    first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, 0.3)
+    light = host.light(distance_au)
+    first_teq = light.equilibrium_temperature_k(0.3)
     atmosphere = inputs.pick("atmosphere", lambda: moon_atmosphere(rng, variety, mass, radius, first_teq))
     tidal = tidal_heating_relative_to_io(planet.mass_kg, radius, semi_major_axis_km)
     albedo = inputs.pick("albedo", lambda: settle_albedo(
@@ -515,14 +511,14 @@ def generate_moon(
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
     initial_spin = generate_spin(rng, kind="moon", type_code=variety)
-    budget = _spin_budget(orbit, mass, radius, star, planet, distance_au, albedo,
+    budget = _spin_budget(orbit, mass, radius, host, planet, light, albedo,
                           atmosphere, composition, initial_spin)
     spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years - formation_myr * 1e6,
                                                   resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     moon = assemble(
         rng=rng, body_id=body_id, name=name, kind="moon", type_code=variety,
         source="catalog" if inputs.is_catalog else "procgen",
-        star=star, parent=planet, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
+        host=host, parent=planet, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=planet.orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
         estimated=tuple(inputs.estimated), stellar_density=stellar_density, surface_reset_myr=tidal_melt_myr,
@@ -532,9 +528,8 @@ def generate_moon(
 
 
 def generate_dwarf_planet(
-    rng: SeededRandom, star: Star, distance_au: float, name: str, *, body_id: str, age_years: float,
-    known: dict[str, Any],
-    stellar_density: float = 1.0, belt_supply: BeltSupply | None = None,
+    rng: SeededRandom, host: Host, distance_au: float, name: str, *, body_id: str, age_years: float,
+    known: dict[str, Any], stellar_density: float = 1.0, belt_supply: BeltSupply | None = None,
 ) -> Body:
     """A dwarf planet (Pluto, Ceres): a small body circling the star, built like a moon (its composition
     class comes from the moon varieties) but lit and bombarded as a planet. Type code DW. Catalog only for
@@ -545,14 +540,15 @@ def generate_dwarf_planet(
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
     mass, radius = known["mass_kg"], known["radius_km"]
     density = inputs.pick("density_kg_m3", lambda: mass / (4 / 3 * math.pi * (radius * 1000) ** 3))
-    first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, 0.3)
+    light = host.light(distance_au)
+    first_teq = light.equilibrium_temperature_k(0.3)
     atmosphere = inputs.pick("atmosphere", lambda: moon_atmosphere(rng, variety, mass, radius, first_teq))
     albedo = inputs.pick("albedo", lambda: settle_albedo(
         rng, pg.generate_albedo(rng, raw_composition, None, atmosphere.present), atmosphere, composition,
         equilibrium_temperature_k=first_teq))
     orbit = Orbit(
         semi_major_axis_km=distance_au * AU_KM,
-        period_days=inputs.pick("orbital_period_days", lambda: orbital_period_days(distance_au * AU_KM, star.mass_kg)),
+        period_days=inputs.pick("orbital_period_days", lambda: orbital_period_days(distance_au * AU_KM, host.mass_kg)),
         eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.1, 0.6)),
         inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 8))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
@@ -560,12 +556,12 @@ def generate_dwarf_planet(
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
     initial_spin = generate_spin(rng, kind="moon", type_code=variety)
-    budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
+    budget = _spin_budget(orbit, mass, radius, host, None, light, albedo,
                           atmosphere, composition, initial_spin)
     spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years,
                                                   resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     return assemble(
-        rng=rng, body_id=body_id, name=name, kind="planet", type_code="DW", source="catalog", star=star, parent=None,
+        rng=rng, body_id=body_id, name=name, kind="planet", type_code="DW", source="catalog", host=host, parent=None,
         mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo, composition=composition,
         atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
@@ -573,14 +569,14 @@ def generate_dwarf_planet(
     )
 
 
-def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float, plan: SatellitePlan,
+def realize_moons(rng: SeededRandom, planet: Body, host: Host, age_years: float, plan: SatellitePlan,
                   stellar_density: float, belt_supply: BeltSupply | None = None) -> tuple[Body, ...]:
     """Turn a history's moon plan into bodies, innermost first, through the normal cascade."""
     moons = []
     for index, spec in enumerate(plan.moons):
         moon_rng = SeededRandom(rng.randint(0, 2**31 - 1), f"{planet.name}/moon{index}")
         moons.append(generate_moon(
-            moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
+            moon_rng, planet, host, spec.semi_major_axis_planet_radii * planet.radius_km,
             f"{planet.name} {ROMAN[index]}", body_id=f"{planet.id}/m{index}", age_years=age_years,
             mass_kg=spec.mass_kg, variety=spec.variety,
             stellar_density=stellar_density, origin=spec.origin, inclination_deg=spec.inclination_deg,
@@ -601,17 +597,17 @@ def generate_system(seed: int, name: str, *, spectral_class: str | None = None,
     return generate_system_around(seed, name, star, age_years=age, galaxy=setting)
 
 
-def _inner_orbits(rng: SeededRandom, star: Star, count: int) -> list[float]:
+def _inner_orbits(rng: SeededRandom, host: Host, count: int) -> list[float]:
     """Place a complete EPOS chain inside the host's radius grid before building any planets."""
     if not count:
         return []
-    first_day, last_day = population.period_bounds(star.temperature_k)
-    year_days = orbital_period_days(AU_KM, star.mass_kg)
+    first_day, last_day = population.period_bounds(host.star.temperature_k)
+    year_days = orbital_period_days(AU_KM, host.mass_kg)
     max_au = (last_day / year_days)**(2 / 3)
-    use_epos = count > 1 and 3900 <= star.temperature_k < 7300
+    use_epos = count > 1 and 3900 <= host.star.temperature_k < 7300
     if not use_epos:
         min_au = (first_day / year_days)**(2 / 3)
-        dust_scale = math.sqrt(star.luminosity_solar)
+        dust_scale = math.sqrt(host.luminosity_solar)
         low, high = max(min_au, 0.05 * dust_scale), min(max_au, 0.4 * dust_scale)
         if low >= high:
             low, high = min_au, max_au
@@ -642,46 +638,45 @@ class _Slot:
     system_eccentricity: bool
 
 
-def _plan_orbits(seed: int, name: str, star: Star) -> list[_Slot]:
+def _plan_orbits(seed: int, name: str, host: Host) -> list[_Slot]:
     """Inner and cold populations, drawn independently: orbits, and masses for the cold planets."""
     spacing = SeededRandom(seed, f"{name}/planets")
-    inner_count = population.inner_planet_count(SeededRandom(seed, f"{name}/incidence"), star.temperature_k)
+    inner_count = population.inner_planet_count(SeededRandom(seed, f"{name}/incidence"), host.star.temperature_k)
     if inner_count is None:
         # Outside the Kepler host sample, keep the legacy architecture.
-        count = spacing.randint(1, 6) if generation_spectral_class(star) == "M" else spacing.randint(3, 9)
-        inner = [spacing.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)]
+        count = spacing.randint(1, 6) if generation_spectral_class(host.star) == "M" else spacing.randint(3, 9)
+        inner = [spacing.uniform(0.05, 0.4) * math.sqrt(host.luminosity_solar)]
         for _ in range(count - 1):
             inner.append(next_semi_major_axis(spacing, inner[-1]))
     else:
-        inner = _inner_orbits(spacing, star, inner_count)
+        inner = _inner_orbits(spacing, host, inner_count)
     slots = [_Slot(index, distance, None, None, inner_count is not None) for index, distance in enumerate(inner)]
     outer_rng = SeededRandom(seed, f"{name}/cold-giants")
-    mass_solar = star.mass_kg / M_SUN
-    cool_grid = inner_count is not None and population.host_grid(star.temperature_k) == "M"
+    mass_solar = host.mass_kg / M_SUN
+    cool_grid = inner_count is not None and population.host_grid(host.star.temperature_k) == "M"
     if cool_grid:
-        _, period_floor = population.period_bounds(star.temperature_k)
-        outer = population.cold_m_dwarfs(outer_rng, mass_solar, period_floor, orbital_period_days(AU_KM, star.mass_kg))
+        _, period_floor = population.period_bounds(host.star.temperature_k)
+        outer = population.cold_m_dwarfs(outer_rng, mass_solar, period_floor, orbital_period_days(AU_KM, host.mass_kg))
     else:
-        outer = population.cold_giants(outer_rng, star.temperature_k, mass_solar)
+        outer = population.cold_giants(outer_rng, host.star.temperature_k, mass_solar)
     for distance, mass in outer:
         slots.append(_Slot(len(slots), distance, None if cool_grid else "GG", mass * M_EARTH, True))
-    # Around brown dwarfs the √L-scaled inner edge falls inside the star itself. Slots keep their indices,
-    # so every other planet's stream is unchanged.
-    surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
-    return [slot for slot in slots if slot.distance_au > surface_au]
+    # Slots outside the host's stable window are dropped: around brown dwarfs the √L-scaled inner edge falls
+    # inside the star itself. Slots keep their indices, so every other planet's stream is unchanged.
+    return [slot for slot in slots if host.inner_au < slot.distance_au < host.outer_au]
 
 
-def _slot_type(seed: int, name: str, slot: _Slot, star: Star, metallicity_dex: float) -> str:
+def _slot_type(seed: int, name: str, slot: _Slot, host: Host, metallicity_dex: float) -> str:
     """The type the slot's planet will draw, previewed on a fresh copy of its stream."""
-    return _draw_type(SeededRandom(seed, f"{name}/{slot.index}"), _Inputs(None), star, slot.distance_au,
+    return _draw_type(SeededRandom(seed, f"{name}/{slot.index}"), _Inputs(None), host, host.light(slot.distance_au),
                       planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg, metallicity_dex=metallicity_dex)[1]
 
 
 def _build_planets(
-    seed: int, name: str, star: Star, slots: list[_Slot], *, prefix: str, age_years: float,
+    seed: int, name: str, host: Host, slots: list[_Slot], *, prefix: str, age_years: float,
     galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply,
 ) -> list[Body]:
-    return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), star, slot.distance_au,
+    return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), host, slot.distance_au,
                             f"{prefix} {PLANET_LETTERS[slot.index]}", body_id=f"p{slot.index}", age_years=age_years,
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
@@ -689,21 +684,21 @@ def _build_planets(
             for slot in slots]
 
 
-def plan_belts(rng: SeededRandom, star: Star, planets: list[tuple[float, str]]) -> tuple[Belt, ...]:
+def plan_belts(rng: SeededRandom, host: Host, planets: list[tuple[float, str]]) -> tuple[Belt, ...]:
     """The belts a system keeps, from its planets' (semi-major axis in au, type code)."""
-    inner = inner_belt(planets, star.luminosity_solar)
-    outer = outer_belt(rng, star.luminosity_solar)
+    inner = inner_belt(planets, host.luminosity_solar)
+    outer = outer_belt(rng, host.luminosity_solar)
     return (outer,) if inner is None else (inner, outer)
 
 
 def belt_bodies(
-    belts: tuple[Belt, ...], planets: list[Body], names: dict[str, str], *, seed: int, name: str, star: Star,
+    belts: tuple[Belt, ...], planets: list[Body], names: dict[str, str], *, seed: int, name: str, host: Host,
     age_years: float, stellar_density: float, supply: BeltSupply, source: str = "procgen",
 ) -> list[Body]:
     """Representative bodies for the belts (`names` by origin) and for recent giant-impact debris rings.
     The views draw belts as scattered dust and boulders; the body carries the belt's total mass."""
     def body(stream: str, belt: Belt, body_name: str, body_id: str) -> Body:
-        made = generate_planet(SeededRandom(seed, f"{name}/belt/{stream}"), star, (belt.inner_au + belt.outer_au) / 2,
+        made = generate_planet(SeededRandom(seed, f"{name}/belt/{stream}"), host, (belt.inner_au + belt.outer_au) / 2,
                                body_name, body_id=body_id, age_years=age_years, planet_type="AB",
                                mass_prior_kg=belt.mass_kg, with_moons=False, stellar_density=stellar_density,
                                belt_supply=supply)
@@ -718,14 +713,15 @@ def generate_system_around(
     seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting, metallicity_dex: float = 0.0,
 ) -> StarSystem:
     """Place the orbits, keep the belts that architecture allows, then build every body against them."""
-    slots = _plan_orbits(seed, name, star)
-    belts = plan_belts(SeededRandom(seed, f"{name}/belts"), star,
-                       [(slot.distance_au, _slot_type(seed, name, slot, star, metallicity_dex)) for slot in slots])
+    host = Host.single(star)
+    slots = _plan_orbits(seed, name, host)
+    belts = plan_belts(SeededRandom(seed, f"{name}/belts"), host,
+                       [(slot.distance_au, _slot_type(seed, name, slot, host, metallicity_dex)) for slot in slots])
     supply = BeltSupply.of(belts)
-    planets = _build_planets(seed, name, star, slots, prefix=name, age_years=age_years, galaxy=galaxy,
+    planets = _build_planets(seed, name, host, slots, prefix=name, age_years=age_years, galaxy=galaxy,
                              metallicity_dex=metallicity_dex, supply=supply)
     planets += belt_bodies(belts, planets, {"inner": f"{name} Inner Belt", "outer": f"{name} Outer Belt"},
-                           seed=seed, name=name, star=star, age_years=age_years,
+                           seed=seed, name=name, host=host, age_years=age_years,
                            stellar_density=galaxy.stellar_density, supply=supply)
     return StarSystem(name=name, seed=seed, age_years=age_years, star=star,
                       planets=tuple(sorted(planets, key=lambda body: body.heliocentric_distance_au)),
@@ -745,16 +741,15 @@ def _known_planet_type(planet: KnownPlanet, mass_earth: float | None, fallback: 
     return fallback
 
 
-def _planet_distance_au(rng: SeededRandom, planet: KnownPlanet, star: Star) -> tuple[float, bool]:
+def _planet_distance_au(rng: SeededRandom, planet: KnownPlanet, host: Host) -> tuple[float, bool]:
     if planet.semi_major_axis_au is not None:
         return planet.semi_major_axis_au, False
     if planet.period_days is not None:
         period_s = planet.period_days * 86400
-        distance_m = (G * star.mass_kg * (period_s / (2 * math.pi)) ** 2) ** (1 / 3)
+        distance_m = (G * host.mass_kg * (period_s / (2 * math.pi)) ** 2) ** (1 / 3)
         return distance_m / (AU_KM * 1000), True
-    inner = 0.05 * math.sqrt(star.luminosity_solar)
-    outer = DISK_EDGE_AU * (star.mass_kg / M_SUN) ** 0.7
-    return log_uniform(rng, inner, max(inner * 1.01, outer)), True
+    inner = 0.05 * math.sqrt(host.luminosity_solar)
+    return log_uniform(rng, inner, max(inner * 1.01, host.disk_edge_au)), True
 
 
 @dataclass(frozen=True, slots=True)
@@ -767,9 +762,9 @@ class _KnownInputs:
     type_code: str
 
 
-def _known_inputs(record: RealStar, planet: KnownPlanet, star: Star) -> _KnownInputs:
+def _known_inputs(record: RealStar, planet: KnownPlanet, host: Host) -> _KnownInputs:
     rng = SeededRandom(record.seed, f"known/{planet.name}")
-    distance, distance_estimated = _planet_distance_au(rng, planet, star)
+    distance, distance_estimated = _planet_distance_au(rng, planet, host)
     mass_earth = planet.mass_earth
     mass_estimated = False
     if mass_earth is not None and planet.mass_provenance == "Msini":
@@ -781,19 +776,18 @@ def _known_inputs(record: RealStar, planet: KnownPlanet, star: Star) -> _KnownIn
         mass_earth /= max(0.2, sin_inclination)
         mass_estimated = True
     fallback_type = pg.generate_planet_type(
-        rng, insolation_equivalent_au(star, distance),
-        generation_spectral_class(star), record.metallicity_dex,
+        rng, host.light(distance).insolation_equivalent_au,
+        generation_spectral_class(host.star), record.metallicity_dex,
     )
     return _KnownInputs(rng, distance, distance_estimated, mass_earth, mass_estimated,
                         _known_planet_type(planet, mass_earth, fallback_type))
 
 
 def _known_planet(
-    record: RealStar, planet: KnownPlanet, galaxy: GalacticSetting, *, with_moons: bool = True,
+    record: RealStar, planet: KnownPlanet, host: Host, galaxy: GalacticSetting, *, with_moons: bool = True,
     belt_supply: BeltSupply | None = None,
 ) -> Body:
-    star = record.star()
-    inputs = _known_inputs(record, planet, star)
+    inputs = _known_inputs(record, planet, host)
     known = {
         "type_code": inputs.type_code,
         "mass_kg": inputs.mass_earth * M_EARTH if inputs.mass_earth is not None else None,
@@ -802,7 +796,7 @@ def _known_planet(
         "eccentricity": planet.eccentricity,
     }
     body = generate_planet(
-        inputs.rng, star, inputs.distance_au, planet.name, body_id=f"known/{planet.name}",
+        inputs.rng, host, inputs.distance_au, planet.name, body_id=f"known/{planet.name}",
         age_years=record.age_gyr * 1e9, known=known,
         with_moons=with_moons, stellar_density=galaxy.stellar_density,
         metallicity_dex=record.metallicity_dex, belt_supply=belt_supply,
@@ -815,10 +809,10 @@ def _known_planet(
     return replace(body, estimated=tuple(dict.fromkeys((*body.estimated, *extra))))
 
 
-def _clear_of_known(fill_in: Body, known: list[Body], star: Star) -> bool:
+def _clear_of_known(fill_in: Body, known: list[Body], host: Host) -> bool:
     for planet in known:
         mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
-        mutual_hill = mean_axis * ((fill_in.mass_kg + planet.mass_kg) / (3 * star.mass_kg)) ** (1 / 3)
+        mutual_hill = mean_axis * ((fill_in.mass_kg + planet.mass_kg) / (3 * host.mass_kg)) ** (1 / 3)
         if abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) < 10 * mutual_hill:
             return False
     return True
@@ -833,23 +827,23 @@ def _rename_generated_planet(planet: Body, name: str) -> Body:
 def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> StarSystem:
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
     star = record.star()
+    host = Host.single(star)
     age_years = record.age_gyr * 1e9
-    slots = _plan_orbits(record.seed, record.code, star)
+    slots = _plan_orbits(record.seed, record.code, host)
     # The belts follow the known planets and every generated slot; a fill-in later dropped for crowding a
     # known planet sits next to that planet, so the giant-and-gap test barely changes.
-    architecture = [(k.distance_au, k.type_code) for k in (_known_inputs(record, p, star) for p in record.known_planets)]
-    architecture += [(slot.distance_au, _slot_type(record.seed, record.code, slot, star, record.metallicity_dex))
+    architecture = [(k.distance_au, k.type_code) for k in (_known_inputs(record, p, host) for p in record.known_planets)]
+    architecture += [(slot.distance_au, _slot_type(record.seed, record.code, slot, host, record.metallicity_dex))
                      for slot in slots]
-    belts = plan_belts(SeededRandom(record.seed, f"{record.code}/belts"), star, architecture)
+    belts = plan_belts(SeededRandom(record.seed, f"{record.code}/belts"), host, architecture)
     supply = BeltSupply.of(belts)
-    generated = _build_planets(record.seed, record.code, star, slots, prefix=record.display_name, age_years=age_years,
+    generated = _build_planets(record.seed, record.code, host, slots, prefix=record.display_name, age_years=age_years,
                                galaxy=setting, metallicity_dex=record.metallicity_dex, supply=supply)
-    known = [_known_planet(record, planet, setting, belt_supply=supply) for planet in record.known_planets]
-    stellar_surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
+    known = [_known_planet(record, planet, host, setting, belt_supply=supply) for planet in record.known_planets]
     fill_ins = sorted((
         planet for planet in generated
-        if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > stellar_surface_au
-        and _clear_of_known(planet, known, star)
+        if planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > host.inner_au
+        and _clear_of_known(planet, known, host)
     ), key=lambda planet: planet.heliocentric_distance_au)
     known_letters = {planet.name.rpartition(" ")[2] for planet in known}
     available_letters = (letter for letter in PLANET_LETTERS if letter not in known_letters)
@@ -858,7 +852,7 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     planets = [*known, *fill_ins]
     prefix = record.display_name
     planets += belt_bodies(belts, planets, {"inner": f"{prefix} Inner Belt", "outer": f"{prefix} Outer Belt"},
-                           seed=record.seed, name=record.code, star=star, age_years=age_years,
+                           seed=record.seed, name=record.code, host=host, age_years=age_years,
                            stellar_density=setting.stellar_density, supply=supply)
     return StarSystem(name=record.display_name, seed=record.seed, age_years=age_years, star=star,
                       planets=tuple(sorted(planets, key=lambda body: body.heliocentric_distance_au)),

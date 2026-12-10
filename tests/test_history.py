@@ -9,6 +9,7 @@ from galactic.generate import generate_moon, generate_system
 from galactic.history import apply_impacts_to_spin, plan_satellites
 from galactic.model import Event
 from galactic.procgen import SeededRandom
+from galactic.stellar import Host
 
 NEPTUNE = dict(planet_type="IG", mass_kg=1.024e26, radius_km=24_764.0, density_kg_m3=1638.0,
                hill_radius_km=1.16e8, age_years=4.6e9, equilibrium_temperature_k=47.0)
@@ -52,9 +53,9 @@ def test_a_warm_giant_cannot_keep_ice_rings():
 
 def test_captured_vagrants_keep_their_reservoirs_composition_not_their_parents(sol):
     earth = find_body((sol,), "Earth")
-    metallic = generate_moon(SeededRandom(1, "m"), earth, sol.star, 1.5e6, "Vagrant M", body_id="test", age_years=4.6e9,
+    metallic = generate_moon(SeededRandom(1, "m"), earth, Host.single(sol.star), 1.5e6, "Vagrant M", body_id="test", age_years=4.6e9,
                              mass_kg=5e20, variety="M", origin="captured")
-    icy = generate_moon(SeededRandom(2, "i"), earth, sol.star, 1.5e6, "Vagrant I", body_id="test", age_years=4.6e9,
+    icy = generate_moon(SeededRandom(2, "i"), earth, Host.single(sol.star), 1.5e6, "Vagrant I", body_id="test", age_years=4.6e9,
                         mass_kg=5e20, variety="I", origin="captured")
     assert max(metallic.surface.materials, key=metallic.surface.materials.get) == "metal"
     assert metallic.density_kg_m3 > 5000

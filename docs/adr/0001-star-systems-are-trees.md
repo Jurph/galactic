@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # A star system's stars form a tree of pairs
