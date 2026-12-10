@@ -134,13 +134,13 @@ function libraryMetrics(s) {
     molten_worlds: counted.some(b => b.climate && b.climate.melt_fraction > .05) };
 }
 function libraryLabel(s) {
-  const m = libraryMetrics(s), spectral = s.spectral_class || s.class || (s.star && s.star.spectral_class);
+  const m = libraryMetrics(s), spectral = s.spectral_class || s.class || (s.stars && primaryStar(s).spectral_class);
   const flags = [m.habitable_worlds ? `${m.habitable_worlds} wet worlds` : '', m.asteroid_belt && 'belt', m.opaque_rings && 'opaque rings',
     m.captured_moons && 'captured moons', m.molten_worlds && 'molten worlds'].filter(Boolean);
   return `${systemTitle(s.name || s.code)} · ${m.variety} kinds · ${flags.length ? flags.join(', ') : 'no flagged worlds'} · ${m.total_bodies} bodies${spectral ? ` · ${spectral}-type` : ''}`;
 }
 function systemSortKey(s) {
-  const m = libraryMetrics(s), spectral = s.spectral_class || s.class || (s.star && s.star.spectral_class) || '';
+  const m = libraryMetrics(s), spectral = s.spectral_class || s.class || (s.stars && primaryStar(s).spectral_class) || '';
   if (sortMode === 'name') return [s.name || s.code];
   if (sortMode === 'class') return [spectral, s.name || s.code];
   if (sortMode === 'habitable') return [-m.habitable_worlds, s.name || s.code];

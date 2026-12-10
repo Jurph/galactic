@@ -80,8 +80,11 @@ light = host.light(distance_au)              # what a body at that distance rece
 
 ## 5. Payload, identity and persistence
 
-- Payload schema version 2: `StarSystem.stars` (the hierarchy), `Body.host`, and
-  `Illumination.sources`. One browser adapter reads it; old payloads are regenerated, not adapted.
+- Payload schema 2 (built): `StarSystem.stars` (components, primary first; `StarSystem.primary` in
+  Python), `Body.host`, and `schema: 2`. In the browser, `systemStars`/`primaryStar` in `render-core.js`
+  are the only readers of a payload's stars and refuse any other schema; old payloads are regenerated
+  (atlas model version, `python -m galactic.export`), not adapted. Still to come with the binary slices:
+  pair orbits (the hierarchy) and `Illumination.sources`.
 - Identity: a system code distinct from component identifiers; every body gets a stable identifier, so
   generated names stop being keys.
 - Real multiples merging into one system (Sirius A and B) keep their old codes as aliases that redirect,
@@ -106,7 +109,7 @@ light = host.light(distance_au)              # what a body at that distance rece
    - the golden test (done);
    - stable body identifiers (done);
    - `stellar.py` with the single-star host, and generation rewired through it (done);
-   - a versioned payload with one browser adapter (with `Body.host`).
+   - a versioned payload with one browser adapter, and `Body.host` (done).
 2. The identity and migration plan for the atlas, names and URLs (for review).
 3. Slices, each with tests and docs:
    - generated binaries with S-type planets;

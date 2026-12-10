@@ -285,7 +285,7 @@ def exam_moon(real: Body, parent: Body, host: Host, age_years: float, draws: int
 
 def run(draws: int = 200) -> list[Result]:
     sol: StarSystem = next(s for s in load_catalog() if s.name == "Sol System")
-    host = Host.single(sol.star)
+    host = Host.single(sol.primary)
     results = []
     for closed_book in (False, True):
         for planet in sol.planets:

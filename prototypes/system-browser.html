@@ -172,12 +172,12 @@ resizer.onkeydown = ev => {
 };
 
 // ---------------------------------------------------------------------------- library facts
-function starClass(s) { return (s.spectral_class || s.star?.spectral_class || '').slice(0, 1); }
+function starClass(s) { return (s.spectral_class || (s.stars && primaryStar(s).spectral_class) || '').slice(0, 1); }
 function catalogFacts(sys) {
   const all = sys.planets.flatMap(p => [p, ...p.moons]), counted = all.filter(b => !b.belt);
   const solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
   return {
-    name: sys.name, source: 'catalog', spectral_class: sys.star.spectral_class, age_years: sys.age_years,
+    name: sys.name, source: 'catalog', spectral_class: primaryStar(sys).spectral_class, age_years: sys.age_years,
     metallicity_dex: sys.metallicity_dex, distance_pc: sys.name === 'Sol System' ? 0 : null,
     planet_count: counted.filter(b => b.kind === 'planet').length, total_bodies: counted.length,
     variety: new Set(counted.map(b => b.type_code)).size,

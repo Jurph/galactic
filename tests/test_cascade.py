@@ -121,7 +121,7 @@ def test_catalog_values_are_kept_and_only_gaps_are_estimated(catalog):
 
 
 def test_nearby_stellar_disc_uses_the_tangent_to_the_sphere(catalog):
-    sun = next(s.star for s in catalog if s.name == "Sol System")
+    sun = next(s.primary for s in catalog if s.name == "Sol System")
     assert star_angular_diameter_deg(sun, 2 * sun.radius_km / AU_KM) == pytest.approx(60)
 
 

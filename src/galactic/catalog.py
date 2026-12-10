@@ -221,7 +221,7 @@ def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tupl
                                    age_years=age, stellar_density=density, supply=supply,
                                    source="catalog" if star.name == "Sol" else "procgen")
             planets.sort(key=lambda p: p.orbit.semi_major_axis_km)
-            systems.append(StarSystem(name=system_name, seed=seed, age_years=age, star=star, planets=tuple(planets),
+            systems.append(StarSystem(name=system_name, seed=seed, age_years=age, stars=(star,), planets=tuple(planets),
                                       galaxy=galaxy))
     return tuple(systems)
 

@@ -300,7 +300,7 @@ def assemble(
         subsolar_latitude_deg=subsolar_latitude_deg(spin.axial_tilt_deg, spin.pole_longitude_deg, heliocentric_longitude_deg),
     )
     return Body(
-        id=body_id, name=name, kind=kind, type_code=type_code, source=source, star=host.star.name,
+        id=body_id, name=name, kind=kind, type_code=type_code, source=source, host=host.label,
         parent=parent.name if parent else None, mass_kg=mass_kg, radius_km=radius_km,
         density_kg_m3=density_kg_m3, albedo=albedo, equilibrium_temperature_k=teq,
         surface_gravity_m_s2=gravity, escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass_kg, radius_km),
@@ -723,7 +723,7 @@ def generate_system_around(
     planets += belt_bodies(belts, planets, {"inner": f"{name} Inner Belt", "outer": f"{name} Outer Belt"},
                            seed=seed, name=name, host=host, age_years=age_years,
                            stellar_density=galaxy.stellar_density, supply=supply)
-    return StarSystem(name=name, seed=seed, age_years=age_years, star=star,
+    return StarSystem(name=name, seed=seed, age_years=age_years, stars=(star,),
                       planets=tuple(sorted(planets, key=lambda body: body.heliocentric_distance_au)),
                       galaxy=galaxy, metallicity_dex=metallicity_dex)
 
@@ -854,7 +854,7 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     planets += belt_bodies(belts, planets, {"inner": f"{prefix} Inner Belt", "outer": f"{prefix} Outer Belt"},
                            seed=record.seed, name=record.code, host=host, age_years=age_years,
                            stellar_density=setting.stellar_density, supply=supply)
-    return StarSystem(name=record.display_name, seed=record.seed, age_years=age_years, star=star,
+    return StarSystem(name=record.display_name, seed=record.seed, age_years=age_years, stars=(star,),
                       planets=tuple(sorted(planets, key=lambda body: body.heliocentric_distance_au)),
                       galaxy=setting, metallicity_dex=record.metallicity_dex)
 

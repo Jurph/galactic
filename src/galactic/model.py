@@ -259,7 +259,7 @@ class Body:
     kind: BodyKind
     type_code: str  # planets: SI TE SE CT IG GG; belts: AB (inner) KB (outer) DR (impact debris); moons: R I O T M (metallic)
     source: Literal["procgen", "catalog"]
-    star: str
+    host: str  # what the body orbits: a component ("A") or, with several stars, a pair ("AB")
     parent: str | None  # planet name for moons
     mass_kg: float
     radius_km: float
@@ -302,15 +302,23 @@ class GalacticSetting:
     emission_fraction: float  # share of nebulosity that is red HII emission (vs blue reflection / dark dust)
 
 
+PAYLOAD_SCHEMA = 2  # 2: StarSystem.stars and Body.host replace StarSystem.star and Body.star (BINARY-STARS.md §5)
+
+
 @dataclass(frozen=True, slots=True)
 class StarSystem:
     name: str
     seed: int
     age_years: float
-    star: Star
+    stars: tuple[Star, ...]  # its components, the primary (most massive) first
     planets: tuple[Body, ...] = field(default=())
     galaxy: GalacticSetting | None = None
-    metallicity_dex: float = 0.0  # the star's [Fe/H]
+    metallicity_dex: float = 0.0  # the primary's [Fe/H]
+    schema: int = PAYLOAD_SCHEMA
+
+    @property
+    def primary(self) -> Star:
+        return self.stars[0]
 
     @property
     def stellar_density(self) -> float:

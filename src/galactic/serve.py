@@ -316,7 +316,7 @@ class GalaxyServer:
 
     def star_names(self):
         """Catalog and given star names, by system key, for system pickers."""
-        stars = {key: system["star"]["name"] for key, system in _catalog().items()}
+        stars = {key: system["stars"][0]["name"] for key, system in _catalog().items()}
         with self._atlas() as atlas:
             system_stars = dict(atlas.db.execute(
                 "SELECT code, COALESCE(name, code) FROM systems WHERE model IS NOT NULL"

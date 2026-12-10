@@ -141,7 +141,7 @@ def test_planet_cascade_respects_age_orbit_and_observed_rotation(sol, monkeypatc
     monkeypatch.setattr(generate, "rayleigh", lambda *args: 0.0)
 
     def planet(distance, age, known=None):
-        return generate_planet(SeededRandom(7), Host.single(sol.star), distance, "World", body_id="test", age_years=age,
+        return generate_planet(SeededRandom(7), Host.single(sol.primary), distance, "World", body_id="test", age_years=age,
                                planet_type="TE", known=known, with_moons=False)
 
     young, old, distant = planet(0.1, 1e5), planet(0.1, 5e9), planet(1, 5e9)
@@ -161,7 +161,7 @@ def test_recent_capture_does_not_inherit_the_systems_tidal_age(sol, monkeypatch)
 
     def moon(formation_myr):
         plan = SatellitePlan((replace(spec, formation_myr=formation_myr),), None, ())
-        return realize_moons(SeededRandom(7), earth, Host.single(sol.star), 5e9, plan, 1.0)[0]
+        return realize_moons(SeededRandom(7), earth, Host.single(sol.primary), 5e9, plan, 1.0)[0]
 
     recent, early = moon(5000), moon(0)
     assert recent.spin.rotation_period_hours == 10 and recent.spin.tidal_lock == "none"
@@ -176,7 +176,7 @@ def test_late_impact_can_break_synchronism(sol, monkeypatch):
     def planet(impact_myr):
         impact = Event("giant_impact", impact_myr, "native", 2e23, "R", "")
         monkeypatch.setattr(generate, "roll_events", lambda *a, **kw: (impact,))
-        return generate_planet(SeededRandom(7), Host.single(sol.star), 0.1, "World", body_id="test", age_years=5e9,
+        return generate_planet(SeededRandom(7), Host.single(sol.primary), 0.1, "World", body_id="test", age_years=5e9,
                                planet_type="TE", with_moons=False)
 
     assert planet(100).spin.tidal_lock == "star"
@@ -203,6 +203,6 @@ def test_impacts_change_spin_magnitude_in_both_directions_and_cannot_exceed_brea
 
 def test_young_planet_history_does_not_apply_future_impacts(sol, monkeypatch):
     monkeypatch.setattr(history, "poisson", lambda *args: 1)
-    body = generate_planet(SeededRandom(7), Host.single(sol.star), 0.1, "Young", body_id="test", age_years=1e5,
+    body = generate_planet(SeededRandom(7), Host.single(sol.primary), 0.1, "Young", body_id="test", age_years=1e5,
                            planet_type="TE", with_moons=False)
     assert all(event.time_myr <= 0.1 for event in body.history)

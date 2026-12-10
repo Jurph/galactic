@@ -40,11 +40,11 @@ class Entry:
 
 
 def entries(system: dict) -> list[Entry]:
-    """Every nameable body of an asdict StarSystem payload, star first, in orbital order."""
-    star = system["star"]["name"]
-    out = [Entry(star, "star", None)]
+    """Every nameable body of an asdict StarSystem payload, stars first, then bodies in orbital order."""
+    stars = [star["name"] for star in system["stars"]]
+    out = [Entry(star, "star", None) for star in stars]
     for planet in system.get("planets", []):
-        out.append(Entry(planet["name"], "belt" if planet["type_code"] in BELT_TYPES else "planet", star))
+        out.append(Entry(planet["name"], "belt" if planet["type_code"] in BELT_TYPES else "planet", stars[0]))
         out.extend(Entry(moon["name"], "moon", planet["name"]) for moon in planet.get("moons", []))
     return out
 

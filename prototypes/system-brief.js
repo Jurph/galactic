@@ -91,7 +91,7 @@ const BELT_KINDS = {
 };
 function beltBrief(b, system) {
   const belt = b.belt, [title, origin] = BELT_KINDS[belt.origin];
-  const starName = nameOf(b.system, b.starObj?.name || system?.star?.name) || 'the star';
+  const starName = nameOf(b.system, b.starObj?.name || (system && primaryStar(system).name)) || 'the star';
   return briefSection(title, [
     ['Origin', origin],
     ['Extent', `${briefNumber(belt.inner_au)} to ${briefNumber(belt.outer_au)} AU from ${starName}`],
@@ -117,7 +117,7 @@ function systemBrief(b, system) {
   const airless = b.atmosphere.kind === 'NONE' || !(b.atmosphere.surface_pressure_bar > 0);
   const air = AIR_NAMES[b.atmosphere.kind] || b.atmosphere.kind;
   const parent = b.parent && system?.planets?.find(p => p.name === b.parent);
-  const starName = nameOf(b.system, b.starObj?.name || system?.star?.name) || 'the star';
+  const starName = nameOf(b.system, b.starObj?.name || (system && primaryStar(system).name)) || 'the star';
   const parentName = b.parent ? nameOf(b.system, b.parent) : null;
   const lockedName = b.spin.tidal_lock === 'star' ? starName : parentName;
   const spin = spinObliquity(b);

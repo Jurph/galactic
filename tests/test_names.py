@@ -18,7 +18,7 @@ def _system(star=STAR, planets=None):
         {"name": f"{star} f", "type_code": "IG", "moons": [
             {"name": f"{star} f I", "type_code": "O"}, {"name": f"{star} f II", "type_code": "I"}]},
     ]
-    return {"name": star, "star": {"name": star}, "planets": planets}
+    return {"name": star, "stars": [{"name": star}], "planets": planets}
 
 
 @pytest.fixture

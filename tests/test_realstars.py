@@ -226,7 +226,7 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
     assert known["Proxima Cen b"].radius_km == pytest.approx(1.02 * 6371)
     assert known["Proxima Cen b"].mass_kg >= 1.055 * M_EARTH
     assert "mass_kg (M sin i / sin i)" in known["Proxima Cen b"].estimated
-    assert system.star.source == "catalog" and dict(system.star.catalog_ids)["HIP"] == "70890"
+    assert system.primary.source == "catalog" and dict(system.primary.catalog_ids)["HIP"] == "70890"
     catalog = list(known.values())
     fill_ins = [planet for planet in system.planets if planet.source == "procgen" and planet.belt is None]
     assert fill_ins == sorted(fill_ins, key=lambda planet: planet.heliocentric_distance_au)
@@ -238,7 +238,7 @@ def test_known_planets_keep_catalog_values_and_generated_fill_ins_keep_hill_clea
         for planet in catalog:
             mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
             mutual_hill = mean_axis * (
-                (fill_in.mass_kg + planet.mass_kg) / (3 * system.star.mass_kg)
+                (fill_in.mass_kg + planet.mass_kg) / (3 * system.primary.mass_kg)
             ) ** (1 / 3)
             assert abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) >= 10 * mutual_hill
 
@@ -268,7 +268,7 @@ def test_catalog_giants_and_white_dwarfs_keep_unusual_stellar_properties():
     assert white_dwarf.star().spectral_class == "D"
     assert white_dwarf.star().radius_km < 0.1 * 695_700
     giant_system = generate_system_for(giant)
-    surface_au = 1.2 * giant_system.star.radius_km / AU_KM
+    surface_au = 1.2 * giant_system.primary.radius_km / AU_KM
     assert all(
         planet.source == "catalog"
         or planet.heliocentric_distance_au * (1 - planet.orbit.eccentricity) > surface_au

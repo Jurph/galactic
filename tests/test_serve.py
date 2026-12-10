@@ -315,7 +315,7 @@ def test_given_names_reach_every_listing(isolated_atlas):
     server = GalaxyServer(1, no_refresh=True)
     try:
         model = server.system(record.code)
-        star = model["star"]["name"]
+        star = model["stars"][0]["name"]
         server.set_name(record.code, {"body": star, "name": "Angeline"})
         assert server.systems()["systems"][0]["display_name"] == "Angeline"
         planets = [row for row in server.bodies()["bodies"] if row["kind"] == "planet"]
