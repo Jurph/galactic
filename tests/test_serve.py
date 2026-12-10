@@ -344,3 +344,20 @@ def test_real_star_aliases_use_the_permanent_code_for_names(isolated_atlas):
         assert server.star_names()["names"]["HIP 70890"] == "Nearest Star"
     finally:
         _close(server)
+
+
+def test_server_start_moves_legacy_names_to_body_keys(isolated_atlas):
+    with serve.Atlas() as atlas:  # an atlas from before body keys: names stored by generated name
+        atlas.db.execute("DELETE FROM meta WHERE key = 'names_keyed_by'")
+        atlas.put_name("HIP 70890", "Proxima Centauri", "Nearest Star", "user")
+        atlas.put_name("HIP 70890", "Proxima Cen b", "Ember", "user")
+        atlas.db.commit()
+    server = GalaxyServer(1, no_refresh=True)
+    try:
+        with serve.Atlas() as atlas:
+            assert atlas.given_names("HIP 70890") == {"star/A": ("Nearest Star", "user"),
+                                                      "known/Proxima Cen b": ("Ember", "user")}
+        assert server.names("Proxima Centauri")["names"]["Proxima Cen b"]["name"] == "Ember"
+        assert server.star_names()["names"]["HIP 70890"] == "Nearest Star"
+    finally:
+        _close(server)

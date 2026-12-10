@@ -27,6 +27,7 @@ from pathlib import Path
 from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
 from .model import BELT_TYPES, Body, StarSystem
+from .names import PRIMARY_STAR_KEY
 from .population import GRID_DIR, GRID_FILES
 from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
@@ -229,6 +230,8 @@ class Atlas:
         if stored and stored[0] != MODEL_VERSION:
             self.db.execute("UPDATE systems SET model_version=NULL")
         self.db.execute("INSERT OR REPLACE INTO meta VALUES ('model_version', ?)", (MODEL_VERSION,))
+        if not self.db.execute("SELECT 1 FROM names LIMIT 1").fetchone():  # nothing stored by generated name
+            self.db.execute("INSERT OR IGNORE INTO meta VALUES ('names_keyed_by', 'key')")
 
     def __enter__(self):
         return self
@@ -292,9 +295,8 @@ class Atlas:
         for code, name, display_name, spectral_class, age_years, metallicity_dex, x, y, z, bodies_json in self.db.execute(
             """SELECT s.code, COALESCE(s.name, json_extract(s.model, '$.name')), n.name, s.star_class,
                       COALESCE(s.age_years, json_extract(s.model, '$.age_years')), s.metallicity_dex, s.x, s.y, s.z, s.bodies
-               FROM systems s LEFT JOIN names n
-                 ON n.system_code = s.code AND n.body = COALESCE(s.name, s.code)
-               WHERE s.model IS NOT NULL ORDER BY s.code"""
+               FROM systems s LEFT JOIN names n ON n.system_code = s.code AND n.body = ?
+               WHERE s.model IS NOT NULL ORDER BY s.code""", (PRIMARY_STAR_KEY,)
         ):
             bodies = [BodySummary(**body) for body in json.loads(bodies_json or "[]")]
             counted = [body for body in bodies if body.type_code not in BELT_TYPES]
@@ -368,7 +370,7 @@ class Atlas:
         self.db.commit()
 
     def given_names(self, system_code: str) -> dict[str, tuple[str, str]]:
-        """Given names in one system: generated body name -> (name, source)."""
+        """Given names keyed by stable body identifier."""
         return {body: (name, source) for body, name, source in self.db.execute(
             "SELECT body, name, source FROM names WHERE system_code = ?", (system_code,))}
 
@@ -385,11 +387,9 @@ class Atlas:
         for start in range(0, len(codes), 500):
             chunk = codes[start:start + 500]
             out.update(self.db.execute(
-                f"""SELECT n.system_code, n.name FROM names n
-                    JOIN systems s ON s.code = n.system_code
-                    WHERE n.body = COALESCE(s.name, s.code)
-                    AND n.system_code IN ({','.join('?' * len(chunk))})""",
-                chunk,
+                f"""SELECT system_code, name FROM names
+                    WHERE body = ? AND system_code IN ({','.join('?' * len(chunk))})""",
+                (PRIMARY_STAR_KEY, *chunk),
             ).fetchall())
         return out
 

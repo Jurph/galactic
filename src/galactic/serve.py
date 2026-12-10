@@ -101,8 +101,12 @@ class GalaxyServer:
         self._refresh_batch = 4 * max(1, workers)
         self._last_request = time.monotonic()
         self._refresh_stop = threading.Event()
-        with self._atlas():
-            pass
+        with self._atlas() as atlas:
+            legacy = naming.legacy_codes(atlas)
+        if legacy:  # given names stored by generated name: re-key them before any request reads them
+            payloads = {code: self._current_payload(code) for code in legacy}
+            with self._db_lock, self._atlas() as atlas:
+                naming.migrate_names(atlas, payloads)
         if not no_refresh:
             self._refresh_thread = threading.Thread(target=self._refresh_loop, daemon=True)
             self._refresh_thread.start()
@@ -295,6 +299,15 @@ class GalaxyServer:
             record = error.replacement
         return record.code, self.system(record.code)
 
+    def _current_payload(self, code):
+        """The system stored under names key `code` as it generates now; None once `code` names no system
+        (its star was replaced, or the code is unknown), so its given names stay orphans."""
+        try:
+            key, system = self._named_system(code)
+        except (LookupError, ValueError):
+            return None
+        return system if key == code else None
+
     def names(self, key):
         key, system = self._named_system(key)
         with self._atlas() as atlas:
@@ -315,16 +328,12 @@ class GalaxyServer:
                                     source=payload.get("source", "user"), **flags)
 
     def star_names(self):
-        """Catalog and given star names, by system key, for system pickers."""
-        stars = {key: system["stars"][0]["name"] for key, system in _catalog().items()}
+        """Given and proper names of each system's primary star, by system key, for system pickers."""
         with self._atlas() as atlas:
-            system_stars = dict(atlas.db.execute(
-                "SELECT code, COALESCE(name, code) FROM systems WHERE model IS NOT NULL"
-            ))
-            stars.update(system_stars)
-            names = {code: name for code, name in system_stars.items() if name != code}
-            rows = atlas.db.execute("SELECT system_code, body, name FROM names").fetchall()
-        names.update({code: name for code, body, name in rows if body == stars.get(code, code)})
+            names = {code: name for code, name in atlas.db.execute(
+                "SELECT code, COALESCE(name, code) FROM systems WHERE model IS NOT NULL") if name != code}
+            names.update(atlas.db.execute("SELECT system_code, name FROM names WHERE body = ?",
+                                          (naming.PRIMARY_STAR_KEY,)))
         return {"names": names}
 
     def systems(self):

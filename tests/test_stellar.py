@@ -1,0 +1,73 @@
+import math
+from dataclasses import replace
+
+import pytest
+
+from galactic.orbits import AU_KM, EARTH_IRRADIANCE_W_M2, SOLAR_LUMINOSITY_W
+from galactic.stars import main_sequence_star
+from galactic.stellar import Host, Pair, PairOrbit, StellarEnvironment, _p_critical, _s_critical
+
+
+def twins():
+    return (replace(main_sequence_star("A", 1.0), component="A"),
+            replace(main_sequence_star("B", 1.0), component="B"))
+
+
+def test_holman_wiegert_hand_values():
+    assert _s_critical(0.5, 0) == pytest.approx(0.274)
+    assert _p_critical(0.5, 0) == pytest.approx(2.3875)
+
+
+def test_binary_hosts_and_tight_window():
+    a, b = twins()
+    env = StellarEnvironment(Pair(a, b, PairOrbit(20, 0.3)))
+    assert [host.label for host in env.hosts] == ["AB", "A", "B"]
+    assert env.hosts[1].outer_au == pytest.approx(0.5 * _s_critical(0.5, 0.3) * 20)
+    tight = StellarEnvironment(Pair(replace(a, radius_km=4 * a.radius_km), replace(b, radius_km=4 * b.radius_km),
+                                    PairOrbit(0.1, 0)))
+    assert [host.label for host in tight.hosts] == ["AB"]
+    values = []
+    for separation in (1, 10, 20, 200):
+        hosts = StellarEnvironment(Pair(a, b, PairOrbit(separation, 0))).hosts
+        values.append(next(host.occurrence for host in hosts if host.label == "A"))
+    assert values == pytest.approx((0, 0.15, values[2], 1))
+    assert 0 < values[2] < 1
+
+
+def test_light_adds_the_companions_orbit_averaged_flux():
+    a, b = twins()
+    host = StellarEnvironment(Pair(a, b, PairOrbit(20, 0.6))).hosts[1]
+    light, alone = host.light(1), Host.single(a).light(1)
+    companion = b.luminosity_solar * SOLAR_LUMINOSITY_W / (4 * math.pi * (20 * AU_KM * 1000) ** 2) / math.sqrt(1 - 0.36)
+    assert light.irradiance_w_m2 == pytest.approx(alone.irradiance_w_m2 + companion, rel=1e-12)
+    assert [source.star for source in light.sources] == ["A", "B"]
+    assert light.insolation_equivalent_au == pytest.approx(1 / math.sqrt(light.luminosity_solar))
+    assert light.luminosity_solar == pytest.approx(light.irradiance_w_m2 / EARTH_IRRADIANCE_W_M2, rel=1e-3)
+
+
+def test_hierarchical_triple():
+    a, b = twins()
+    c = replace(main_sequence_star("C", 0.8), component="C")
+    env = StellarEnvironment(Pair(c, Pair(a, b, PairOrbit(1, 0.1)), PairOrbit(100, 0.2)))
+    hosts = {host.label: host for host in env.hosts}
+    assert [host.label for host in env.hosts] == ["(AB)C", "AB", "A", "B", "C"]
+    assert hosts["A"].outer_au <= hosts["AB"].outer_au < math.inf and hosts["(AB)C"].outer_au == math.inf
+    assert hosts["AB"].inner_au == pytest.approx(_p_critical(0.5, 0.1) * 1)
+    assert {(comp.star.component, comp.distance_au) for comp in hosts["C"].companions} == {("A", 100), ("B", 100)}
+    assert {(comp.star.component, comp.distance_au) for comp in hosts["A"].companions} == {("B", 1), ("C", 100)}
+    assert [star.component for star in env.stars] == ["A", "B", "C"]
+
+
+def test_pair_host_reads_its_most_massive_star():
+    small = [replace(main_sequence_star(name, 0.6), component=name) for name in "AB"]
+    c = replace(main_sequence_star("C", 1.0), component="C")
+    env = StellarEnvironment(Pair(Pair(small[0], small[1], PairOrbit(1, 0)), c, PairOrbit(50, 0)))
+    assert env.hosts[0].label == "(AB)C" and env.hosts[0].star.component == "C"
+
+
+def test_single_host_is_unchanged():
+    (a, _) = twins()
+    env = StellarEnvironment.single(a)
+    assert env.hosts == (Host.single(a),)
+    for distance in (0.5, 1, 3):
+        assert env.hosts[0].light(distance) == Host.single(a).light(distance)
