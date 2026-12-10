@@ -47,17 +47,22 @@ function spinObliquity(b) {
   const seasonal = Math.min(axial, 180 - axial);
   return { axial, seasonal, retrograde: axial > 90 };
 }
-function solarDay(b, parent) {
-  const sidereal = Math.abs(b.spin.rotation_period_hours);
-  const orbitDays = b.kind === 'moon' ? parent?.orbit?.period_days : b.orbit?.period_days;
-  const orbitHours = orbitDays * 24;
-  const { retrograde } = spinObliquity(b);
-  const spinFrequency = sidereal ? (retrograde ? -1 : 1) / sidereal : 0;
-  const frequency = orbitHours && sidereal ? Math.abs(spinFrequency - 1 / orbitHours) : 0;
-  const solarHours = frequency ? 1 / frequency : Infinity;
-  const solar = solarHours < 48 ? compactDuration(solarHours, 'hour') : compactDuration(solarHours / 24, 'day');
-  const rotation = sidereal < 48 ? compactDuration(sidereal, 'hour') : compactDuration(sidereal / 24, 'day');
-  return `${solar} solar day · ${rotation} ${retrograde ? 'retrograde ' : ''}rotation`;
+function periodText(hours) {
+  const days = hours / 24;
+  if (hours < 1) return `${briefNumber(hours * 60)} min`;
+  if (hours < 48) return `${briefNumber(hours)} h`;
+  if (days < 365.25) return `${briefNumber(days)} days`;
+  const years = days / 365.25;
+  return `${years < 1000 ? briefNumber(years) : years.toLocaleString('en-US', { maximumSignificantDigits: 3 })} years`;
+}
+function meanSolarDayHours(b, parent) {
+  const annualOrbit = parent ? parent.orbit : b.orbit;
+  const orbitHours = annualOrbit.period_days * 24;
+  const retrograde = spinObliquity(b).retrograde !== Boolean(parent && b.orbit.inclination_deg > 90);
+  const spin = (retrograde ? -1 : 1) / b.spin.rotation_period_hours;
+  const meanMotion = 1 / orbitHours;
+  const relative = Math.abs(spin - meanMotion);
+  return relative <= 1e-10 * Math.max(Math.abs(spin), meanMotion) ? Infinity : 1 / relative;
 }
 function seasons(b, parent) {
   if (b.spin.tidal_lock === 'star') return 'Fixed day and night sides';
@@ -102,17 +107,95 @@ function beltBrief(b, system) {
     belt.age_myr != null ? ['Since the impact', elapsedYears(belt.age_myr * 1e6)] : null,
   ]);
 }
+const componentsOf = label => label.replace(/[()]/g, '').split('');
+function stellarName(system, component) {
+  const name = system.stars.find(s => s.component === component)?.name || component;
+  return nameOf(system.name, name);
+}
+function namesOfComponents(system, components) {
+  return components.map(c => stellarName(system, c)).join(' and ');
+}
 function hostLabel(b, system) {
   const host = b.host || system?.stars?.[0]?.component;
-  if (!host) return 'the star';
-  const names = Object.fromEntries((system?.stars || []).map(s => [s.component, s.name]));
-  const label = host.replace(/[()]/g, '').split('').map(c => names[c] || c).join(' + ');
-  return label || 'the star';
+  return host ? namesOfComponents(system, componentsOf(host)) : 'the star';
 }
-function sourceBrief(b, system) {
-  const sources = b.illumination?.sources || [];
-  if (!sources.length) return null;
-  return ['Starlight', sources.map(s => `${briefNumber(s.irradiance_w_m2)} W/m² from ${s.star || s.component}`).join(' · ')];
+function starlightText(b, system) {
+  const { insolation_earth, sources } = b.illumination;
+  const total = `${briefNumber(insolation_earth)} × Earth`;
+  if (!sources?.length) return total;
+  return `${total} total · ${sources.map(s => `${briefNumber(s.irradiance_w_m2)} W/m² from ${stellarName(system, s.component)}`).join(' · ')}`;
+}
+function stellarOrbitRows(star, system) {
+  const rows = [];
+  let part = star.component;
+  for (const pair of [...(system?.pairs || [])].reverse()) {
+    if (pair.primary !== part && pair.secondary !== part) continue;
+    const sibling = pair.primary === part ? pair.secondary : pair.primary;
+    const label = namesOfComponents(system, componentsOf(sibling));
+    const geometry = `${periodText(pair.period_days * 24)} · ${briefNumber(pair.semi_major_axis_au)} AU relative orbit` +
+      ` · inclination ${briefNumber(pair.inclination_deg)}° · e ${briefNumber(pair.eccentricity)}`;
+    rows.push([part === star.component ? 'Shared orbit' : 'Outer orbit', `With ${label} · ${geometry}`]);
+    part = pair.label;
+  }
+  return rows;
+}
+
+// Photopic response sampled every 50 nm. Compare blackbody lux per bolometric watt with the Sun;
+// the brightness bands describe overhead light above the atmosphere, not visibility by latitude.
+const VISUAL_RESPONSE = [0.0004, 0.038, 0.323, 0.995, 0.631, 0.107, 0.0041];
+function visualFraction(temperature) {
+  let weighted = 0;
+  for (let i = 0; i < VISUAL_RESPONSE.length; i++) {
+    const wavelength = 400 + 50 * i;
+    const x = 1.4388e7 / (temperature * wavelength);
+    weighted += VISUAL_RESPONSE[i] * x ** 4 / (wavelength * Math.expm1(x));
+  }
+  return weighted;
+}
+const SOLAR_VISUAL_FRACTION = visualFraction(5772);
+function dayNightText(b, system, parent) {
+  const orbit = parent ? parent.orbit : b.orbit;
+  const host = b.host || system.stars[0].component;
+  const components = componentsOf(host), name = hostLabel(b, system);
+  const lock = b.spin.tidal_lock;
+  const hours = meanSolarDayHours(b, parent);
+  const day = Number.isFinite(hours) ? `Mean solar day: ${periodText(hours)}` : 'No repeating mean solar day';
+  let text;
+  if (lock === 'star') {
+    text = components.length > 1
+      ? `Tidally locked to the barycentre of ${name}; the suns move around it in the sky.`
+      : `Tidally locked to ${name}; ${orbit.eccentricity >= 0.01
+          ? 'fixed day and night sides on average; the star shifts near the horizon' : 'fixed day and night sides'}.`;
+  } else {
+    const spin = `${periodText(b.spin.rotation_period_hours)} ${spinObliquity(b).retrograde ? 'retrograde ' : ''}rotation`;
+    const anchor = components.length > 1 ? ` relative to the barycentre of ${name}` :
+      b.illumination.sources?.length ? ` relative to ${name}` : '';
+    const resonance = b.spin.spin_orbit_ratio === 1.5 ? ' · 3:2 spin–orbit resonance' : '';
+    text = `${day}${anchor} · ${spin}${resonance}.`;
+    if (lock === 'parent') text = `Tidally locked; always faces ${nameOf(system.name, b.parent)}. ${text}`;
+  }
+  const sources = (b.illumination.sources || []).map(source => ({
+    component: source.component,
+    // Direct solar illuminance at Earth's orbit, per unit model irradiance.
+    lux: source.irradiance_w_m2 * 93 * visualFraction(source.temperature_k) / SOLAR_VISUAL_FRACTION,
+  })).sort((a, z) => z.lux - a.lux);
+  if (!sources.length) return text;
+  const bright = sources.filter(s => components.includes(s.component) && s.lux >= Math.max(100, 0.1 * sources[0].lux));
+  if (bright.length) {
+    const suns = namesOfComponents(system, bright.map(s => s.component));
+    text += ` ${suns} ${bright.length === 1 ? 'defines' : 'define'} the main daylight.`;
+  }
+  const bands = [
+    [100, Infinity, ['can provide daylight on its own', 'can each provide daylight on their own']],
+    [1, 100, ['can cast twilight-level light', 'can cast twilight-level light']],
+    [0.03, 1, ['can cast moonlight-level light', 'can cast moonlight-level light']],
+    [1e-8, 0.03, ['is visible against a dark sky', 'are visible against a dark sky']],
+  ];
+  for (const [low, high, descriptions] of bands) {
+    const companions = sources.filter(s => !bright.includes(s) && low <= s.lux && s.lux < high);
+    if (companions.length) text += ` ${namesOfComponents(system, companions.map(s => s.component))} ${descriptions[+(companions.length > 1)]}.`;
+  }
+  return text;
 }
 function systemBrief(b, system) {
   const age = system?.age_years;
@@ -121,9 +204,10 @@ function systemBrief(b, system) {
     ['Luminosity', `${briefNumber(b.luminosity_solar)} × Sun`],
     ['Mass', `${b.mass_kg.toExponential(3)} kg`], ['Radius', `${briefNumber(b.radius_km)} km`],
     age != null ? ['Age', elapsedYears(age)] : null,
+    ...stellarOrbitRows(b, system),
   ]);
   if (b.belt) return beltBrief(b, system);
-  const c = b.climate, s = b.surface, i = b.illumination, profile = c.profile_k;
+  const c = b.climate, s = b.surface, profile = c.profile_k;
   const percent = v => `${Math.round(v * 100)}%`, celsius = k => `${Math.round(k - 273.15)}°C`;
   const km = v => `${Math.round(v).toLocaleString('en-US')} km`;
   const airless = b.atmosphere.kind === 'NONE' || !(b.atmosphere.surface_pressure_bar > 0);
@@ -131,7 +215,6 @@ function systemBrief(b, system) {
   const parent = b.parent && system?.planets?.find(p => p.name === b.parent);
   const starName = hostLabel(b, system);
   const parentName = b.parent ? nameOf(b.system, b.parent) : null;
-  const lockedName = b.spin.tidal_lock === 'star' ? starName : parentName;
   const spin = spinObliquity(b);
   let html = briefSection(bodyType(b), [
     ['Host', starName],
@@ -158,9 +241,8 @@ function systemBrief(b, system) {
       return ['Water & ice', parts.join(' · ')];
     })() : null,
     !airless ? ['Clouds', b.sky.cloud_type === 'none' ? 'No clouds' : `${b.sky.cloud_type.replaceAll('_', ' ')} clouds, ${percent(b.sky.cloud_coverage)} cover`] : null,
-    sourceBrief(b, system) || ['Starlight', `${briefNumber(i.insolation_earth)} × Earth`],
-    ['Day & night', b.spin.tidal_lock === 'star' || b.spin.tidal_lock === 'parent' ?
-      `Tidally locked; always faces ${lockedName}` : solarDay(b, parent)],
+    ['Starlight', starlightText(b, system)],
+    ['Day & night', dayNightText(b, system, parent)],
     ['Seasons', seasons(b, parent)],
   ]);
   html += briefSection('Physical characteristics', [

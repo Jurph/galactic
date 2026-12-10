@@ -76,6 +76,7 @@
 
 <script src="bodies.js"></script>
 <script src="render-core.js"></script>
+<script src="system-brief.js"></script>
 <script>
 'use strict';
 
@@ -349,17 +350,20 @@ function cardLines(b) {
   if (b.kind === 'star') {
     return [`> ${bodyLabel(b).toUpperCase()}`, '', pad('CLASS', `${b.spectral_class}-TYPE STAR`), pad('SURFACE', `${Math.round(b.temperature_k)} K`),
       pad('LUMINOSITY', `${num(b.luminosity_solar)} SOL`), pad('MASS', `${num(b.mass_kg / 1.989e30)} SOL`), pad('RADIUS', `${num(b.radius_km / 695700)} SOL`),
-      pad('SYSTEM AGE', `${num(system.age_years / 1e9, 1)} GYR`), pad('PLANETS', `${planets.length}${belts.length ? ` + ${belts.length} BELT${belts.length > 1 ? 'S' : ''}` : ''}`)];
+      pad('SYSTEM AGE', `${num(system.age_years / 1e9, 1)} GYR`),
+      ...stellarOrbitRows(b, system).map(([key, value]) => pad(key.toUpperCase(), value)),
+      pad('PLANETS', `${planets.length}${belts.length ? ` + ${belts.length} BELT${belts.length > 1 ? 'S' : ''}` : ''}`)];
   }
   const retrograde = b.spin.axial_tilt_deg > 90;
-  const day = b.spin.tidal_lock !== 'none' ? `LOCKED TO ${b.spin.tidal_lock === 'star' ? 'STAR' : 'PARENT'}`
-    : `${num(b.spin.rotation_period_hours, 1)} H${retrograde ? ' (RETROGRADE)' : ''}`;
+  const parent = b.parent && system.planets.find(planet => planet.name === b.parent);
+  const day = dayNightText(b, system, parent);
   const year = b.kind === 'moon' ? `${num(b.orbit.period_days, 1)} D AROUND ${nameOf(system.name, b.parent).toUpperCase()}` : b.orbit.period_days > 730 ? `${num(b.orbit.period_days / 365.25, 1)} YR` : `${num(b.orbit.period_days, 1)} D`;
   const t = b.climate.surface_temperature_k;
   const lines = [`> ${bodyLabel(b).toUpperCase()}`, '',
     pad('CLASS', b.kind === 'moon' ? (MOON_NAMES[b.type_code] || b.type_code) : (TYPE_NAMES[b.type_code] || b.type_code)),
     pad('MASS', `${num(b.mass_kg / 5.972e24, 3)} EARTH`), pad('RADIUS', `${Math.round(b.radius_km)} KM`),
     pad('GRAVITY', `${num(b.surface_gravity_m_s2 / 9.81)} G`), pad('DAY', day),
+    pad('STARLIGHT', starlightText(b, system)),
     pad('AXIAL TILT', `${num(b.spin.axial_tilt_deg, 1)} DEG${retrograde ? ' (RETROGRADE)' : ''}`),
     pad(b.kind === 'moon' ? 'ORBIT' : 'YEAR', year),
     pad('SURFACE TEMP', `${Math.round(t)} K / ${Math.round(t - 273.15)} C`),
