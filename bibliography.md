@@ -435,3 +435,14 @@ otherwise title and venue.
 - **[152] Jones, J., White, R. J., Boyajian, T., et al. (2015).** The Ages of A-Stars. I. Interferometric
   Observations and Age Estimates for Stars in the Ursa Major Moving Group. *ApJ* 813, 58.
   [DOI](https://doi.org/10.1088/0004-637X/813/1/58). Used in: `data/real-star-ages.csv` (Mizar).
+
+## Temperate planet occurrence
+
+- **[153] Bryson, S., Kunimoto, M., Kopparapu, R. K., et al. (2021).** The Occurrence of Rocky
+  Habitable-zone Planets around Solar-like Stars from Kepler Data. *AJ* 161, 36.
+  [DOI](https://doi.org/10.3847/1538-3881/abc418). Used in: `population.py` (conservative-HZ small-planet
+  rate, Model 1 with the lower occurrence estimate).
+- **[154] Kopparapu, R. K., Ramirez, R. M., SchottelKotte, J., et al. (2014).** Habitable Zones around
+  Main-sequence Stars: Dependence on Planetary Mass. *ApJL* 787, L29.
+  [DOI](https://doi.org/10.1088/2041-8205/787/2/L29). Used in: `population.py` (Earth-mass runaway and
+  maximum greenhouse flux limits, Table 1).

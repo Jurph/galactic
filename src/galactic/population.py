@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from .atmospheres import MAXIMUM_GREENHOUSE, habitable_flux
 from .procgen import SeededRandom
 
 GRID_DIR = Path(__file__).with_name("occurrence")
@@ -43,6 +44,11 @@ GIANT_MASS_INDEX = -0.31  # dN ∝ M^α d ln M
 ROCKY_COEFF, ROCKY_EXPONENT, ROCKY_SIGMA_R = 0.98, 3.57, 0.0403
 VOLATILE_COEFF, VOLATILE_EXPONENT, VOLATILE_SIGMA_R = 1.64, 1.49, 0.146
 VALLEY_R0_RE, VALLEY_FLUX_INDEX, VALLEY_F0 = 1.86, 0.057, 100.0
+# Kopparapu et al. (2013), erratum Table 3; the early-M occurrence study uses this inner edge.
+_MOIST_GREENHOUSE = (1.0146, 8.1884e-5, 1.9394e-9, -4.3618e-12, -6.8260e-16)
+# Kopparapu et al. (2014), Table 1, one Earth mass, as used in Bryson et al.
+_KEPLER_RUNAWAY = (1.107, 1.332e-4, 1.58e-8, -8.308e-12, -1.931e-15)
+_KEPLER_MAXIMUM = (0.356, 6.171e-5, 1.698e-9, -3.198e-12, -5.575e-16)
 
 # Yang, Xie & Zhou (2020), §III.2.1 and Eqs. 15–16.
 INNER_MAX_COUNT = 10
@@ -121,6 +127,39 @@ class DrawnPlanet:
     radius_earth: float
 
 
+@dataclass(frozen=True, slots=True)
+class TemperateSurvey:
+    rate: float  # mean planets per star, not fraction of stars with a planet
+    minimum_radius_earth: float
+    inner_flux: float
+    outer_flux: float
+
+    def draw(self, rng: SeededRandom) -> DrawnPlanet:
+        radius = math.exp(rng.uniform(math.log(self.minimum_radius_earth), math.log(1.5)))
+        return _rocky_body(rng, radius)
+
+
+def temperate_survey(temperature_k: float) -> TemperateSurvey | None:
+    """Calibrate conservative-HZ small planets only within the dwarf survey domains."""
+    if 3000 <= temperature_k < 3900:
+        # Dressing & Charbonneau (2015), §7.4: 1–1.5 Earth radii, moist to maximum greenhouse.
+        rate, radius, inner_edge, outer_edge = 0.16, 1.0, _MOIST_GREENHOUSE, MAXIMUM_GREENHOUSE
+    elif 3900 <= temperature_k <= 6300:
+        # Bryson et al. (2021), Model 1, lower occurrence estimate. Use the K and G rows
+        # separately, and the pooled 4800–6300 K row for the remaining F-star tail.
+        rate = 0.32 if temperature_k < 5300 else 0.38 if temperature_k < 6000 else 0.37
+        radius, inner_edge, outer_edge = 0.5, _KEPLER_RUNAWAY, _KEPLER_MAXIMUM
+    else:
+        return None
+    return TemperateSurvey(rate, radius, habitable_flux(temperature_k, inner_edge),
+                           habitable_flux(temperature_k, outer_edge))
+
+
+def _rocky_body(rng: SeededRandom, radius: float) -> DrawnPlanet:
+    mass = ROCKY_COEFF * radius**ROCKY_EXPONENT * math.exp(rng.gauss(0, ROCKY_EXPONENT * ROCKY_SIGMA_R))
+    return DrawnPlanet("TE" if mass < 2.0 else "SE", mass, radius)
+
+
 def cold_body(rng: SeededRandom, mass_earth: float) -> DrawnPlanet:
     """Forecast type and radius for the HARPS mass domain (Chen & Kipping 2017, Table 1)."""
     terran_end, neptune_end = 2.04, 0.414 * M_JUPITER_EARTH
@@ -187,8 +226,7 @@ def draw(rng: SeededRandom, *, temperature_k: float, period_days: float, insolat
     if radius >= GIANT_RADIUS_RE:
         return DrawnPlanet("GG", giant_mass_earth(rng), radius)
     if radius < valley_radius_re(insolation_earth):
-        mass = ROCKY_COEFF * radius**ROCKY_EXPONENT * math.exp(rng.gauss(0, ROCKY_EXPONENT * ROCKY_SIGMA_R))
-        return DrawnPlanet("TE" if mass < 2.0 else "SE", mass, radius)
+        return _rocky_body(rng, radius)
     mass = VOLATILE_COEFF * radius**VOLATILE_EXPONENT * math.exp(rng.gauss(0, VOLATILE_EXPONENT * VOLATILE_SIGMA_R))
     return DrawnPlanet("IG", mass, radius)
 

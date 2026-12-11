@@ -29,7 +29,9 @@ from .belts import BeltSupply, impact_debris, inner_belt, outer_belt
 from .bombardment import SNOW_LINE_EQUIVALENT_AU, Target, bombard, embryo_impact
 from .climate import TRACE_FRACTION, WATER_TRIPLE_POINT_BAR, derive_climate, derive_sky
 from .galaxy import MILKY_WAY, GalaxySpec, draw_setting, setting_at
-from .history import SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, roll_events, with_resonance_gaps
+from .history import (
+    SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, poisson, roll_events, with_resonance_gaps,
+)
 from .model import (
     BELT_TYPE, Atmosphere, Belt, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem,
 )
@@ -54,6 +56,7 @@ COMPRESSED_SOLID_TYPES = frozenset({"SI", "TE", "SE", "CT"})
 MOON_ATMOSPHERE_CHANCE = {"O": 0.5, "T": 0.3}  # from solar's generate_moon_properties
 NO_ATMOSPHERE = Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
 PLANET_LETTERS = "bcdefghijklmnopqrstuvwxyz"
+MUTUAL_HILL_SPACING = 10  # same conservative clearance used for fill-ins around known planets
 ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 # Bond albedo of global cloud decks: Venus 0.76 (sulfuric acid), Titan 0.22–0.27 (organic haze).
 CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
@@ -355,13 +358,17 @@ def generate_planet(
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
     mass_prior_kg: float | None = None, system_eccentricity: bool = False, belt_supply: BeltSupply | None = None,
+    survey_prior: population.DrawnPlanet | None = None,
 ) -> Body:
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
     generation_class = generation_spectral_class(star)
     period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
-    survey, ptype = _draw_type(rng, inputs, star, distance_au, planet_type=planet_type,
-                               mass_prior_kg=mass_prior_kg, metallicity_dex=metallicity_dex)
+    if survey_prior is None:
+        survey, ptype = _draw_type(rng, inputs, star, distance_au, planet_type=planet_type,
+                                   mass_prior_kg=mass_prior_kg, metallicity_dex=metallicity_dex)
+    else:
+        survey, ptype = survey_prior, survey_prior.type_code
     raw_composition = pg.generate_composition(rng, ptype)
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
     if survey is not None:
@@ -636,10 +643,11 @@ class _Slot:
     planet_type: str | None
     mass_prior_kg: float | None
     system_eccentricity: bool
+    survey_prior: population.DrawnPlanet | None = None
 
 
-def _plan_orbits(seed: int, name: str, star: Star) -> list[_Slot]:
-    """Inner and cold populations, drawn independently: orbits, and masses for the cold planets."""
+def _plan_orbits(seed: int, name: str, star: Star, *, temperate: bool = True) -> list[_Slot]:
+    """Plan the inner chain, cold planets and calibrated temperate population."""
     spacing = SeededRandom(seed, f"{name}/planets")
     inner_count = population.inner_planet_count(SeededRandom(seed, f"{name}/incidence"), star.temperature_k)
     if inner_count is None:
@@ -664,11 +672,92 @@ def _plan_orbits(seed: int, name: str, star: Star) -> list[_Slot]:
     # Around brown dwarfs the √L-scaled inner edge falls inside the star itself. Slots keep their indices,
     # so every other planet's stream is unchanged.
     surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
-    return [slot for slot in slots if slot.distance_au > surface_au]
+    outside_surface = [slot for slot in slots if slot.distance_au > surface_au]
+    # Restrict the dwarf survey prior to FGKM hosts with log(g [cm/s²]) ≥ 4.
+    if not temperate or star.spectral_class not in {"F", "G", "K", "M"} or (
+        G * star.mass_kg / (star.radius_km * 1000) ** 2 < 100
+    ):
+        return outside_surface
+    survey = population.temperate_survey(star.temperature_k)
+    if survey is None:
+        return outside_surface
+    return _place_temperate(seed, name, star, outside_surface, survey, surface_au, len(slots))
+
+
+def _place_temperate(
+    seed: int, name: str, star: Star, slots: list[_Slot], survey: population.TemperateSurvey,
+    surface_au: float, next_index: int,
+) -> list[_Slot]:
+    """Replace the overlapping radius–flux cell, then sample dynamically clear log-radius intervals."""
+    inner = max(surface_au, math.sqrt(star.luminosity_solar / survey.inner_flux))
+    outer = math.sqrt(star.luminosity_solar / survey.outer_flux)
+    if inner >= outer:
+        return slots
+    other: list[_Slot] = []
+    occupied: list[tuple[float, float]] = []
+    rng = SeededRandom(seed, f"{name}/temperate")
+    count = min(poisson(rng, survey.rate), len(PLANET_LETTERS) - next_index)
+    for slot in slots:
+        a = slot.distance_au
+        in_zone = inner <= a <= outer
+        if not count and not in_zone:
+            other.append(slot)
+            continue
+        mass = slot.mass_prior_kg
+        if slot.planet_type is None:
+            preview_rng = SeededRandom(seed, f"{name}/{slot.index}")
+            if mass is None:
+                preview = population.draw(preview_rng, temperature_k=star.temperature_k,
+                                          period_days=orbital_period_days(a * AU_KM, star.mass_kg),
+                                          insolation_earth=insolation_equivalent_au(star, a)**-2)
+            else:
+                preview = population.cold_body(preview_rng, mass / M_EARTH)
+            if preview is not None:
+                if in_zone and survey.minimum_radius_earth <= preview.radius_earth < 1.5:
+                    continue
+                mass = preview.mass_earth * M_EARTH
+        other.append(slot)
+        if count and mass is not None:
+            occupied.append((a, mass))
+    for index in range(next_index, next_index + count):
+        body = survey.draw(rng)
+        mass = body.mass_earth * M_EARTH
+        distance = _temperate_distance(rng, inner, outer, mass, occupied, star.mass_kg)
+        if distance is not None:
+            other.append(_Slot(index, distance, None, None, True, body))
+            occupied.append((distance, mass))
+    return other
+
+
+def _temperate_distance(
+    rng: SeededRandom, inner: float, outer: float, mass: float, occupied: list[tuple[float, float]], star_mass: float,
+) -> float | None:
+    intervals = [(inner, outer)]
+    for a, neighbour_mass in occupied:
+        # Solve |a-b| ≥ spacing × (a+b)/2 × [(m1+m2)/3M★]^(1/3) for candidate orbit b.
+        k = 0.5 * MUTUAL_HILL_SPACING * ((mass + neighbour_mass) / (3 * star_mass)) ** (1 / 3)
+        if k >= 1:
+            return None
+        ratio = (1 - k) / (1 + k)
+        intervals = [(low, high) for start, end in intervals
+                     for low, high in ((start, min(end, a * ratio)), (max(start, a / ratio), end))
+                     if low < high]
+        if not intervals:
+            return None
+    # Weight each clear interval by its log width.
+    spans = [(math.log(low), math.log(high / low)) for low, high in intervals]
+    pick = rng.uniform(0, sum(width for _, width in spans))
+    for start, width in spans[:-1]:
+        if pick < width:
+            return math.exp(start + pick)
+        pick -= width
+    return math.exp(spans[-1][0] + pick)
 
 
 def _slot_type(seed: int, name: str, slot: _Slot, star: Star, metallicity_dex: float) -> str:
     """The type the slot's planet will draw, previewed on a fresh copy of its stream."""
+    if slot.survey_prior is not None:
+        return slot.survey_prior.type_code
     return _draw_type(SeededRandom(seed, f"{name}/{slot.index}"), _Inputs(None), star, slot.distance_au,
                       planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg, metallicity_dex=metallicity_dex)[1]
 
@@ -678,11 +767,11 @@ def _build_planets(
     galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply,
 ) -> list[Body]:
     return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), star, slot.distance_au,
-                            f"{prefix} {PLANET_LETTERS[slot.index]}", age_years=age_years,
+                            f"{prefix} {PLANET_LETTERS[letter]}", age_years=age_years,
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
-                            system_eccentricity=slot.system_eccentricity, belt_supply=supply)
-            for slot in slots]
+                            system_eccentricity=slot.system_eccentricity, belt_supply=supply, survey_prior=slot.survey_prior)
+            for letter, slot in enumerate(sorted(slots, key=lambda slot: slot.distance_au))]
 
 
 def plan_belts(rng: SeededRandom, star: Star, planets: list[tuple[float, str]]) -> tuple[Belt, ...]:
@@ -812,7 +901,7 @@ def _clear_of_known(fill_in: Body, known: list[Body], star: Star) -> bool:
     for planet in known:
         mean_axis = (fill_in.heliocentric_distance_au + planet.heliocentric_distance_au) / 2
         mutual_hill = mean_axis * ((fill_in.mass_kg + planet.mass_kg) / (3 * star.mass_kg)) ** (1 / 3)
-        if abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) < 10 * mutual_hill:
+        if abs(fill_in.heliocentric_distance_au - planet.heliocentric_distance_au) < MUTUAL_HILL_SPACING * mutual_hill:
             return False
     return True
 
@@ -827,7 +916,7 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
     star = record.star()
     age_years = record.age_gyr * 1e9
-    slots = _plan_orbits(record.seed, record.code, star)
+    slots = _plan_orbits(record.seed, record.code, star, temperate=not (record.known_planets or record.giant))
     # The belts follow the known planets and every generated slot; a fill-in later dropped for crowding a
     # known planet sits next to that planet, so the giant-and-gap test barely changes.
     architecture = [(k.distance_au, k.type_code) for k in (_known_inputs(record, p, star) for p in record.known_planets)]

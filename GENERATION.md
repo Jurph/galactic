@@ -208,8 +208,26 @@ Forecast radius using Forecaster's Neptunian and Jovian relations and scatter [8
 IG/GG on either side of the fitted 0.414 M_J transition. HARPS may underestimate long-period
 rates. No cold Earth-mass population, upper-limit-only rate, or >10,000 d extrapolation is inferred.
 
-Other out-of-grid planets and remnant survivors remain unmodeled. An empty system means neither
-modeled component drew a planet, not that the surveys rule out all planets around that star.
+**Temperate small planets.** The 400-day Kepler grid does not cover much of the conservative habitable
+zone around Sun-like and hotter stars. Replace the existing grid draws in the overlapping radius–flux
+cell with an independent Poisson draw of temperate planets. For dwarfs at 3900–5300 K and 5300–6000 K,
+use 0.32 and 0.38 planets/star, respectively, at 0.5–1.5 R⊕ (Bryson et al. [153], Model 1, lower estimates).
+At 6000–6300 K use their pooled 4800–6300 K rate of 0.37; the F-star tail has no separate fit here.
+Those rates bracket substantial uncertainty: the study uses two completeness extrapolations beyond
+500 days. For cool dwarfs at 3000–3900 K, use the early-M estimate of 0.16 at 1–1.5 R⊕ from
+Dressing & Charbonneau [19]; applying it across the cool grid assumes no temperature trend within M.
+These are mean counts, not measured host fractions or ocean frequencies.
+
+The flux bounds are runaway to maximum greenhouse with the Earth-mass fit [154] for the warmer
+sample, and moist to maximum greenhouse [34] for the M sample. The sampler is log-uniform in radius
+and in dynamically available semimajor axis; neither slope is fitted within the cell. Generated draws
+use the rocky mass–radius relation (§4.1) and must clear the other generated orbits by ten mutual Hill
+radii in semimajor axis; crowding can lower realized rates. That clearance is not a secular stability
+test. The extra calibration is not applied to giants or systems with known planets. It makes no
+changes to how atmosphere, surface water, or climate is calculated.
+
+Other out-of-grid planets and remnant survivors remain unmodeled. An empty system means no modeled
+component drew a planet that fit, not that the surveys rule out planets around that star.
 
 3.3 **Inner edge.** F/G/K inner systems (3900 ≤ T_eff < 7300 K) with at least two planets start from
 the EPOS multi-planet fit [97], Eq. (3), Table 2: probability per `d ln P` proportional to

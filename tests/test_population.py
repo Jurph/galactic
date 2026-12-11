@@ -3,8 +3,10 @@ import math
 import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
-from galactic.generate import M_EARTH, R_EARTH_KM, generate_planet, generate_system_around
-from galactic.population import cold_m_dwarfs, draw, epos_first_period, inner_planet_count, kepler_eccentricity, rv_eccentricity
+from galactic.generate import M_EARTH, PLANET_LETTERS, R_EARTH_KM, generate_planet, generate_system_around
+from galactic.population import (
+    cold_m_dwarfs, draw, epos_first_period, inner_planet_count, kepler_eccentricity, rv_eccentricity, temperate_survey,
+)
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -75,12 +77,52 @@ def test_cold_giants_can_exist_without_an_inner_system():
                 assert p.type_code == 'GG'
                 assert 30 <= p.mass_kg / M_EARTH <= 6000
                 assert p.heliocentric_distance_au < 32
+            elif p.orbit.period_days >= 400:
+                assert p.type_code in {"TE", "SE"}
+                assert 0.5 <= p.radius_km / R_EARTH_KM < 1.5
             else:
-                assert 0.78 <= p.orbit.period_days < 400
+                assert 0.78 <= p.orbit.period_days
         assert list(bodies) == sorted(bodies, key=lambda p: p.heliocentric_distance_au)
         if empty and cold_only and broad_tail:
             break
     assert empty and cold_only and broad_tail
+
+
+@pytest.mark.parametrize(("mass_solar", "min_radius", "lower_flux", "upper_flux", "rate"), [
+    (0.4, 1.0, 0.20, 0.95, 0.16),
+    (1.0, 0.5, 0.33, 1.14, 0.38),
+])
+def test_temperate_population_rate_and_orbit_clearance(mass_solar, min_radius, lower_flux, upper_flux, rate):
+    star = main_sequence_star("Survey", mass_solar)
+    survey = temperate_survey(star.temperature_k)
+    assert survey is not None
+    setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
+    total = 0
+    lone_beyond_grid = False
+    multiple = False
+    for seed in range(240):
+        system = generate_system_around(seed, "Survey", star, age_years=1e9, galaxy=setting)
+        bodies = [p for p in system.planets if p.belt is None]
+        assert [p.name for p in bodies] == [f"Survey {letter}" for letter in PLANET_LETTERS[:len(bodies)]]
+        temperate = [p for p in bodies if min_radius <= p.radius_km / R_EARTH_KM < 1.5
+                     and survey.outer_flux <= star.luminosity_solar / p.heliocentric_distance_au**2 <= survey.inner_flux]
+        total += len(temperate)
+        multiple |= len(temperate) > 1
+        lone_beyond_grid |= (len(bodies) == len(temperate) == 1 and bodies[0].orbit.period_days > 400)
+        for p in temperate:
+            assert p.type_code in {"TE", "SE"}
+            assert lower_flux < p.illumination.insolation_earth < upper_flux
+            a = p.heliocentric_distance_au
+            for q in bodies:
+                if q is p:
+                    continue
+                b = q.heliocentric_distance_au
+                hill = (a + b) / 2 * ((p.mass_kg + q.mass_kg) / (3 * star.mass_kg)) ** (1 / 3)
+                assert abs(a - b) >= 10 * hill
+    assert total / 240 == pytest.approx(rate, abs=0.09)
+    assert multiple
+    if mass_solar == 1.0:
+        assert lone_beyond_grid
 
 
 @pytest.mark.parametrize(("host_mass", "expected"), [(0.35, (0.089, 0, 0)), (0.45, (0.118, 0.012, 0.06))])
