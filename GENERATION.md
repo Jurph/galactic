@@ -490,6 +490,69 @@ obliquity distributions]`. Published catalog spin values override modeled ones.
 
 4.11 **Hill radius** `r_H = a(1 − e)·(M/3M★)^⅓` (`pg.calculate_hill_sphere_radius_km`) [53, 54].
 
+4.12 **Volatile history** (TE and SE procedural planets; `volatiles.evolve`, `energy_balance.solve`,
+`radiation.column`, `reflectance.py`). After the encounter history (§5) and spin, the atmosphere drawn
+in §4.6 (which only set the tidal spin budget, §4.9) and the water cover are replaced by the outcome of
+a volatile history; Bond albedo and climate come from its final energy balance, and the crater record
+(§6.5) is drawn from the same impact list (`bombardment.sample_impacts` plus the giant impacts).
+
+4.12.1 *Ledger.* CO₂, N₂, O₂ and H₂O are masses (kg) in interior, atmosphere, surface (oceans, ice; CO₂
+polar ice), crust (carbonate; oxidised rock) and space. Carbon and nitrogen start at Earth's per-mass
+inventories (Marty 2012 Table 1 [157]: surface and bulk-mantle C and N) times a log-uniform factor of
+1/3–3 each (design prior; no exoplanet constraint). The surface share starts outside the mantle: as
+seafloor carbonate where oceans condense (water and starlight below the runaway limit [34]; Sleep &
+Zahnle 2001 [164]), else in the air; N₂'s surface share starts in the air. Water starts at the drawn
+cover at Earth's ocean depth (0.71 cover = one Earth ocean per Earth area). Partial pressures are the
+column weight `g·M/A` shared by mole fraction.
+
+4.12.2 *Intervals.* 24 log-spaced intervals from 10 Myr to the system age; impacts apply at their dates.
+Solar-type hosts (≥ 5300 K) brighten by Gough's `L ∝ 1/(1 + 0.4(1 − t/4.57 Gyr))` [163], scaled to the
+present; cooler hosts are held at present luminosity. Each interval: runaway check; polar CO₂ ice
+returns to the air; outgassing of interior and crustal C and N at Earth's rate over Earth's stock
+(7.5 Tmol CO₂ yr⁻¹ [156]; a constant fraction per year); silicate weathering on unfrozen land with
+liquid water, `W = W⊕·(A/A⊕)·(land factor/Earth's)·(pCO₂/280 µbar)^0.5`, land factor
+`exp(0.09ΔT)(1 + 0.045ΔT)^0.65` per belt [156], `W⊕` = Earth's outgassing. Weathering re-balances CO₂
+much faster than an interval, so a liquid surface ends at the CO₂ where `W` equals outgassing (warm
+branch, bisection); a frozen one accumulates CO₂ until it thaws. If the only balance point lies at the
+freeze, the planet is in carbonate–silicate limit cycles [156] and is recorded frozen just short of the
+thaw. CO₂ above saturation at the coldest belt condenses as polar ice (frost point as §6.4.5).
+
+4.12.3 *Losses and gains.* A failed cosmic-shoreline roll (§4.6.2.1) sends everything reaching the air to
+space. Above the runaway flux [34] the oceans boil: hydrogen escapes, oxygen goes to the crust. Impacts:
+vagrants erode `m_imp((v/v_esc)² − 1)χ_a(η)` of air and keep `1 − χ_pr` of themselves (Shuvalov fits as
+given by Wyatt et al. 2020 eqs. 5–8 [160]); giant impacts remove `0.4x + 1.4x² − 0.8x³` of the air,
+`x = v·m/(v_esc·M)` (isothermal, Schlichting et al. 2015 [161]). Carbonaceous impactors deliver CI
+chondrite H, C and N as H₂O, CO₂ and N₂ (Lodders 2003 Table 3 [158]); comets 20% of their mass as CO₂
+(Wyatt et al.'s adopted value [160]); rocky and metallic impactors deliver nothing yet.
+
+4.12.4 *Oxygen.* Around M dwarfs a habitable-zone planet has the §4.6.2.3 30% chance of abiotic O₂: its
+water is lost at the start and `U(5, 200)` bar of O₂ remains. Otherwise oxygenic life (50%, design
+choice) oxygenates the air a `logU(1.5, 4)` Gyr delay after surface water became continuously liquid,
+to Earth's O₂ column; the O₂ fades into the crust if the oceans freeze. Kinds for renderers: CO₂ ≥ 50%
+of the air → CO2_THICK (≥ 10 bar) or CO2_THIN; O₂ ≥ 50% → O2; O₂ ≥ 5% → N2_O2; else N2; below 10⁻⁵ bar
+NONE.
+
+4.12.5 *Energy balance.* Annual-mean diffusive belts (9 latitude belts for rotators, 18 stellar-angle
+belts for star-locked planets): `S·q(1 − α) − (OLR − cloud IR) + d/dx[D(1 − x²)dT/dx] = 0` (North 1975
+[165]; Williams & Kasting 1997 [162]), solved by Newton iteration from a cold (230 K) or warm (290 K)
+start, so snowballs and thawed states are separate branches. Radiation: HEXTOR's lookup tables [155]:
+OLR from the 3000 K table (0.05–20 bar dry pressure, CO₂ ≤ 50%, 180–620 K, 80% humidity); albedo from the
+3000 K table for M dwarfs, the legacy Sun table (1 bar N₂) for ≥ 5300 K hosts, and a linear blend in
+between. Compositions beyond a table axis are evaluated at its edge and labelled `-clamped`; dry
+pressures outside 0.05–20 bar use the grey model (§6.4.1) instead. Surface albedos below the Sun table's
+0.2 floor follow an adding-method fit `R + t·a/(1 − r·a)` through its first three nodes. Diffusion
+`D = d₀·p·(m₀/m)²·(c_p/c_p0)`, `d₀` = 0.58 W m⁻² K⁻¹ (rotators [162]) or 3.10 (star-locked, HEXTOR's
+THAI calibration), without HEXTOR's rotation term. Surface: HEXTOR's ice ramp (273.15 → 263.15 K) for
+sea ice and, to keep the steady state continuous, for snow on land and the cloud rule too; ocean Fresnel
+albedo by zenith [155]; snow and blue-ice broadband albedos for the host's spectrum (Shields et al. 2013
+Table 2, bare surface [159]), sea ice their midpoint; bare land 0.30 [162]. Clouds (water worlds only):
+albedo `−0.078 + 0.65z` [162], cover 0.415 and longwave effect 21.2 W m⁻² fitted to present Earth
+(288 K, Bond albedo 0.306 [81]). The coldest-season profile keeps the analytic seasonal swing (§6.4.3)
+below the balance's annual mean.
+
+4.12.6 *Not modelled yet:* seafloor weathering, stagnant-lid outgassing, declining interior heat,
+small impactors' cumulative erosion, volatiles of rocky and metallic impactors, cometary water, H₂ and CH₄.
+
 ## 5. Encounter history (`history.roll_events`)
 
 Procedural planets roll their history before assembly, because impacts change spin (§5.6) and seed

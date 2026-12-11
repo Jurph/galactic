@@ -77,6 +77,7 @@ class Atmosphere:
     mean_molecular_mass_amu: float
     scale_height_km: float
     height_km: float
+    gases: tuple[tuple[str, float], ...] = ()  # partial pressures in bar, when a volatile history set them
 
     @property
     def present(self) -> bool:
@@ -102,6 +103,7 @@ class Climate:
     ice_cover_fraction: float  # water ice/snow (caps, sea ice), fraction of total area
     co2_frost_fraction: float
     melt_fraction: float  # surface above rock solidus (lava)
+    radiation_basis: str = "grey"  # grey optical depth, or the HEXTOR radiative-transfer table it came from
 
 
 BasinFill = Literal["none", "water", "ice", "magma", "lava"]  # magma = solidified mare plains; lava = molten now
@@ -220,6 +222,48 @@ class Event:
 
 
 @dataclass(frozen=True, slots=True)
+class Reservoirs:
+    """One volatile species, kg: interior (mantle), atmosphere, surface (water: oceans and ice; CO2: polar
+    ice), crust (carbonate for CO2, oxidised rock for O2) and space (escaped). Mass moves between them;
+    only impacts add any (tallied in ``delivered``, already counted in the other reservoirs)."""
+
+    interior: float = 0.0
+    atmosphere: float = 0.0
+    surface: float = 0.0
+    crust: float = 0.0
+    space: float = 0.0
+    delivered: float = 0.0
+
+    @property
+    def bound(self) -> float:
+        return self.interior + self.atmosphere + self.surface + self.crust
+
+
+@dataclass(frozen=True, slots=True)
+class VolatileEvent:
+    time_myr: float  # after the system formed
+    kind: str  # impact_erosion, giant_impact, froze, thawed, runaway, escape, limit_cycle, oxygenated, abiotic_oxygen
+    note: str
+
+
+@dataclass(frozen=True, slots=True)
+class Volatiles:
+    """A rocky planet's present volatile ledger and the events that shaped it (volatiles.py)."""
+
+    co2: Reservoirs
+    n2: Reservoirs
+    o2: Reservoirs
+    h2o: Reservoirs
+    events: tuple[VolatileEvent, ...] = ()
+    retains_atmosphere: bool = True
+    liquid_since_myr: float | None = None  # surface liquid water continuously since then (after formation)
+    climate_basis: str = "grey"
+
+    def species(self, name: str) -> Reservoirs:
+        return {"CO2": self.co2, "N2": self.n2, "O2": self.o2, "H2O": self.h2o}[name]
+
+
+@dataclass(frozen=True, slots=True)
 class Rings:
     """Equatorial (the planet's oblateness holds close material in its equator plane)."""
 
@@ -284,6 +328,7 @@ class Body:
     origin: MoonOrigin | None = None  # moons only
     estimated: tuple[str, ...] = ()  # catalog bodies: fields filled from procgen tables
     view_seed: int = 0  # hash of the physical parameters; same physics → same view
+    volatiles: Volatiles | None = None  # rocky planets with a volatile history (volatiles.py)
 
 
 @dataclass(frozen=True, slots=True)

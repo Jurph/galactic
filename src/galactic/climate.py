@@ -8,9 +8,14 @@ Venus ~735 K with no liquid water, Mars below water's triple point with CO2 fros
 from __future__ import annotations
 
 import math
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from .model import Atmosphere, Climate, CloudType, Composition, Sky
 from .procgen import SeededRandom
+
+if TYPE_CHECKING:
+    from .energy_balance import Balance
 
 # Grey-atmosphere infrared absorber strength per bar of the dry gases, by atmosphere type.
 # τ = pressure × absorber (+ water vapor); Ts = Teq · (1 + 0.75 τ)^¼ (Eddington grey approximation).
@@ -77,10 +82,15 @@ def water_boiling_point_k(pressure_bar: float) -> float | None:
 
 
 def co2_frost_point_k(atmosphere: Atmosphere) -> float | None:
-    if not atmosphere.kind.startswith("CO2"):
+    """CO2's frost point at its partial pressure (the total for CO2_* kinds without a gas breakdown)."""
+    partial = dict(atmosphere.gases).get("CO2")
+    if partial is None:
+        if not atmosphere.kind.startswith("CO2"):
+            return None
+        partial = atmosphere.surface_pressure_bar
+    if partial <= 1e-6:
         return None
-    pressure = max(atmosphere.surface_pressure_bar, 1e-6)
-    return 1 / (1 / CO2_SUBLIMATION_K_AT_1ATM - math.log(pressure / 1.01325) / CO2_LATENT_OVER_R_K)
+    return 1 / (1 / CO2_SUBLIMATION_K_AT_1ATM - math.log(partial / 1.01325) / CO2_LATENT_OVER_R_K)
 
 
 _SEASONS = 24
@@ -216,6 +226,49 @@ def derive_climate(
     angles, annual, coldest, _ = temperature_profiles(
         mean, redistribution, locked_to_star, axial_tilt_deg, PROFILE_STEP_DEG
     )
+    return _surface_climate(tau, mean, redistribution, angles, annual, coldest, atmosphere, composition,
+                            locked_to_star=locked_to_star, solid_surface=solid_surface)
+
+
+def climate_from_balance(
+    balance: Balance, atmosphere: Atmosphere, composition: Composition, *, axial_tilt_deg: float,
+) -> Climate:
+    """The present climate from the energy balance (volatiles.py): its annual-mean belt temperatures on the
+    exported profile grid. The balance is annual-mean only, so the coldest season keeps the analytic
+    profiles' seasonal swing below the annual mean."""
+    locked = balance.geometry.locked
+    centres, temps = balance.geometry.centres_deg, balance.temperatures_k
+    mean = balance.mean_k
+    redistribution = heat_redistribution(atmosphere.surface_pressure_bar)
+    angles, analytic_annual, analytic_coldest, _ = temperature_profiles(
+        mean, redistribution, locked, axial_tilt_deg, PROFILE_STEP_DEG)
+    annual = tuple(_interpolate(centres, temps, a) for a in angles)
+    coldest = annual if locked else tuple(
+        max(NIGHT_FLOOR_K, t - (a - c)) for t, a, c in zip(annual, analytic_annual, analytic_coldest))
+    absorbed_k = (balance.absorbed_w_m2 / 4 / 5.670374419e-8) ** 0.25 if balance.absorbed_w_m2 > 0 else 0.0
+    tau = (4 / 3) * ((mean / absorbed_k) ** 4 - 1) if absorbed_k > 0 else 0.0
+    return replace(_surface_climate(max(0.0, tau), mean, redistribution, angles, annual, coldest, atmosphere,
+                                    composition, locked_to_star=locked, solid_surface=True),
+                   radiation_basis=balance.basis)
+
+
+def _interpolate(xs: tuple[float, ...], ys: tuple[float, ...], x: float) -> float:
+    if x <= xs[0]:
+        return ys[0]
+    if x >= xs[-1]:
+        return ys[-1]
+    for a, b, ya, yb in zip(xs, xs[1:], ys, ys[1:]):
+        if a <= x <= b:
+            return ya + (yb - ya) * (x - a) / (b - a)
+    return ys[-1]
+
+
+def _surface_climate(
+    tau: float, mean: float, redistribution: float, angles: tuple[float, ...], annual: tuple[float, ...],
+    coldest: tuple[float, ...], atmosphere: Atmosphere, composition: Composition, *, locked_to_star: bool,
+    solid_surface: bool,
+) -> Climate:
+    """Water phase, ice, CO2 frost and lava from temperature profiles."""
     boil = water_boiling_point_k(atmosphere.surface_pressure_bar)
     frost = co2_frost_point_k(atmosphere)
     water = composition.water_coverage if solid_surface else 0.0

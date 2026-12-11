@@ -10,6 +10,11 @@ Images and GIFs generated with this tool are also licensed CC BY-NC-SA 4.0.
 Exception: prototypes/vendor/ contains gifenc 1.0.3 (Matt DesLauriers), MIT licence, with its own licence
 text in that directory.
 
+Exception: src/galactic/radiation_tables/ holds radiation lookup tables converted from HEXTOR
+(Copyright (c) 2020 Blue Marble Space; Haqq-Misra & Hayworth 2022), MIT licence, with its licence text in
+that directory as LICENSE-HEXTOR. The water Fresnel reflectance table in src/galactic/reflectance.py comes
+from the same source under the same licence.
+
 data/real-stars.csv, data/real-planets.csv and data/real-star-ages.csv are compiled from public
 astronomical data and the published literature (each age row cites its paper), which remain under their
 providers' terms and are acknowledged here:

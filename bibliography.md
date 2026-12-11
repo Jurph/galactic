@@ -446,3 +446,43 @@ otherwise title and venue.
   Main-sequence Stars: Dependence on Planetary Mass. *ApJL* 787, L29.
   [DOI](https://doi.org/10.1088/2041-8205/787/2/L29). Used in: `population.py` (Earth-mass runaway and
   maximum greenhouse flux limits, Table 1).
+
+## Volatile history and climate
+
+- **[155] Haqq-Misra, J. & Hayworth, B. P. C. (2022).** An Energy Balance Model for Rapidly and
+  Synchronously Rotating Terrestrial Planets. *PSJ* 3, 32. [DOI](https://doi.org/10.3847/PSJ/ac49eb).
+  Software: HEXTOR 4.3.0, [DOI](https://doi.org/10.5281/zenodo.20074008), MIT licence, commit
+  45da4556. Used in: `radiation.py` (OLR and albedo lookup tables), `reflectance.py` (ocean Fresnel
+  table), `energy_balance.py` (ice ramp, belt albedo rule, star-locked diffusion coefficient).
+- **[156] Haqq-Misra, J., Kopparapu, R. K., Batalha, N. E., Harman, C. E. & Kasting, J. F. (2016).**
+  Limit Cycles Can Reduce the Width of the Habitable Zone. *ApJ* 827, 120.
+  [DOI](https://doi.org/10.3847/0004-637X/827/2/120). Used in: `volatiles.py` (weathering law eq. 3,
+  Earth outgassing 7.5 Tmol yr⁻¹, limit cycles).
+- **[157] Marty, B. (2012).** The origins and concentrations of water, carbon, nitrogen and noble gases on
+  Earth. *EPSL* 313–314, 56–66. [DOI](https://doi.org/10.1016/j.epsl.2011.10.040). Used in:
+  `volatiles.py` (surface and bulk-mantle carbon and nitrogen, Table 1).
+- **[158] Lodders, K. (2003).** Solar System Abundances and Condensation Temperatures of the Elements.
+  *ApJ* 591, 1220–1247. [DOI](https://doi.org/10.1086/375492). Used in: `volatiles.py` (CI chondrite H,
+  C, N, Table 3).
+- **[159] Shields, A. L., Meadows, V. S., Bitz, C. M., et al. (2013).** The Effect of Host Star Spectral
+  Energy Distribution and Ice-Albedo Feedback on the Climate of Extrasolar Planets. *Astrobiology* 13,
+  715–739. [DOI](https://doi.org/10.1089/ast.2012.0961). Used in: `reflectance.py` (snow and blue-ice
+  broadband albedo by host spectrum, Table 2).
+- **[160] Wyatt, M. C., Kral, Q. & Sinclair, C. A. (2020).** Susceptibility of planetary atmospheres to
+  mass loss and growth by planetesimal impacts: the impact shoreline. *MNRAS* 491, 782.
+  [DOI](https://doi.org/10.1093/mnras/stz3052). Used in: `volatiles.py` (Shuvalov 2009 erosion and
+  retention fits, eqs. 5–8; cometary volatile fraction).
+- **[161] Schlichting, H. E., Sari, R. & Yalinewich, A. (2015).** Atmospheric mass loss during planet
+  formation: The importance of planetesimal impacts. *Icarus* 247, 81–94.
+  [DOI](https://doi.org/10.1016/j.icarus.2014.09.053). Used in: `volatiles.py` (giant-impact global loss).
+- **[162] Williams, D. M. & Kasting, J. F. (1997).** Habitable Planets with High Obliquities. *Icarus*
+  129, 254–267. [DOI](https://doi.org/10.1006/icar.1997.5759). Used in: `energy_balance.py` (diffusion
+  coefficient and its scaling, cloud albedo), `reflectance.py` (ground albedo).
+- **[163] Gough, D. O. (1981).** Solar interior structure and luminosity variations. *Solar Physics* 74,
+  21–34. [DOI](https://doi.org/10.1007/BF00151270). Used in: `volatiles.py` (solar-type brightening).
+- **[164] Sleep, N. H. & Zahnle, K. (2001).** Carbon dioxide cycling and implications for climate on
+  ancient Earth. *JGR Planets* 106, 1373–1399. [DOI](https://doi.org/10.1029/2000JE001247). Used in:
+  `volatiles.py` (early CO₂ buried as seafloor carbonate).
+- **[165] North, G. R. (1975).** Theory of Energy-Balance Climate Models. *J. Atmos. Sci.* 32, 2033–2043.
+  [DOI](https://doi.org/10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2). Used in: `energy_balance.py`
+  (diffusive latitudinal energy balance).

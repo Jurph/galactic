@@ -22,18 +22,24 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import population
+from . import population, volatiles
 from . import procgen as pg
-from .atmospheres import solid_atmosphere_type
+from .atmospheres import (
+    ABIOTIC_O2_CHANCE, M_DWARF_MAX_TEFF_K, OXYGENATION_DELAY_GYR, OXYGENIC_LIFE_CHANCE, in_habitable_zone,
+    retention_probability, solid_atmosphere_type,
+)
 from .belts import BeltSupply, impact_debris, inner_belt, outer_belt
-from .bombardment import SNOW_LINE_EQUIVALENT_AU, Target, bombard, embryo_impact
-from .climate import TRACE_FRACTION, WATER_TRIPLE_POINT_BAR, derive_climate, derive_sky
+from .bombardment import (
+    SNOW_LINE_EQUIVALENT_AU, Impact, Target, bombard, crater_record, embryo_impact, sample_impacts,
+)
+from .climate import TRACE_FRACTION, WATER_TRIPLE_POINT_BAR, climate_from_balance, derive_climate, derive_sky
 from .galaxy import MILKY_WAY, GalaxySpec, draw_setting, setting_at
 from .history import (
     SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, poisson, roll_events, with_resonance_gaps,
 )
 from .model import (
-    BELT_TYPE, Atmosphere, Belt, Body, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star, StarSystem,
+    BELT_TYPE, Atmosphere, Belt, Body, Climate, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star,
+    StarSystem, Volatiles,
 )
 from .orbits import (
     AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin, irradiance_w_m2,
@@ -53,6 +59,9 @@ M_EARTH = 5.972e24
 R_EARTH_KM = 6371.0
 GAS_TYPES = frozenset({"GG", "IG"})
 COMPRESSED_SOLID_TYPES = frozenset({"SI", "TE", "SE", "CT"})
+# Rocky planets whose atmosphere, water and climate come from a volatile history (volatiles.py). Silicate
+# remnants and chthonian cores keep the drawn atmosphere until their inventories are modelled.
+VOLATILE_TYPES = frozenset({"TE", "SE"})
 MOON_ATMOSPHERE_CHANCE = {"O": 0.5, "T": 0.3}  # from solar's generate_moon_properties
 NO_ATMOSPHERE = Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
 PLANET_LETTERS = "bcdefghijklmnopqrstuvwxyz"
@@ -259,9 +268,11 @@ def assemble(
     atmosphere: Atmosphere, orbit: Orbit, heliocentric_distance_au: float, heliocentric_longitude_deg: float,
     spin: Spin, age_years: float, estimated: tuple[str, ...] = (), stellar_density: float = 1.0,
     giant_impacts: tuple[Event, ...] = (), surface_reset_myr: float | None = None,
-    belt_supply: BeltSupply | None = None,
+    belt_supply: BeltSupply | None = None, climate: Climate | None = None, impacts: tuple[Impact, ...] | None = None,
 ) -> Body:
-    """Derive everything that follows from a body's physical inputs."""
+    """Derive everything that follows from a body's physical inputs. A volatile history supplies the
+    present ``climate`` and the full ``impacts`` list it ran through; the crater record then comes from
+    those same impacts."""
     teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, heliocentric_distance_au, albedo)
     gravity = G * mass_kg / (radius_km * 1000) ** 2
     is_gas = type_code in GAS_TYPES or atmosphere.kind == "H2_HE"
@@ -280,8 +291,9 @@ def assemble(
         surface = None
     else:
         giant = None
-        climate = derive_climate(teq, atmosphere, composition, locked_to_star=locked_to_star,
-                                 axial_tilt_deg=spin.axial_tilt_deg, solid_surface=True)
+        if climate is None:
+            climate = derive_climate(teq, atmosphere, composition, locked_to_star=locked_to_star,
+                                     axial_tilt_deg=spin.axial_tilt_deg, solid_surface=True)
         sky = derive_sky(rng, atmosphere, climate)
         tidal = tidal_heating_relative_to_io(parent.mass_kg, radius_km, orbit.semi_major_axis_km) if parent else 0.0
         resurfacing = resurfacing_rate(mass_kg, climate, tidal, icy=composition.ice >= 0.3)
@@ -290,12 +302,19 @@ def assemble(
                                 heliocentric_distance_au=heliocentric_distance_au, age_years=age_years,
                                 stellar_density=stellar_density, icy=composition.ice >= 0.3, parent=parent,
                                 moon_orbit_km=orbit.semi_major_axis_km, supply=belt_supply)
-        embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in giant_impacts if e.kind == "giant_impact")
-        craters = bombard(
-            SeededRandom(seed, "bombardment"), target, embryos, climate=climate,
-            composition=composition, resurfacing=resurfacing, tidal_heating_io=tidal,
-            surface_pressure_bar=atmosphere.surface_pressure_bar, freeze_k=WATER_FREEZING_K,
-            reset_myr=surface_reset_myr)
+        if impacts is not None:
+            craters = crater_record(
+                SeededRandom(seed, "craters"), target, impacts, climate=climate, composition=composition,
+                resurfacing=resurfacing, tidal_heating_io=tidal, surface_pressure_bar=atmosphere.surface_pressure_bar,
+                freeze_k=WATER_FREEZING_K, reset_myr=surface_reset_myr)
+        else:
+            embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr)
+                            for e in giant_impacts if e.kind == "giant_impact")
+            craters = bombard(
+                SeededRandom(seed, "bombardment"), target, embryos, climate=climate,
+                composition=composition, resurfacing=resurfacing, tidal_heating_io=tidal,
+                surface_pressure_bar=atmosphere.surface_pressure_bar, freeze_k=WATER_FREEZING_K,
+                reset_myr=surface_reset_myr)
         surface = derive_surface(rng, radius_km=radius_km, surface_gravity_m_s2=gravity, composition=composition,
                                  atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal,
                                  resurfacing=resurfacing, craters=craters)
@@ -402,6 +421,7 @@ def generate_planet(
         return build_atmosphere(rng, kind, mass, radius, first_teq)
 
     atmosphere = inputs.pick("atmosphere", draw_atmosphere)
+    pre_oxygen_composition = composition
     if atmosphere.kind == "O2":  # the oxygen is what's left of the oceans
         composition = replace(composition, water_coverage=0.0)
 
@@ -447,15 +467,21 @@ def generate_planet(
                 last_spin_change = impact_year
     spin = inputs.spin(initial_spin, budget.evolve(spin, age_years - last_spin_change,
                                                   resonance_rng=resonance_rng), budget)
+    present_climate = impacts = history_record = None
+    if ptype in VOLATILE_TYPES and not inputs.is_catalog:
+        # The drawn atmosphere above only set the tidal spin budget; the volatile history replaces it.
+        history_record, atmosphere, composition, albedo, present_climate, impacts = _volatile_history(
+            star, ptype=ptype, mass=mass, radius=radius, density=density, distance_au=distance_au, orbit=orbit,
+            spin=spin, age_years=age_years, composition=pre_oxygen_composition, target=target, events=events)
     planet = assemble(
         rng=rng, name=name, kind="planet", type_code=ptype, source="catalog" if inputs.is_catalog else "procgen",
         star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
         composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
         estimated=tuple(inputs.estimated), stellar_density=stellar_density, giant_impacts=events,
-        belt_supply=belt_supply,
+        belt_supply=belt_supply, climate=present_climate, impacts=impacts,
     )
-    planet = replace(planet, type_code=classified_planet_type(ptype, mass))
+    planet = replace(planet, type_code=classified_planet_type(ptype, mass), volatiles=history_record)
     if not with_moons:
         return replace(planet, history=events)
     plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,
@@ -464,6 +490,37 @@ def generate_planet(
     moons = realize_moons(rng, planet, star, age_years, plan, stellar_density, belt_supply)
     rings = with_resonance_gaps(plan.rings, [(m.orbit.semi_major_axis_km / radius, m.mass_kg) for m in moons], mass)
     return replace(planet, moons=moons, rings=rings, history=plan.events)
+
+
+def _volatile_history(
+    star: Star, *, ptype: str, mass: float, radius: float, density: float, distance_au: float, orbit: Orbit,
+    spin: Spin, age_years: float, composition: Composition, target: Target, events: tuple[Event, ...],
+) -> tuple[Volatiles, Atmosphere, Composition, float, Climate, tuple[Impact, ...]]:
+    """Run a rocky planet's volatile history (volatiles.py) through its own impacts; return the record, the
+    present atmosphere, composition (water), Bond albedo, climate, and the impacts for the crater record."""
+    physical = view_seed(ptype, mass, radius, distance_au, star.temperature_k, age_years)
+    vrng = SeededRandom(physical, "volatiles")
+    impacts = sample_impacts(SeededRandom(physical, "bombardment"), target)
+    embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in events if e.kind == "giant_impact")
+    planet = volatiles.Planet(mass, radius, density, star.temperature_k, star.luminosity_solar, distance_au,
+                              orbit.eccentricity, spin.axial_tilt_deg, spin.tidal_lock == "star", age_years,
+                              composition.water_coverage)
+    insolation = star.luminosity_solar / distance_au**2
+    retains = vrng.uniform(0, 1) < retention_probability(
+        insolation, pg.calculate_escape_velocity_km_s(mass, radius), star.luminosity_solar)
+    abiotic = None
+    if (star.temperature_k < M_DWARF_MAX_TEFF_K and in_habitable_zone(insolation, star.temperature_k)
+            and vrng.uniform(0, 1) < ABIOTIC_O2_CHANCE):
+        abiotic = vrng.uniform(*pg.ATMOSPHERE_PRESSURE_RANGES["O2"])
+    life = vrng.uniform(0, 1) < OXYGENIC_LIFE_CHANCE
+    low, high = OXYGENATION_DELAY_GYR
+    delay = math.exp(vrng.uniform(math.log(low), math.log(high)))
+    record, balance = volatiles.evolve(vrng, planet, retains_atmosphere=retains, impacts=impacts,
+                                       giant_impacts=embryos, oxygenic_life=(life, delay), abiotic_oxygen_bar=abiotic)
+    atmosphere = volatiles.atmosphere_from(record, planet, balance.mean_k)
+    composition = replace(composition, water_coverage=planet.cover(record.h2o.surface))
+    climate = climate_from_balance(balance, atmosphere, composition, axial_tilt_deg=spin.axial_tilt_deg)
+    return record, atmosphere, composition, balance.planetary_albedo, climate, embryos + impacts
 
 
 def moon_atmosphere(rng: SeededRandom, variety: str, mass_kg: float, radius_km: float, temperature_k: float) -> Atmosphere:

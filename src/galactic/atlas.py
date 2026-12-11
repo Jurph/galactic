@@ -28,6 +28,7 @@ from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
 from .model import BELT_TYPES, Body, StarSystem
 from .population import GRID_DIR, GRID_FILES
+from .radiation import TABLE_DIR, TABLE_FILES
 from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -192,8 +193,10 @@ def model_inputs() -> list[Path]:
     catalog tables."""
     package = Path(__file__).parent
     code = ("generate.py", "procgen.py", "atmospheres.py", "belts.py", "bombardment.py", "climate.py",
-            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py")
+            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py",
+            "volatiles.py", "energy_balance.py", "radiation.py", "reflectance.py")
     return ([package / name for name in code] + [GRID_DIR / name for name in GRID_FILES]
+            + [TABLE_DIR / name for name in TABLE_FILES]
             + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv")])
 
 
