@@ -395,12 +395,8 @@ gives no atmosphere. The sharpness exponent 2 is design choice (50% on the line,
 `S_eff(T★) = S☉ + aT + bT² + cT³ + dT⁴` (T = T★ − 5780 K, clamped to 2600–7200 K), the planet is
 CO2_THICK: water lost, outgassed CO₂ accumulates.
 
-4.6.2.3 *Oxygen*, for TE and SE inside the habitable zone (between the maximum- and
-runaway-greenhouse fluxes [34]): around M dwarfs (T★ < 3900 K) a 30% chance of abiotic O₂ from
-pre-main-sequence water loss [38]; otherwise an ocean world (water cover > 0.01) has a 50% chance of
-oxygenic life (design choice), and becomes N2_O2 once the system is older than a `logU(1.5, 4)` Gyr
-oxygenation delay (Earth took ~2.2 Gyr [39]). The 30% abiotic rate is `[TODO - find source for the
-fraction of M-dwarf HZ planets retaining abiotic O₂]`.
+4.6.2.3 *Oxygen* is not drawn here: abiotic O₂ comes from water loss in the volatile history (§4.12.3)
+and biological O₂ from the speculative biosphere layer (§4.12.4).
 
 4.6.2.4 Otherwise `pg.determine_atmosphere_type`: AB/CT none; `v_esc` < 3 km s⁻¹ none; `T` > 1500 K:
 thin CO₂ if `v_esc` > 8 else none; `T` > 1000 K: steam if H₂O (18 amu) is retained, else none;
@@ -419,8 +415,6 @@ N₂/O₂ .5–1.5, N₂ .3–2, H₂/He .1–10, N₂/CH₄ 1–2, SO₂ 10⁻�
 ranges bracket Solar System bodies [81]; `[TODO - find source for the surface-pressure ranges]`. Scale
 height `H = kT/(μ m_u g)` [87]; visible atmosphere height 6H below 0.01 bar, 8H below 10 bar, else 10H
 (design choice).
-
-4.6.4 An O₂ atmosphere is the remnant of a lost ocean, so water coverage is set to 0 [38].
 
 4.7 **Albedo.**
 
@@ -501,34 +495,57 @@ polar ice), crust (carbonate; oxidised rock) and space. Carbon and nitrogen star
 inventories (Marty 2012 Table 1 [157]: surface and bulk-mantle C and N) times a log-uniform factor of
 1/3–3 each (design prior; no exoplanet constraint). The surface share starts outside the mantle: as
 seafloor carbonate where oceans condense (water and starlight below the runaway limit [34]; Sleep &
-Zahnle 2001 [164]), else in the air; N₂'s surface share starts in the air. Water starts at the drawn
+Zahnle 2001 [164]), else in the air until the runaway ends (§4.12.3); N₂'s surface share starts in the
+air. Water starts at the drawn
 cover at Earth's ocean depth (0.71 cover = one Earth ocean per Earth area). Partial pressures are the
 column weight `g·M/A` shared by mole fraction.
 
 4.12.2 *Intervals.* 24 log-spaced intervals from 10 Myr to the system age; impacts apply at their dates.
-Solar-type hosts (≥ 5300 K) brighten by Gough's `L ∝ 1/(1 + 0.4(1 − t/4.57 Gyr))` [163], scaled to the
-present; cooler hosts are held at present luminosity. Each interval: runaway check; polar CO₂ ice
-returns to the air; outgassing of interior and crustal C and N at Earth's rate over Earth's stock
+The host's luminosity and effective temperature follow the BHAC15 solar-metallicity tracks [1]
+(0.07–1.4 M☉, interpolated in mass and log age), applied as ratios to the star's present values, so a
+young M dwarf is many times brighter than today and the young Sun ~25% fainter; hosts outside the grid
+are held at present values. Each interval: spin (below); water (§4.12.3); outgassing of interior and crustal C and N at Earth's rate over Earth's stock
 (7.5 Tmol CO₂ yr⁻¹ [156]; a constant fraction per year); silicate weathering on unfrozen land with
 liquid water, `W = W⊕·(A/A⊕)·(land factor/Earth's)·(pCO₂/280 µbar)^0.5`, land factor
 `exp(0.09ΔT)(1 + 0.045ΔT)^0.65` per belt [156], `W⊕` = Earth's outgassing. Weathering re-balances CO₂
 much faster than an interval, so a liquid surface ends at the CO₂ where `W` equals outgassing (warm
 branch, bisection); a frozen one accumulates CO₂ until it thaws. If the only balance point lies at the
 freeze, the planet is in carbonate–silicate limit cycles [156] and is recorded frozen just short of the
-thaw. CO₂ above saturation at the coldest belt condenses as polar ice (frost point as §6.4.5).
+thaw. CO₂ above saturation at the coldest belt condenses as polar ice (frost point as §6.4.5), and
+sublimes back as far as saturation allows.
+
+*Spin.* The tidal spin budget (§4.9) is rebuilt every interval for that interval's air, ocean cover and
+starlight, and the spin evolves under it; giant impacts kick it as in §5.6. A star-locked spin is
+released when thermal atmospheric tides outweigh the gravitational torque at synchronism (thermal ratio
+> 1, Leconte et al. 2015 [125]), so a thickening atmosphere can unlock a planet and a thinning one let it
+lock. The planet's present spin is the history's last.
 
 4.12.3 *Losses and gains.* A failed cosmic-shoreline roll (§4.6.2.1) sends everything reaching the air to
-space. Above the runaway flux [34] the oceans boil: hydrogen escapes, oxygen goes to the crust. Impacts:
+space. Water: above the runaway flux [34] (for the star of the moment) the oceans are steam, and the
+whole surface above boiling (capped at water's critical point, 647 K) boils them too. Steam loses
+hydrogen to the star's XUV, `F_XUV = 10⁻³L` until 1 Gyr (≤ 0.6 M☉) or 0.1 Gyr, then `∝ t^−1.23`
+(Luger & Barnes 2015 eq. 1 [38]), energy-limited with ε = 0.3 and the oxygen it drags along (eqs. 5,
+10–12, A6–A9), capped by the H–O diffusion limit (eq. 13; 400 K flow); each kilogram of hydrogen lost
+splits 9 kg of water, and the oxygen left behind enters the air. When a runaway ends the steam rains into
+oceans that bury the air's CO₂ as carbonate, as at the start (Sleep & Zahnle 2001 [164]). O₂ in the air
+oxidises the surface at Earth's sink, 2.21×10¹³ mol yr⁻¹ (Catling 2014 via Luger & Barnes §2.5.1 [38]),
+scaled by the planet's outgassing stock. On a star-locked planet, land belts colder than 260 K hold ice
+sheets up to the thickness basal melting allows under 0.09 W m⁻² of geothermal heat, `h = (A/F)ln(T_melt/T)`,
+A = 651 W m⁻¹ (Menou 2013 eq. 5 [163]); water beyond the sheets' capacity stays in the oceans. Impacts:
 vagrants erode `m_imp((v/v_esc)² − 1)χ_a(η)` of air and keep `1 − χ_pr` of themselves (Shuvalov fits as
 given by Wyatt et al. 2020 eqs. 5–8 [160]); giant impacts remove `0.4x + 1.4x² − 0.8x³` of the air,
 `x = v·m/(v_esc·M)` (isothermal, Schlichting et al. 2015 [161]). Carbonaceous impactors deliver CI
 chondrite H, C and N as H₂O, CO₂ and N₂ (Lodders 2003 Table 3 [158]); comets 20% of their mass as CO₂
 (Wyatt et al.'s adopted value [160]); rocky and metallic impactors deliver nothing yet.
 
-4.12.4 *Oxygen.* Around M dwarfs a habitable-zone planet has the §4.6.2.3 30% chance of abiotic O₂: its
-water is lost at the start and `U(5, 200)` bar of O₂ remains. Otherwise oxygenic life (50%, design
-choice) oxygenates the air a `logU(1.5, 4)` Gyr delay after surface water became continuously liquid,
-to Earth's O₂ column; the O₂ fades into the crust if the oceans freeze. Kinds for renderers: CO₂ ≥ 50%
+4.12.4 *Biosphere layer* (speculative; off in the viewers unless turned on). How often life arises is
+unmeasured, so life is a layer over the abiotic planet rather than part of it. A planet whose surface
+water was ever liquid draws life with chance 0.5 (design choice) and an oxygenation delay
+`logU(1.5, 4)` Gyr (Earth took ~2.2 Gyr [39]); the history is rerun with the same random streams, and
+once water has been continuously liquid for the delay, photosynthesis holds the air at Earth's O₂
+column while water stays liquid. If that run oxygenates and its water is still liquid at the present
+age, the planet carries it as `with_life`, a full
+alternative body (air, albedo, climate, surface, spin); the abiotic body is the planet. Kinds for renderers: CO₂ ≥ 50%
 of the air → CO2_THICK (≥ 10 bar) or CO2_THIN; O₂ ≥ 50% → O2; O₂ ≥ 5% → N2_O2; else N2; below 10⁻⁵ bar
 NONE.
 
@@ -550,8 +567,20 @@ albedo `−0.078 + 0.65z` [162], cover 0.415 and longwave effect 21.2 W m⁻² f
 (288 K, Bond albedo 0.306 [81]). The coldest-season profile keeps the analytic seasonal swing (§6.4.3)
 below the balance's annual mean.
 
-4.12.6 *Not modelled yet:* seafloor weathering, stagnant-lid outgassing, declining interior heat,
-small impactors' cumulative erosion, volatiles of rocky and metallic impactors, cometary water, H₂ and CH₄.
+4.12.6 *Catalog planets.* Catalog TE and SE planets with neither a measured atmosphere nor a measured
+rotation run the same history around their catalogued host, and their atmosphere, albedo, rotation, tilt
+and lock are marked estimated.
+
+4.12.7 *Calibration.* `tools/calibrate_hot_rocks.py` runs the history for every planet in
+`calibration/rocky-thermal-emission.csv` (JWST and Spitzer secondary-eclipse dayside temperatures; each
+row cites its paper) and for Venus, Earth and Mars, and reports predicted against measured values and a
+log-likelihood. It scores the priors; nothing is fitted to it.
+
+4.12.8 *Not modelled yet:* seafloor weathering, stagnant-lid outgassing, declining interior heat,
+carbonate decomposition on hot surfaces, small impactors' cumulative erosion, volatiles of rocky and
+metallic impactors, cometary water, H₂ and CH₄. The grey model's absorbers (§6.4.1) are linear in
+pressure and have no Rayleigh scattering, so the thick airs the tables do not cover (over 20 bar,
+including the hundreds of bar of O₂ a stripped ocean can leave) are its least certain outcomes.
 
 ## 5. Encounter history (`history.roll_events`)
 

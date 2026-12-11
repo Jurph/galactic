@@ -8,9 +8,9 @@ Source: HEXTOR 4.3.0+ (Haqq-Misra & Hayworth 2022, doi:10.3847/PSJ/ac49eb; softw
 doi:10.5281/zenodo.20074008), MIT licence, commit 45da4556d7e85bdfbf19c2aa4b8bf819140d6924.
 
 Output format (read by galactic.radiation): gzip of a 4-byte little-endian header length, a UTF-8 JSON
-header, then float32 little-endian arrays in header order. Axes are listed in storage order; the last
-axis varies fastest. OLR is stored in W/m² (HEXTOR stores mW/m²; v1 tables also negate it). Cells a
-table leaves unset are stored as NaN and refused by the reader.
+header, then little-endian arrays in header order. Axes are listed in storage order; the last axis varies
+fastest. OLR is float32 in W/m² (HEXTOR stores mW/m²; v1 tables also negate it). Albedo is uint16 times
+the header's `scale`; the `unset` value marks cells a table leaves empty, which the reader refuses.
 """
 
 from __future__ import annotations
@@ -28,14 +28,27 @@ OUT = Path(__file__).resolve().parents[1] / "src" / "galactic" / "radiation_tabl
 COMMIT = "45da4556d7e85bdfbf19c2aa4b8bf819140d6924"
 
 
+ALBEDO_SCALE = 4000  # albedo stored as round(albedo × 4000) in uint16: ≤ 1.25e-4 error, a third of the size
+UNSET = 65535  # uint16 sentinel for cells a table leaves unset
+
+
 def write(name: str, header: dict, arrays: dict[str, np.ndarray]) -> None:
-    header = {**header, "arrays": [{"name": k, "shape": list(v.shape)} for k, v in arrays.items()],
-              "source": f"HEXTOR {COMMIT} model/radiation/{header['file']}"}
+    """OLR as float32; albedo as uint16 (``scale`` in the header, ``unset`` marks missing cells)."""
+    specs, chunks = [], []
+    for key, values in arrays.items():
+        if key == "palb":
+            stored = np.where(np.isnan(values), UNSET, np.round(np.nan_to_num(values) * ALBEDO_SCALE))
+            chunks.append(np.ascontiguousarray(stored, dtype="<u2").tobytes())
+            specs.append({"name": key, "shape": list(values.shape), "dtype": "u2", "scale": 1 / ALBEDO_SCALE,
+                          "unset": UNSET})
+        else:
+            chunks.append(np.ascontiguousarray(values, dtype="<f4").tobytes())
+            specs.append({"name": key, "shape": list(values.shape), "dtype": "f4"})
+    header = {**header, "arrays": specs, "source": f"HEXTOR {COMMIT} model/radiation/{header['file']}"}
     blob = json.dumps(header, separators=(",", ":")).encode()
-    body = b"".join(np.ascontiguousarray(v, dtype="<f4").tobytes() for v in arrays.values())
     OUT.mkdir(parents=True, exist_ok=True)
     with gzip.open(OUT / name, "wb", compresslevel=9) as handle:
-        handle.write(struct.pack("<I", len(blob)) + blob + body)
+        handle.write(struct.pack("<I", len(blob)) + blob + b"".join(chunks))
     print(name, {k: v.shape for k, v in arrays.items()}, (OUT / name).stat().st_size, "bytes")
 
 

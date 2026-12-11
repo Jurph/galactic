@@ -223,26 +223,35 @@ class Event:
 
 @dataclass(frozen=True, slots=True)
 class Reservoirs:
-    """One volatile species, kg: interior (mantle), atmosphere, surface (water: oceans and ice; CO2: polar
-    ice), crust (carbonate for CO2, oxidised rock for O2) and space (escaped). Mass moves between them;
-    only impacts add any (tallied in ``delivered``, already counted in the other reservoirs)."""
+    """One volatile species, kg: interior (mantle), atmosphere (water: steam during a runaway greenhouse),
+    surface (water: oceans and the ice on them), cold trap (CO2 polar ice; water ice sheets on a locked
+    planet's night side), crust (carbonate for CO2, oxidised rock for O2) and space (escaped).
+
+    Mass moves between them. The tallies record what enters or leaves otherwise: ``delivered`` by
+    impacts, ``produced`` and ``consumed`` by chemistry (water photolysed during a runaway greenhouse;
+    O2 from that photolysis or from photosynthesis). For each species
+    bound + space + consumed = initial + delivered + produced."""
 
     interior: float = 0.0
     atmosphere: float = 0.0
     surface: float = 0.0
+    cold_trap: float = 0.0
     crust: float = 0.0
     space: float = 0.0
     delivered: float = 0.0
+    produced: float = 0.0
+    consumed: float = 0.0
 
     @property
     def bound(self) -> float:
-        return self.interior + self.atmosphere + self.surface + self.crust
+        return self.interior + self.atmosphere + self.surface + self.cold_trap + self.crust
 
 
 @dataclass(frozen=True, slots=True)
 class VolatileEvent:
     time_myr: float  # after the system formed
-    kind: str  # impact_erosion, giant_impact, froze, thawed, runaway, escape, limit_cycle, oxygenated, abiotic_oxygen
+    kind: str  # impact_erosion, giant_impact, froze, thawed, runaway, desiccated, escape, limit_cycle,
+    #            water_trapped, oxygenated
     note: str
 
 
@@ -329,6 +338,9 @@ class Body:
     estimated: tuple[str, ...] = ()  # catalog bodies: fields filled from procgen tables
     view_seed: int = 0  # hash of the physical parameters; same physics → same view
     volatiles: Volatiles | None = None  # rocky planets with a volatile history (volatiles.py)
+    # The speculative biosphere layer: this planet as it would be had oxygenic life arisen (no moons, rings or
+    # history of its own). Present only when the layer's draw gives it life; viewers show it on request.
+    with_life: Body | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -983,6 +983,15 @@ function blitRendered(ctx, w, h, dx, dy, dw = w, dh = h) {
 // ============================================================================
 const systems = [];
 const allBodies = [];
+// The biosphere layer is speculative (how often life arises is unmeasured), so it is off unless the viewer
+// turns it on. A planet the layer gives life carries `with_life`: itself as it would be, oxygenated.
+const BIOSPHERE_KEY = 'galactic.biosphere';
+let biosphereOn = (() => { try { return localStorage.getItem(BIOSPHERE_KEY) === 'on'; } catch { return false; } })();
+function planetEntry(sys, galaxy, p) {
+  const shown = biosphereOn && p.with_life
+    ? { ...p.with_life, moons: p.moons, rings: p.rings, history: p.history, with_life: p.with_life } : p;
+  return { ...shown, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg };
+}
 // Add one exported system (bodies.js entries, or one fetched from `python -m galactic.serve`).
 function addSystem(sys) {
   if (systems.some(s => s.name === sys.name)) return;
@@ -990,11 +999,35 @@ function addSystem(sys) {
   const galaxy = sys.galaxy;  // night-sky setting, separate from each body's atmospheric sky
   allBodies.push({ ...sys.star, kind: 'star', system: sys.name, galaxy, view_seed: (sys.seed * 2654435761) >>> 0 });
   for (const p of sys.planets) {
-    allBodies.push({ ...p, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    allBodies.push(planetEntry(sys, galaxy, p));
     for (const m of p.moons) allBodies.push({ ...m, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
   }
 }
 ((window.GALAXY && window.GALAXY.systems) || []).forEach(addSystem);
+// Swap every planet the layer touches between its abiotic and living states, keeping given names.
+function setBiosphere(on) {
+  biosphereOn = on;
+  try { localStorage.setItem(BIOSPHERE_KEY, on ? 'on' : 'off'); } catch { /* private mode: this page only */ }
+  for (const sys of systems) for (const p of sys.planets) {
+    if (!p.with_life) continue;
+    const i = allBodies.findIndex(b => b.system === sys.name && b.kind === 'planet' && b.name === p.name);
+    if (i < 0) continue;
+    const { display_name, name_source } = allBodies[i];
+    allBodies[i] = { ...planetEntry(sys, sys.galaxy, p), display_name, name_source };
+  }
+}
+// The visible switch for the layer; `onChange` redraws whatever the page shows.
+function biosphereToggle(onChange) {
+  const label = document.createElement('label');
+  label.className = 'biosphere-toggle';
+  label.title = 'How often life arises is unmeasured. On: planets whose draw gives them oxygenic life show it ' +
+    '(oxygen air, biosphere). Off: every world as abiotic physics leaves it.';
+  const box = document.createElement('input');
+  box.type = 'checkbox'; box.id = 'biosphereToggle'; box.checked = biosphereOn;
+  box.onchange = () => { setBiosphere(box.checked); onChange(); };
+  label.append(box, ' Biosphere layer (speculative)');
+  return label;
+}
 
 // ============================================================================
 // Names: given names (galactic.names) shown over the permanent generated names.

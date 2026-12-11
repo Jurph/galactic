@@ -431,6 +431,11 @@ function fillSystemSelect() {
 }
 fillSystemSelect();
 sel.onchange = () => loadSystem(sel.value);
+{  // the speculative biosphere layer, off unless the viewer turns it on
+  const row = document.createElement('div'); row.className = 'row';
+  row.append(biosphereToggle(() => loadSystem(sel.value)));
+  sel.closest('.row').after(row);
+}
 const pace = document.getElementById('pace'), paceOut = document.getElementById('paceOut');
 const showPace = () => { paceOut.textContent = `×${(10 ** +pace.value).toFixed(2)}`; };
 pace.oninput = showPace; showPace();

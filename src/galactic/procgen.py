@@ -1776,8 +1776,8 @@ def determine_atmosphere_type(
             if rng.uniform(0, 1) < 0.3:  # 30% chance of retaining primordial atmosphere
                 return "H2_HE"
 
-        # (galactic: solar's uncited 5% N2/O2 roll for HZ terrestrials is gone; oxygen is decided upstream
-        # in atmospheres.oxygen_atmosphere, with an age gate, a design knob and abiotic O2.)
+        # (galactic: solar's uncited 5% N2/O2 roll for HZ terrestrials is gone; rocky planets' oxygen comes
+        # from their volatile history in volatiles.py, and life from the optional biosphere layer.)
 
         # Most common: CO2 or N2 atmospheres
         if can_retain_atmosphere(escape_velocity_km_s, temperature_k, 44.0):

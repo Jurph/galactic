@@ -6,20 +6,22 @@ runner moves mass between reservoirs over coarse intervals and at dated impacts:
 * outgassing returns interior and crustal carbon and nitrogen to the air;
 * silicate weathering, which needs liquid water on exposed land, buries CO2 as carbonate;
 * CO2 above its frost point at the coldest belt condenses into polar ice (Mars), and sublimes back;
+* on a star-locked planet, night-side land can hold water as ice sheets up to the thickness geothermal
+  heat melts from below; the rest flows back to the day side;
 * a planet beyond the cosmic shoreline loses whatever reaches its air;
-* a runaway greenhouse boils the oceans away (hydrogen escapes, oxygen oxidises the crust);
+* inside the runaway limit the oceans become steam; the star's XUV photolyses it, hydrogen escapes (and
+  drags some oxygen), and the oxygen left behind accumulates as O2 until surface oxidation removes it;
 * impacts erode the air and deliver their own volatiles, in time order, so the same impact early or late
   in a planet's life leaves a different present.
 
 The climate at each interval comes from energy_balance, which in turn sets weathering, condensation and
 whether water is liquid. The result is the present ledger plus a short record of the events that changed
-it. Every reservoir is a mass in kg. Mass only moves between reservoirs, except: impacts add it (tallied
-as ``delivered``), escape removes it (tallied as ``space``), a runaway splits water into escaped hydrogen
-and crustal oxygen, and photosynthesis adds O2 whose buried organic carbon is not tracked.
+it. Every reservoir is a mass in kg (model.Reservoirs states the bookkeeping).
 
 Not modelled yet: seafloor weathering (ocean worlds without land never draw CO2 down), stagnant-lid
 outgassing, declining interior heat (outgassing is a constant fraction of the stock per year), small
-impactors' cumulative erosion, rocky and metallic impactors' volatiles, and water delivered by comets.
+impactors' cumulative erosion, rocky and metallic impactors' volatiles, water delivered by comets, water
+lost outside a runaway greenhouse, and the time a runaway spends with a molten surface.
 
 Anchors and sources:
 * Earth's carbon, nitrogen and water: Marty (2012, EPSL 313:56, doi:10.1016/j.epsl.2011.10.040), Table 1
@@ -30,20 +32,31 @@ Anchors and sources:
   MNRAS 491:782, eqs. 5–8); giant impacts: Schlichting, Sari & Yalinewich (2015, Icarus 247:81).
 * Impactor volatiles: CI chondrite H, C, N (Lodders 2003, ApJ 591:1220, Table 3) for carbonaceous bodies;
   Wyatt et al. (2020 §3.5.1)'s 20% non-water volatile mass for comets.
-* Solar-type brightening: Gough (1981, Sol. Phys. 74:21).
+* Stellar luminosity and XUV history: stellar_history.py (BHAC15 tracks; Luger & Barnes 2015).
+* Water loss and O2 buildup: Luger & Barnes (2015, Astrobiology 15:119, doi:10.1089/ast.2014.1231):
+  energy-limited escape (eq. 2), oxygen drag (eqs. 5, 10–12, A6–A9), the diffusion limit through an
+  oxygen atmosphere (eq. 13), ε_XUV = 0.30, a 400 K flow and b = 4.8×10¹⁷ (T/K)^0.75 cm⁻¹ s⁻¹ (§2.4.2).
+  Earth's surface O2 sinks, 2.21×10¹³ mol/yr (Catling 2014, as quoted in their §2.5.1).
+* Night-side ice sheets: Menou (2013, ApJ 774:51, doi:10.1088/0004-637X/774/1/51, eq. 5): basal melting
+  caps a sheet at h = (A/F) ln(T_melt/T_s), A = 651 W/m, T_melt ≈ 260 K, F ≈ 0.09 W/m² (Earth's
+  geothermal flux, his value). Ocean worlds do not strand their water: winds and ocean heat keep
+  night-side sea ice to tens of metres (Yang et al. 2014, ApJL 796:L22, doi:10.1088/2041-8205/796/2/L22),
+  so only the land share of the night side holds sheets.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
+from typing import Protocol
 
 from . import energy_balance as eb
 from . import procgen as pg
 from . import radiation
+from . import stellar_history
 from .atmospheres import RUNAWAY_GREENHOUSE, habitable_flux
 from .bombardment import VARIETY_DENSITY, Impact
-from .model import Atmosphere, Reservoirs, VolatileEvent, Volatiles
+from .model import Atmosphere, Reservoirs, Spin, VolatileEvent, Volatiles
 from .procgen import SeededRandom
 
 G = 6.674e-11
@@ -52,8 +65,9 @@ R_EARTH_M = 6.371e6
 EARTH_AREA_M2 = 4 * math.pi * R_EARTH_M**2
 EARTH_IRRADIANCE_W_M2 = 1361.0
 K_BOLTZMANN = 1.380649e-23
+HYDROGEN_KG = 1.6735e-27
 MOLAR_KG = {"CO2": 0.04401, "N2": 0.028014, "O2": 0.031998, "H2O": 0.018015}
-SPECIES = ("CO2", "N2", "O2", "H2O")
+SPECIES = ("CO2", "N2", "O2", "H2O")  # also the gases of the air (water as steam)
 
 # Earth inventories per kg of planet (Marty 2012 Table 1; mol → kg of the molecule).
 EARTH_SURFACE_CO2 = 1.29e-3 * MOLAR_KG["CO2"]  # 1.29e-6 mol C per g of Earth → kg CO2 per kg
@@ -83,8 +97,19 @@ IMPACTOR_VOLATILES = {
 FIRST_STEP_MYR = 10.0
 STEPS = 24
 LIQUID_TRACE = 0.01  # liquid-water area that counts as "surface water is liquid"
-SOLAR_LIKE_K = 5300.0  # Gough's brightening is a solar model: applied to hosts this hot and hotter
-GOUGH_BETA, SUN_AGE_GYR = 0.4, 4.57
+# Escape during a runaway greenhouse (Luger & Barnes 2015 §2.4 and §3).
+XUV_EFFICIENCY = 0.30
+ESCAPE_FLOW_K = 400.0
+DIFFUSION_B = 4.8e19 * ESCAPE_FLOW_K**0.75  # H–O binary diffusion coefficient, m⁻¹ s⁻¹ (4.8e17 cm⁻¹ s⁻¹ ×100)
+ESCAPE_SUBSTEPS = 16
+# Surface O2 sinks: Earth's, 2.21e13 mol/yr (Catling 2014 via Luger & Barnes §2.5.1), scaled with a
+# planet's outgassing relative to Earth's (most of the sink is weathering and volcanic reducing gases).
+EARTH_O2_SINK_KG_YR = 2.21e13 * MOLAR_KG["O2"]
+# Night-side ice sheets (Menou 2013 eq. 5): conductivity k = A/T; basal melting caps the thickness.
+ICE_CONDUCTIVITY_A = 651.0  # W/m
+ICE_MELT_K = 260.0
+GEOTHERMAL_W_M2 = 0.09
+ICE_DENSITY = 917.0  # kg/m³, ice Ih
 
 
 # Atmosphere classes for renderers and the finder, from the present gas mix.
@@ -94,13 +119,18 @@ THICK_CO2_BAR = 10.0
 
 def atmosphere_from(volatiles: Volatiles, planet: Planet, surface_temperature_k: float) -> Atmosphere:
     """The Atmosphere record: total pressure, gas mix, mean molecular mass and scale height."""
-    ledger = {s: volatiles.species(s) for s in SPECIES}
+    return _air({s: volatiles.species(s) for s in SPECIES}, planet, surface_temperature_k)
+
+
+def _air(ledger: dict[str, Reservoirs], planet: Planet, surface_temperature_k: float) -> Atmosphere:
     pressures = partial_pressures_bar(ledger, planet)
     total = sum(pressures.values())
     if total < NO_AIR_BAR:
         return Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
     share = {s: p / total for s, p in pressures.items()}
-    if share["CO2"] >= 0.5:
+    if share["H2O"] >= 0.5:
+        kind = "H2O"  # a runaway greenhouse's steam
+    elif share["CO2"] >= 0.5:
         kind = "CO2_THICK" if total >= THICK_CO2_BAR else "CO2_THIN"
     elif share["O2"] >= 0.5:
         kind = "O2"
@@ -112,6 +142,15 @@ def atmosphere_from(volatiles: Volatiles, planet: Planet, surface_temperature_k:
     scale_height = pg.calculate_scale_height_km(surface_temperature_k, molecular, planet.gravity)
     return Atmosphere(kind, total, molecular, scale_height, pg.calculate_atmosphere_height_km(scale_height, total),
                       gases=tuple((s, p) for s, p in pressures.items() if p > 0))
+
+
+class SpinTrack(Protocol):
+    """Spin evolution the history drives: tides under the air and oceans of the moment, and giant impacts."""
+
+    def advance(self, spin: Spin, years: float, atmosphere: Atmosphere, ocean_fraction: float,
+                flux_w_m2: float) -> Spin: ...
+
+    def kick(self, spin: Spin, impact: Impact) -> Spin: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +168,7 @@ class Planet:
     locked: bool
     age_years: float
     water_cover: float  # initial surface water, as ocean area fraction at Earth's ocean depth
+    star_mass_msun: float
 
     @property
     def area_m2(self) -> float:
@@ -150,8 +190,8 @@ class Planet:
 
 
 def partial_pressures_bar(ledger: dict[str, Reservoirs], planet: Planet) -> dict[str, float]:
-    """Partial pressures of the dry gases: column weight g·M/A shared by mole fraction."""
-    masses = {s: ledger[s].atmosphere for s in ("CO2", "N2", "O2")}
+    """Partial pressures of the air's gases (steam included): column weight g·M/A shared by mole fraction."""
+    masses = {s: ledger[s].atmosphere for s in SPECIES}
     total_kg = sum(masses.values())
     if total_kg <= 0:
         return {s: 0.0 for s in masses}
@@ -163,8 +203,8 @@ def partial_pressures_bar(ledger: dict[str, Reservoirs], planet: Planet) -> dict
 
 def bar_to_kg(pressure_bar: float, species: str, planet: Planet, ledger: dict[str, Reservoirs]) -> float:
     """Atmospheric mass of a species at a partial pressure, holding the others' moles fixed."""
-    others = {s: ledger[s].atmosphere / MOLAR_KG[s] for s in ("CO2", "N2", "O2") if s != species}
-    other_mass = sum(ledger[s].atmosphere for s in ("CO2", "N2", "O2") if s != species)
+    others = {s: ledger[s].atmosphere / MOLAR_KG[s] for s in SPECIES if s != species}
+    other_mass = sum(ledger[s].atmosphere for s in SPECIES if s != species)
     n_other = sum(others.values())
     # p_s = (g/A)(M_s + M_o)·n_s/(n_s + n_o); solve for n_s by bisection (monotone in n_s).
     k = planet.gravity / planet.area_m2 / 1e5
@@ -180,14 +220,14 @@ def bar_to_kg(pressure_bar: float, species: str, planet: Planet, ledger: dict[st
 
 
 def luminosity_at(planet: Planet, time_years: float) -> float:
-    """Gough (1981) brightening for solar-type hosts, scaled from the present; others held constant."""
-    if planet.star_temperature_k < SOLAR_LIKE_K:
-        return planet.luminosity_solar
+    """The host's luminosity then: its present one times the BHAC15 track's ratio of then to now."""
+    ratio, _ = stellar_history.evolution(planet.star_mass_msun, time_years, planet.age_years)
+    return planet.luminosity_solar * ratio
 
-    def relative(t_gyr: float) -> float:
-        return 1 / (1 + GOUGH_BETA * (1 - min(t_gyr, 2 * SUN_AGE_GYR) / SUN_AGE_GYR))
 
-    return planet.luminosity_solar * relative(time_years / 1e9) / relative(planet.age_years / 1e9)
+def star_temperature_at(planet: Planet, time_years: float) -> float:
+    _, ratio = stellar_history.evolution(planet.star_mass_msun, time_years, planet.age_years)
+    return planet.star_temperature_k * ratio
 
 
 def flux_w_m2(planet: Planet, time_years: float) -> float:
@@ -195,12 +235,19 @@ def flux_w_m2(planet: Planet, time_years: float) -> float:
     return EARTH_IRRADIANCE_W_M2 * luminosity_at(planet, time_years) / planet.distance_au**2 * eccentric
 
 
+def in_runaway(planet: Planet, time_years: float) -> bool:
+    """Starlight beyond the runaway-greenhouse limit (Kopparapu et al. 2013) for the star of the moment."""
+    limit = habitable_flux(star_temperature_at(planet, time_years), RUNAWAY_GREENHOUSE)
+    return flux_w_m2(planet, time_years) / EARTH_IRRADIANCE_W_M2 > limit
+
+
 # ---------------------------------------------------------------------------------------------------------
 # Climate at one moment
 # ---------------------------------------------------------------------------------------------------------
-GREY_ABSORBER_PER_BAR = {"CO2": 1.5, "N2": 0.2, "O2": 0.2}  # climate.ABSORBER_PER_BAR, per gas
+GREY_ABSORBER_PER_BAR = {"CO2": 1.5, "N2": 0.2, "O2": 0.2, "H2O": 1.5}  # climate.ABSORBER_PER_BAR, per gas
 THICK_CO2_DECK_BAR = 10.0  # CO2-dominated air this thick holds a Venus-like acid cloud deck
 VENUS_DECK_ALBEDO = 0.75  # generate.CLOUD_DECK_ALBEDO["CO2_THICK"]
+STEAM_DECK_ALBEDO = 0.7  # generate.CLOUD_DECK_ALBEDO["H2O"]
 
 
 def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, start: tuple[float, ...] | float,
@@ -208,24 +255,33 @@ def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, star
     pressures = partial_pressures_bar(ledger, planet)
     total = sum(pressures.values())
     cover = planet.cover(ledger["H2O"].surface)
-    from .climate import WATER_TRIPLE_POINT_BAR
+    from .climate import WATER_TRIPLE_POINT_BAR, water_boiling_point_k
     liquid_possible = total >= WATER_TRIPLE_POINT_BAR
     ground = eb.Ground(ocean_fraction=cover if liquid_possible else 0.0, water=cover > 0.001)
     geometry = eb.geometry(locked=planet.locked, axial_tilt_deg=planet.axial_tilt_deg)
     diffusion = eb.diffusion_w_m2_k(locked=planet.locked, pressure_bar=total, partial_bar=pressures)
-    column = radiation.column(planet.star_temperature_k, n2_bar=pressures["N2"] + pressures["O2"],
-                              co2_bar=pressures["CO2"])
+    column = None if pressures["H2O"] > 0 else radiation.column(  # the tables hold no steam atmospheres
+        planet.star_temperature_k, n2_bar=pressures["N2"] + pressures["O2"], co2_bar=pressures["CO2"])
     if column is not None:
+        low, high = column.temperature_range_k
+        boil = water_boiling_point_k(total) if cover > 0.001 else None
+        if boil is not None:
+            # Oceans on the ground put the surface at or below boiling. A hotter start, left over from a steam
+            # or grey interval, would land the solve on the tables' hot moist branch instead.
+            start = min(start, boil) if isinstance(start, float) else tuple(min(t, boil) for t in start)
         balance = eb.solve(column, flux_w_m2=flux, star_temperature_k=planet.star_temperature_k, ground=ground,
                            geometry_=geometry, diffusion=diffusion, start_k=start)
-        low, high = column.temperature_range_k
         if low <= balance.mean_k <= high:
             return balance
     co2_dominated = total > 0 and pressures["CO2"] / total >= 0.5 and cover <= 0.001  # sulfur dissolves in oceans
+    deck = None
+    if total > 0 and pressures["H2O"] / total >= 0.5:
+        deck = STEAM_DECK_ALBEDO
+    elif co2_dominated and total >= THICK_CO2_DECK_BAR:
+        deck = VENUS_DECK_ALBEDO
     grey = eb.GreyRadiation(
         dry_optical_depth=sum(GREY_ABSORBER_PER_BAR[s] * p for s, p in pressures.items()),
-        wet=min(1.0, cover / 0.5) if liquid_possible and cover > 0.02 else 0.0,
-        cloud_deck_albedo=VENUS_DECK_ALBEDO if co2_dominated and total >= THICK_CO2_DECK_BAR else None)
+        wet=min(1.0, cover / 0.5) if liquid_possible and cover > 0.02 else 0.0, cloud_deck_albedo=deck)
     return eb.solve(grey, flux_w_m2=flux, star_temperature_k=planet.star_temperature_k, ground=ground,
                     geometry_=geometry, diffusion=diffusion, start_k=start)
 
@@ -264,7 +320,8 @@ _EARTH_CAPACITY: list[float] = []
 def earth_weathering_capacity() -> float:
     """Earth's land factor under its calibrated present climate, times its land share (0.29)."""
     if not _EARTH_CAPACITY:
-        planet = Planet(M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, EARTH_OCEAN_COVER)
+        planet = Planet(M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, EARTH_OCEAN_COVER,
+                        1.0)
         ledger = {s: Reservoirs() for s in SPECIES}
         ledger["N2"] = Reservoirs(atmosphere=0.755 * 5.1e18)
         ledger["O2"] = Reservoirs(atmosphere=0.2314 * 5.1e18)
@@ -410,18 +467,46 @@ def _condense(ledger: dict[str, Reservoirs], planet: Planet, balance: eb.Balance
     pressure = partial_pressures_bar(ledger, planet)["CO2"]
     if pressure > saturation:
         keep = bar_to_kg(saturation, "CO2", planet, ledger)
-        return {**ledger, "CO2": replace(co2, atmosphere=keep, surface=co2.surface + co2.atmosphere - keep)}
-    if co2.surface > 0:
+        return {**ledger, "CO2": replace(co2, atmosphere=keep, cold_trap=co2.cold_trap + co2.atmosphere - keep)}
+    if co2.cold_trap > 0:
         room = bar_to_kg(saturation, "CO2", planet, ledger) - co2.atmosphere
-        moved = min(co2.surface, max(0.0, room))
-        return {**ledger, "CO2": replace(co2, atmosphere=co2.atmosphere + moved, surface=co2.surface - moved)}
+        moved = min(co2.cold_trap, max(0.0, room))
+        return {**ledger, "CO2": replace(co2, atmosphere=co2.atmosphere + moved, cold_trap=co2.cold_trap - moved)}
     return ledger
+
+
+def _night_side_capacity_kg(planet: Planet, balance: eb.Balance, liquid_kg: float) -> float:
+    """Water a locked planet's night-side land holds as ice sheets: belts below the melting point, each
+    sheet as thick as basal melting allows (Menou 2013 eq. 5), on the land share of the belt."""
+    if not planet.locked:
+        return 0.0
+    land = 1 - planet.cover(liquid_kg)
+    weights = balance.geometry.weights
+    total = sum(weights)
+    column = sum(w * math.log(ICE_MELT_K / t) for w, t in zip(weights, balance.temperatures_k) if t < ICE_MELT_K)
+    return planet.area_m2 * land * column / total * ICE_CONDUCTIVITY_A / GEOTHERMAL_W_M2 * ICE_DENSITY
+
+
+def _trap_water(run: _Run, balance: eb.Balance, time_myr: float) -> None:
+    """Share a locked planet's water between the day-side ocean and night-side ice sheets; a rotating
+    planet's sheets flow back into its ocean."""
+    water = run.ledger["H2O"]
+    total = water.surface + water.cold_trap
+    if total <= 0 or water.atmosphere > 0:
+        return
+    trapped = 0.0
+    for _ in range(6):  # the ocean's area sets how much land the sheets can cover: a few passes converge
+        trapped = min(total, _night_side_capacity_kg(run.planet, balance, total - trapped))
+    run.ledger["H2O"] = replace(water, surface=total - trapped, cold_trap=trapped)
+    if trapped > 0.5 * total and not any(e.kind == "water_trapped" for e in run.events):
+        run.events.append(VolatileEvent(time_myr, "water_trapped",
+                                        "most of the water froze into ice sheets on the night side"))
 
 
 def _impact(ledger: dict[str, Reservoirs], planet: Planet, impact: Impact, giant: bool, surface_k: float,
             ) -> tuple[dict[str, Reservoirs], float]:
     """Erode the air and deliver the impactor's volatiles; returns the ledger and the fraction of air lost."""
-    air = sum(ledger[s].atmosphere for s in ("CO2", "N2", "O2"))
+    air = sum(ledger[s].atmosphere for s in SPECIES)
     speed = math.sqrt(2 * impact.specific_energy_j_kg * planet.mass_kg / impact.impactor_mass_kg)
     escape = planet.escape_m_s
     retained = 1.0
@@ -461,20 +546,20 @@ def _impact(ledger: dict[str, Reservoirs], planet: Planet, impact: Impact, giant
             retained = 1 - chi_pr
         delivered = {s: f * impact.impactor_mass_kg * retained for s, f in IMPACTOR_VOLATILES.get(impact.variety, {}).items()}
     out = dict(ledger)
-    for s in ("CO2", "N2", "O2"):
+    for s in SPECIES:
         r = out[s]
         gone = r.atmosphere * lost_fraction
         add = delivered.get(s, 0.0)
         out[s] = replace(r, atmosphere=r.atmosphere - gone + add, space=r.space + gone, delivered=r.delivered + add)
-    if delivered.get("H2O"):
+    if delivered.get("H2O"):  # rain and ice: the oceans take it (a steam atmosphere picks it up next interval)
         w = out["H2O"]
         out["H2O"] = replace(w, surface=w.surface + delivered["H2O"], delivered=w.delivered + delivered["H2O"])
     return out, lost_fraction
 
 
 def _mean_molecular_kg(ledger: dict[str, Reservoirs]) -> float:
-    moles = sum(ledger[s].atmosphere / MOLAR_KG[s] for s in ("CO2", "N2", "O2"))
-    mass = sum(ledger[s].atmosphere for s in ("CO2", "N2", "O2"))
+    moles = sum(ledger[s].atmosphere / MOLAR_KG[s] for s in SPECIES)
+    mass = sum(ledger[s].atmosphere for s in SPECIES)
     return (mass / moles) / 6.02214076e23 if moles > 0 else 0.029 / 6.02214076e23
 
 
@@ -483,13 +568,28 @@ def _mean_molecular_kg(ledger: dict[str, Reservoirs]) -> float:
 # ---------------------------------------------------------------------------------------------------------
 @dataclass(slots=True)
 class _Run:
-    planet: Planet
+    planet: Planet  # with the spin of the moment
     ledger: dict[str, Reservoirs]
+    spin: Spin
     events: list[VolatileEvent] = field(default_factory=list)
     liquid_since: float | None = None
     liquid: bool = False
-    profile: tuple[float, ...] | float = 288.0
+    life: bool = False  # the biosphere layer: oxygenic photosynthesis has begun
     balance: eb.Balance | None = None
+    spin_time_myr: float = 0.0
+    runaway_steam: bool = False  # the steam in the air was raised by a runaway, not by a hot greenhouse
+
+    def follow(self, track: SpinTrack | None, time_myr: float) -> None:
+        """Advance the spin to ``time_myr`` under the present air and oceans, and let the planet turn with it."""
+        if track is not None and time_myr > self.spin_time_myr:
+            temperature = self.balance.mean_k if self.balance else 288.0
+            ocean = liquid_fraction(self.balance, self.planet, self.ledger) if self.balance else 0.0
+            self.spin = track.advance(self.spin, (time_myr - self.spin_time_myr) * 1e6,
+                                      _air(self.ledger, self.planet, temperature), ocean,
+                                      flux_w_m2(self.planet, time_myr * 1e6))
+        self.spin_time_myr = max(self.spin_time_myr, time_myr)
+        self.planet = replace(self.planet, axial_tilt_deg=self.spin.axial_tilt_deg,
+                              locked=self.spin.tidal_lock == "star")
 
 
 def initial_ledger(rng: SeededRandom, planet: Planet) -> dict[str, Reservoirs]:
@@ -497,7 +597,7 @@ def initial_ledger(rng: SeededRandom, planet: Planet) -> dict[str, Reservoirs]:
     starts outside the mantle, as Earth's does today. Where oceans condense (water, and starlight below the
     runaway limit) the early degassed CO2 starts as seafloor carbonate: water and fresh crust bury it
     within 10–100 Myr of the magma ocean (Sleep & Zahnle 2001, JGR 106:1373), before this history's first
-    interval ends. Elsewhere it stays in the air."""
+    interval ends. Elsewhere it stays in the air until a runaway ends (see _steam)."""
     m = planet.mass_kg
 
     def spread() -> float:
@@ -505,8 +605,7 @@ def initial_ledger(rng: SeededRandom, planet: Planet) -> dict[str, Reservoirs]:
 
     carbon, nitrogen = spread(), spread()
     surface_co2 = EARTH_SURFACE_CO2 * m * carbon
-    young_flux = flux_w_m2(planet, FIRST_STEP_MYR * 1e6) / EARTH_IRRADIANCE_W_M2
-    wet = planet.water_cover > 0 and young_flux <= habitable_flux(planet.star_temperature_k, RUNAWAY_GREENHOUSE)
+    wet = planet.water_cover > 0 and not in_runaway(planet, FIRST_STEP_MYR * 1e6)
     return {
         "CO2": Reservoirs(interior=EARTH_MANTLE_CO2 * m * carbon, atmosphere=0.0 if wet else surface_co2,
                           crust=surface_co2 if wet else 0.0),
@@ -519,22 +618,24 @@ def initial_ledger(rng: SeededRandom, planet: Planet) -> dict[str, Reservoirs]:
 def evolve(
     rng: SeededRandom, planet: Planet, *, retains_atmosphere: bool, impacts: tuple[Impact, ...] = (),
     giant_impacts: tuple[Impact, ...] = (), ledger: dict[str, Reservoirs] | None = None,
-    oxygenic_life: tuple[bool, float] = (False, math.inf), abiotic_oxygen_bar: float | None = None,
-) -> tuple[Volatiles, eb.Balance]:
-    """Run a rocky planet from shortly after formation to its present age.
+    oxygenic_life: tuple[bool, float] = (False, math.inf), spin: Spin | None = None,
+    spin_track: SpinTrack | None = None,
+) -> tuple[Volatiles, eb.Balance, Spin]:
+    """Run a rocky planet from shortly after formation to its present age; return the ledger, the present
+    climate and the present spin.
 
-    ``oxygenic_life`` is (life arises, delay in Gyr from continuous surface liquid to an oxygenated air);
-    ``abiotic_oxygen_bar`` is the O2 a young M dwarf leaves after boiling the oceans (Luger & Barnes 2015).
+    ``oxygenic_life`` is (life arises, delay in Gyr from continuous surface liquid to an oxygenated air):
+    the biosphere layer, off unless the caller asks. With a ``spin_track`` the spin evolves under the air
+    and oceans of each interval and giant impacts kick it; climate then follows the tilt and tidal lock of
+    the moment. Without one, ``planet``'s tilt and lock hold throughout.
     """
-    run = _Run(planet, dict(ledger or initial_ledger(rng, planet)))
+    if spin is None:
+        spin = Spin(24.0, planet.axial_tilt_deg, 0.0, "star" if planet.locked else "none")
+    run = _Run(planet, dict(ledger or initial_ledger(rng, planet)), spin)
+    run.follow(None, 0.0)
     age_myr = planet.age_years / 1e6
-    if abiotic_oxygen_bar is not None:
-        water = run.ledger["H2O"]
-        run.ledger["H2O"] = replace(water, surface=0.0, space=water.space + water.surface)
-        o2 = bar_to_kg(abiotic_oxygen_bar, "O2", planet, run.ledger)
-        run.ledger["O2"] = replace(run.ledger["O2"], atmosphere=o2)
-        run.events.append(VolatileEvent(0.0, "abiotic_oxygen", "the young star boiled the oceans; oxygen left behind"))
-    if not retains_atmosphere:
+    escaping = not retains_atmosphere
+    if escaping:
         run.events.append(VolatileEvent(0.0, "escape", "stellar XUV strips whatever reaches the air"))
     start = min(FIRST_STEP_MYR, age_myr)
     edges = [start * (age_myr / start) ** (i / STEPS) for i in range(STEPS + 1)] if age_myr > start else [age_myr]
@@ -546,51 +647,127 @@ def evolve(
         while cursor < len(dated) and dated[cursor][0] <= edge:
             time_myr, giant, impact = dated[cursor]
             cursor += 1
+            if giant and spin_track is not None:
+                run.follow(spin_track, time_myr)
+                run.spin = spin_track.kick(run.spin, impact)
+                run.follow(None, time_myr)
             surface_k = run.balance.mean_k if run.balance else 288.0
-            run.ledger, lost = _impact(run.ledger, planet, impact, giant, surface_k)
+            run.ledger, lost = _impact(run.ledger, run.planet, impact, giant, surface_k)
             if lost >= 0.1:
                 kind = "giant_impact" if giant else "impact_erosion"
                 run.events.append(VolatileEvent(time_myr, kind, f"an impact blew off {lost:.0%} of the air"))
+        run.follow(spin_track, edge)
+        here = run.planet
         years = (edge - previous) * 1e6
-        flux = flux_w_m2(planet, edge * 1e6)
-        _runaway(run, flux, edge)
-        # Polar CO2 ice rejoins the air for the interval; _condense freezes out again what the cold allows.
-        co2 = run.ledger["CO2"]
-        run.ledger["CO2"] = replace(co2, atmosphere=co2.atmosphere + co2.surface, surface=0.0)
-        run.ledger, balance, threshold = _carbon_step(run.ledger, planet, flux, run.liquid, years,
-                                                      escaping=not retains_atmosphere)
+        flux = flux_w_m2(here, edge * 1e6)
+        _steam(run, previous, edge, escaping)
+        run.ledger, balance, threshold = _carbon_step(run.ledger, here, flux, run.liquid, years, escaping=escaping)
         if threshold and not any(e.kind == "limit_cycle" for e in run.events):
             run.events.append(VolatileEvent(edge, "limit_cycle", "CO2 builds until the ice melts, then weathering "
                                             "draws it down and the planet refreezes (carbonate–silicate limit cycle)"))
-        run.ledger = _condense(run.ledger, planet, balance)
+        run.ledger = _condense(run.ledger, here, balance)
+        _trap_water(run, balance, edge)
         _track_liquid(run, balance, edge)
         _maybe_oxygenate(run, oxygenic_life, edge)
-        run.balance, run.profile = balance, balance.temperatures_k
+        _oxygen(run, years, escaping)
+        run.balance = balance
         previous = edge
-    final = climate_now(planet, run.ledger, flux_w_m2(planet, planet.age_years), run.profile)
+    final = run.balance
+    assert final is not None  # at least one interval always runs
     return Volatiles(co2=run.ledger["CO2"], n2=run.ledger["N2"], o2=run.ledger["O2"], h2o=run.ledger["H2O"],
                      events=tuple(run.events), retains_atmosphere=retains_atmosphere,
-                     liquid_since_myr=run.liquid_since, climate_basis=final.basis), final
+                     liquid_since_myr=run.liquid_since, climate_basis=final.basis), final, run.spin
 
 
-def _runaway(run: _Run, flux: float, time_myr: float) -> None:
-    """Kopparapu et al. (2013) runaway limit: oceans boil; hydrogen escapes and oxygen oxidises the crust."""
+def _steam(run: _Run, start_myr: float, end_myr: float, escaping: bool) -> None:
+    """Inside the runaway limit the oceans are steam and lose hydrogen to the star's XUV (Luger & Barnes
+    2015). When the star drops below the limit the steam rains out, and the new oceans and fresh crust bury
+    the air's CO2 as seafloor carbonate, as on the early Earth (Sleep & Zahnle 2001, JGR 106:1373). Outside
+    the limit, oceans also boil where the whole surface is above water's boiling point, and rain out again
+    when part of it cools below."""
+    from .climate import water_boiling_point_k
     water = run.ledger["H2O"]
-    if water.surface <= 0:
+    planet = run.planet
+    runaway = in_runaway(planet, end_myr * 1e6)
+    if not runaway and run.runaway_steam:
+        run.runaway_steam = False
+        if water.atmosphere > 0:
+            run.ledger["H2O"] = replace(water, surface=water.surface + water.atmosphere, atmosphere=0.0)
+            co2 = run.ledger["CO2"]
+            run.ledger["CO2"] = replace(co2, atmosphere=0.0, crust=co2.crust + co2.atmosphere)
+            run.events.append(VolatileEvent(end_myr, "oceans_condensed", "the runaway ended: the steam rained "
+                                            "into oceans, which buried the air's CO2 as carbonate"))
         return
-    if flux / EARTH_IRRADIANCE_W_M2 <= habitable_flux(run.planet.star_temperature_k, RUNAWAY_GREENHOUSE):
+    if not runaway:
+        boil = water_boiling_point_k(sum(partial_pressures_bar(run.ledger, planet).values()))
+        coldest = min(run.balance.temperatures_k) if run.balance is not None else 0.0
+        too_hot = coldest >= boil if boil is not None else coldest > eb.WATER_FREEZE_K  # thin air: ice sublimes
+        if not too_hot:
+            if water.atmosphere > 0:
+                run.ledger["H2O"] = replace(water, surface=water.surface + water.atmosphere, atmosphere=0.0)
+            return
+    else:
+        run.runaway_steam = True
+    if water.surface + water.cold_trap > 0:
+        water = replace(water, atmosphere=water.atmosphere + water.surface + water.cold_trap,
+                        surface=0.0, cold_trap=0.0)
+        kind, text = (("runaway", "a runaway greenhouse turned the oceans to steam") if runaway else
+                      ("boiled", "the greenhouse heated the whole surface past boiling and the oceans became steam"))
+        if not any(e.kind == kind for e in run.events):
+            run.events.append(VolatileEvent(end_myr, kind, text))
+    if water.atmosphere <= 0:
+        run.ledger["H2O"] = water
         return
-    hydrogen = water.surface * 2.016 / 18.015
-    oxygen = water.surface - hydrogen
-    run.ledger["H2O"] = replace(water, surface=0.0, space=water.space + hydrogen)
-    run.ledger["O2"] = replace(run.ledger["O2"], crust=run.ledger["O2"].crust + oxygen)
-    if not any(e.kind == "runaway" for e in run.events):  # later impact-delivered water boils off unremarked
-        run.events.append(VolatileEvent(time_myr, "runaway", "a runaway greenhouse boiled the oceans away"))
+    if escaping:
+        run.ledger["H2O"] = replace(water, atmosphere=0.0, space=water.space + water.atmosphere)
+        return
+    steam, oxygen = water.atmosphere, 0.0
+    first = max(start_myr, end_myr * 1e-3)
+    times = [first * (end_myr / first) ** (i / ESCAPE_SUBSTEPS) for i in range(ESCAPE_SUBSTEPS + 1)]
+    for t0, t1 in zip(times, times[1:]):
+        if steam <= 0:
+            break
+        lost, retained = _photolysis_kg(planet, steam, run.ledger["O2"].atmosphere + oxygen,
+                                        math.sqrt(t0 * t1) * 1e6, (t1 - t0) * 1e6)
+        steam -= lost
+        oxygen += retained
+    consumed = water.atmosphere - steam
+    run.ledger["H2O"] = replace(water, atmosphere=steam, consumed=water.consumed + consumed)
+    o2 = run.ledger["O2"]
+    run.ledger["O2"] = replace(o2, atmosphere=o2.atmosphere + oxygen, produced=o2.produced + oxygen)
+    if steam <= 0 and not any(e.kind == "desiccated" for e in run.events):
+        run.events.append(VolatileEvent(end_myr, "desiccated", "the star's XUV split the last of the water; "
+                                        "hydrogen escaped and oxygen stayed behind"))
+
+
+def _photolysis_kg(planet: Planet, steam_kg: float, o2_kg: float, time_years: float, years: float,
+                   ) -> tuple[float, float]:
+    """Water destroyed and O2 left behind over ``years`` (Luger & Barnes 2015 eqs. 2–13, A6–A9).
+
+    Hydrogen escapes at the energy-limited rate, minus what it spends dragging oxygen (η), or at the
+    diffusion limit through the oxygen already present, whichever is smaller; at the diffusion limit no
+    oxygen escapes. Each kilogram of hydrogen lost destroys nine of water."""
+    f_xuv = stellar_history.xuv_fraction(planet.star_mass_msun, time_years) * flux_w_m2(planet, time_years)
+    radius = planet.radius_km * 1000
+    g = planet.gravity
+    reference = XUV_EFFICIENCY * f_xuv * radius / (4 * G * planet.mass_kg * HYDROGEN_KG)  # H atoms m⁻² s⁻¹
+    x = K_BOLTZMANN * ESCAPE_FLOW_K * reference / (10 * DIFFUSION_B * g * HYDROGEN_KG)
+    eta = 0.0 if x < 1 else (x - 1) / (x + 8)
+    energy_limited = reference / (1 + 8 * eta)
+    h2o_moles, o2_moles = steam_kg / MOLAR_KG["H2O"], o2_kg / MOLAR_KG["O2"]
+    o_over_h = (h2o_moles + 2 * o2_moles) / (2 * h2o_moles)
+    diffusion = DIFFUSION_B * g * 15 * HYDROGEN_KG / (K_BOLTZMANN * ESCAPE_FLOW_K * (1 + o_over_h))
+    if diffusion < energy_limited:
+        flux, eta = diffusion, 0.0
+    else:
+        flux = energy_limited
+    hydrogen_kg = 4 * math.pi * radius**2 * HYDROGEN_KG * flux * years * 3.15576e7
+    lost = min(steam_kg, 9 * hydrogen_kg)
+    return lost, lost * 8 / 9 * (1 - eta)
 
 
 def _track_liquid(run: _Run, balance: eb.Balance, time_myr: float) -> None:
-    """Note when surface water freezes over or thaws; oxygen from life fades into the crust once the
-    oceans freeze (photosynthesis stops while weathering and volcanic gases keep consuming it)."""
+    """Note when surface water freezes over or thaws."""
     liquid = liquid_fraction(balance, run.planet, run.ledger) > LIQUID_TRACE
     if liquid and not run.liquid:
         run.liquid_since = time_myr
@@ -599,18 +776,33 @@ def _track_liquid(run: _Run, balance: eb.Balance, time_myr: float) -> None:
     elif run.liquid and not liquid:
         run.liquid_since = None
         run.events.append(VolatileEvent(time_myr, "froze", "the surface water froze over"))
-        if any(e.kind == "oxygenated" for e in run.events) and run.ledger["O2"].atmosphere > 0:
-            o2 = run.ledger["O2"]
-            run.ledger["O2"] = replace(o2, atmosphere=0.0, crust=o2.crust + o2.atmosphere)
     run.liquid = liquid
 
 
 def _maybe_oxygenate(run: _Run, oxygenic_life: tuple[bool, float], time_myr: float) -> None:
+    """The biosphere layer: oxygenic life appears once surface water has been liquid long enough."""
     arises, delay_gyr = oxygenic_life
-    if not arises or run.liquid_since is None or run.ledger["O2"].atmosphere > 0:
+    if not arises or run.life or run.liquid_since is None:
         return
     if (time_myr - run.liquid_since) / 1e3 < delay_gyr:
         return
-    o2 = EARTH_O2_COLUMN_KG_M2 * run.planet.area_m2
-    run.ledger["O2"] = replace(run.ledger["O2"], atmosphere=o2)
+    run.life = True
     run.events.append(VolatileEvent(time_myr, "oxygenated", "photosynthesis filled the air with oxygen"))
+
+
+def _oxygen(run: _Run, years: float, escaping: bool) -> None:
+    """O2 in the air: lost with everything else beyond the cosmic shoreline; otherwise oxidising the surface at
+    Earth's sink rate scaled by outgassing; held at Earth's column while photosynthesis runs."""
+    o2 = run.ledger["O2"]
+    if escaping:
+        run.ledger["O2"] = replace(o2, atmosphere=0.0, space=o2.space + o2.atmosphere)
+        return
+    co2 = run.ledger["CO2"]
+    stock = (co2.interior + co2.crust) / ((EARTH_MANTLE_CO2 + EARTH_SURFACE_CO2) * M_EARTH)
+    sunk = min(o2.atmosphere, EARTH_O2_SINK_KG_YR * stock * years)
+    o2 = replace(o2, atmosphere=o2.atmosphere - sunk, crust=o2.crust + sunk)
+    if run.life and run.liquid:
+        target = EARTH_O2_COLUMN_KG_M2 * run.planet.area_m2
+        made = max(0.0, target - o2.atmosphere)
+        o2 = replace(o2, atmosphere=o2.atmosphere + made, produced=o2.produced + made)
+    run.ledger["O2"] = o2

@@ -62,10 +62,17 @@ def _load(name: str) -> _Table:
     offset, arrays = 4 + length, {}
     for spec in header["arrays"]:
         count = math.prod(spec["shape"])
-        values = array("f")
-        values.frombytes(raw[offset:offset + 4 * count])
+        if spec.get("dtype", "f4") == "u2":  # scaled integers; `unset` marks cells the table leaves empty
+            raw_values = array("H")
+            raw_values.frombytes(raw[offset:offset + 2 * count])
+            scale, unset = spec["scale"], spec["unset"]
+            values = array("f", [math.nan if v == unset else v * scale for v in raw_values])
+            offset += 2 * count
+        else:
+            values = array("f")
+            values.frombytes(raw[offset:offset + 4 * count])
+            offset += 4 * count
         arrays[spec["name"]] = values
-        offset += 4 * count
     axes = header["axes"]
     return _Table(name=name, star_temperature_k=header["star_temperature_k"],
                   pressure=tuple(axes["pressure"]) if "pressure" in axes else None,

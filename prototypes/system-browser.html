@@ -148,6 +148,8 @@ let selectionSerial = 0, simHours = 0, lastFrame = performance.now();
 let gifSize = 0, gifJob = null;
 $('gifSize').innerHTML = GIF_EXPORT_SIZES.map((size, index) => `<option value="${index}">${size.label}</option>`).join('');
 $('gifSize').onchange = event => { gifSize = +event.target.value; };
+// The speculative biosphere layer, off unless the viewer turns it on: redraw the open system when it flips.
+document.querySelector('aside h1').after(biosphereToggle(() => { if (current) openSystem(current, bodies[selected]?.name); }));
 $('exportGif').onclick = () => { if (gifJob) gifJob.cancelled = true; else exportSelectedGif(); };
 
 // ---------------------------------------------------------------------------- resizable panel

@@ -74,11 +74,15 @@ def heat_redistribution(pressure_bar: float) -> float:
     return pressure_bar / (1 + pressure_bar)
 
 
+WATER_CRITICAL_K = 647.096  # no liquid water above this at any pressure (IAPWS)
+
+
 def water_boiling_point_k(pressure_bar: float) -> float | None:
-    """Clausius–Clapeyron; None below the triple point, where liquid water cannot exist."""
+    """Clausius–Clapeyron, capped at the critical point; None below the triple point, where liquid water
+    cannot exist."""
     if pressure_bar < WATER_TRIPLE_POINT_BAR:
         return None
-    return 1 / (1 / 373.15 - math.log(pressure_bar / 1.01325) / WATER_LATENT_OVER_R_K)
+    return min(WATER_CRITICAL_K, 1 / (1 / 373.15 - math.log(pressure_bar / 1.01325) / WATER_LATENT_OVER_R_K))
 
 
 def co2_frost_point_k(atmosphere: Atmosphere) -> float | None:

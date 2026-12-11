@@ -3,12 +3,13 @@
 import math
 
 from galactic import energy_balance as eb
-from galactic import radiation, volatiles
+from galactic import radiation, stellar_history, volatiles
 from galactic.bombardment import Impact
 from galactic.procgen import SeededRandom
 from galactic.volatiles import Reservoirs
 
-EARTH = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, 0.71)
+EARTH = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, 0.71, 1.0)
+VENUS = volatiles.Planet(4.867e24, 6051.8, 5243.0, 5772.0, 1.0, 0.723, 0.0068, 177.4, False, 4.57e9, 0.5, 1.0)
 SPECIES = ("CO2", "N2", "O2", "H2O")
 
 
@@ -65,7 +66,7 @@ def test_adding_fit_reproduces_dark_surfaces_from_brighter_nodes():
             fit = radiation._adding_fit(axis[3], axis[4], axis[5], values[3], values[4], values[5])
             r, t, offset = fit
             for i in (0, 1, 2):
-                assert abs(offset + t * axis[i] / (1 - r * axis[i]) - values[i]) < 1e-3
+                assert abs(offset + t * axis[i] / (1 - r * axis[i]) - values[i]) < 2e-3  # uint16 albedos: 1/4000 steps
 
 
 def test_compositions_outside_the_tables_say_so():
@@ -78,7 +79,7 @@ def test_compositions_outside_the_tables_say_so():
 
 def test_earth_history_ends_temperate_with_earth_like_co2():
     """Earth's own outgassing and weathering, run from a faint young Sun, end near present Earth."""
-    record, balance = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True,
+    record, balance, _ = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True,
                                        ledger=earth_ledger())
     co2 = pressures(record)["CO2"]
     assert 280 < balance.mean_k < 296
@@ -88,20 +89,26 @@ def test_earth_history_ends_temperate_with_earth_like_co2():
 
 
 def test_every_kilogram_is_accounted_for():
+    """Bound + lost to space + consumed (water split by photolysis, O2 into rock) balances what the planet
+    started with, was delivered and made (photolytic O2), on a planet that keeps its oceans and on one
+    that steams them away."""
     impacts = (giant_impact(300.0, 0.3), Impact(1000.0, 1e17, 50.0, "reservoir", "O", 0.5 * 1e17 * 2e4**2 / EARTH.mass_kg))
-    start = earth_ledger()
-    record, _ = volatiles.evolve(SeededRandom(2, "test"), EARTH, retains_atmosphere=True, ledger=dict(start),
-                                 giant_impacts=impacts[:1], impacts=impacts[1:])
-    for species in SPECIES:
-        before = start[species].bound
-        after = record.species(species)
-        assert math.isclose(after.bound + after.space, before + after.delivered, rel_tol=1e-9), species
+    for planet in (EARTH, VENUS):
+        start = earth_ledger()
+        record, _, _ = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True, ledger=dict(start),
+                                        giant_impacts=impacts[:1], impacts=impacts[1:])
+        for species in SPECIES:
+            before = start[species].bound
+            after = record.species(species)
+            assert math.isclose(after.bound + after.space + after.consumed,
+                                before + after.delivered + after.produced, rel_tol=1e-9), species
+    assert record.h2o.consumed > 0 and record.o2.produced > 0  # Venus split its water
 
 
 def test_the_same_impact_late_leaves_less_air_than_early():
     """An early loss has billions of years of outgassing to make up; a late one does not."""
     def nitrogen(time_myr: float) -> float:
-        record, _ = volatiles.evolve(SeededRandom(3, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
+        record, _, _ = volatiles.evolve(SeededRandom(3, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
                                      giant_impacts=(giant_impact(time_myr, 0.55),))
         assert any(e.kind == "giant_impact" for e in record.events)
         return pressures(record)["N2"]
@@ -109,16 +116,63 @@ def test_the_same_impact_late_leaves_less_air_than_early():
     assert nitrogen(4400.0) < 0.97 * nitrogen(50.0)
 
 
-def test_a_dry_planet_keeps_its_carbon_in_the_air():
-    """No water, no weathering: Venus's outgassed CO2 stays up, and its oceans are gone to the runaway."""
-    venus = volatiles.Planet(4.867e24, 6051.8, 5243.0, 5772.0, 1.0, 0.723, 0.0068, 177.4, False, 4.57e9, 0.5)
-    record, balance = volatiles.evolve(SeededRandom(4, "test"), venus, retains_atmosphere=True)
-    assert record.h2o.surface == 0 and any(e.kind == "runaway" for e in record.events)
-    assert record.co2.atmosphere > 10 * record.co2.crust
+def test_venus_steams_its_oceans_away_and_keeps_its_carbon_in_the_air():
+    """Inside the runaway limit the oceans are steam, the star's XUV splits them and hydrogen escapes; with
+    no water there is no weathering, so outgassed CO2 builds up in the air."""
+    record, balance, _ = volatiles.evolve(SeededRandom(4, "test"), VENUS, retains_atmosphere=True)
+    kinds = {e.kind for e in record.events}
+    assert {"runaway", "desiccated"} <= kinds
+    assert record.h2o.surface == 0 and record.h2o.atmosphere == 0
+    assert record.co2.atmosphere > record.co2.crust
+    assert volatiles.partial_pressures_bar({s: record.species(s) for s in SPECIES}, VENUS)["CO2"] > 30
     assert balance.mean_k > 600
 
 
+def test_a_young_m_dwarf_strips_a_habitable_zone_planet_and_leaves_oxygen():
+    """A 0.15 M☉ star stays above its main-sequence brightness for hundreds of Myr (Baraffe et al. 2015), so
+    a planet now in its habitable zone spent that time in a runaway under saturated XUV: hydrogen escaped
+    and photolytic O2 was left behind (Luger & Barnes 2015), with no life involved."""
+    log_l, teff = stellar_history.track_state(0.15, 5e9)
+    luminosity = 10**log_l
+    planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, teff, luminosity, math.sqrt(luminosity / 0.7), 0.0,
+                              0.0, True, 5e9, 0.71, 0.15)
+    assert volatiles.in_runaway(planet, 1e7) and not volatiles.in_runaway(planet, 5e9)
+    record, _, _ = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True)
+    assert record.events[0].kind == "runaway"
+    assert record.h2o.consumed > 0.5 * volatiles.EARTH_OCEAN_KG
+    assert record.o2.produced > 1e20
+
+
+def test_the_young_sun_was_fainter_and_small_stars_start_bright():
+    assert 0.72 < stellar_history.evolution(1.0, 1e9, 4.57e9)[0] < 0.80
+    assert stellar_history.evolution(0.1, 1e7, 5e9)[0] > 10
+
+
+def test_a_locked_planet_freezes_its_water_onto_the_night_side():
+    """Dim light and synchronous rotation: the dark hemisphere's ice sheets, thick enough to flow back only
+    under geothermal heat (Menou 2013), hold most of the water; a spinning twin has no such trap."""
+    def run(locked: bool):
+        planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 3300.0, 0.01, math.sqrt(0.01 / 0.25), 0.0, 0.0,
+                                  locked, 5e9, 0.71, 0.3)
+        record, _, _ = volatiles.evolve(SeededRandom(3, "test"), planet, retains_atmosphere=True, ledger=earth_ledger())
+        return record
+
+    locked = run(True)
+    assert any(e.kind == "water_trapped" for e in locked.events)
+    assert locked.h2o.cold_trap > locked.h2o.surface
+    assert run(False).h2o.cold_trap == 0
+
+
+def test_oxygen_appears_only_where_the_biosphere_layer_gives_life():
+    record, _, _ = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger())
+    alive, _, _ = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
+                                   oxygenic_life=(True, 2.0))
+    assert pressures(record)["O2"] == 0
+    assert any(e.kind == "oxygenated" for e in alive.events)
+    assert 0.1 < pressures(alive)["O2"] < 0.3
+
+
 def test_an_escaping_planet_keeps_no_air():
-    record, _ = volatiles.evolve(SeededRandom(5, "test"), EARTH, retains_atmosphere=False, ledger=earth_ledger())
+    record, _, _ = volatiles.evolve(SeededRandom(5, "test"), EARTH, retains_atmosphere=False, ledger=earth_ledger())
     assert sum(pressures(record).values()) == 0
     assert record.n2.space > 0

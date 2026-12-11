@@ -25,8 +25,7 @@ from typing import Any
 from . import population, volatiles
 from . import procgen as pg
 from .atmospheres import (
-    ABIOTIC_O2_CHANCE, M_DWARF_MAX_TEFF_K, OXYGENATION_DELAY_GYR, OXYGENIC_LIFE_CHANCE, in_habitable_zone,
-    retention_probability, solid_atmosphere_type,
+    OXYGENATION_DELAY_GYR, OXYGENIC_LIFE_CHANCE, retention_probability, solid_atmosphere_type,
 )
 from .belts import BeltSupply, impact_debris, inner_belt, outer_belt
 from .bombardment import (
@@ -269,10 +268,11 @@ def assemble(
     spin: Spin, age_years: float, estimated: tuple[str, ...] = (), stellar_density: float = 1.0,
     giant_impacts: tuple[Event, ...] = (), surface_reset_myr: float | None = None,
     belt_supply: BeltSupply | None = None, climate: Climate | None = None, impacts: tuple[Impact, ...] | None = None,
+    biosphere: bool | None = None,
 ) -> Body:
     """Derive everything that follows from a body's physical inputs. A volatile history supplies the
     present ``climate`` and the full ``impacts`` list it ran through; the crater record then comes from
-    those same impacts."""
+    those same impacts. It also says whether a biosphere lives there (else: N2–O2 air over open water)."""
     teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, heliocentric_distance_au, albedo)
     gravity = G * mass_kg / (radius_km * 1000) ** 2
     is_gas = type_code in GAS_TYPES or atmosphere.kind == "H2_HE"
@@ -317,7 +317,7 @@ def assemble(
                 reset_myr=surface_reset_myr)
         surface = derive_surface(rng, radius_km=radius_km, surface_gravity_m_s2=gravity, composition=composition,
                                  atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal,
-                                 resurfacing=resurfacing, craters=craters)
+                                 resurfacing=resurfacing, craters=craters, biosphere=biosphere)
     irradiance = irradiance_w_m2(star, heliocentric_distance_au)
     star_diameter = star_angular_diameter_deg(star, heliocentric_distance_au)
     illumination = Illumination(
@@ -416,14 +416,14 @@ def generate_planet(
                 rng, planet_type=ptype, insolation_earth=star.luminosity_solar / distance_au**2,
                 star_temperature_k=star.temperature_k, luminosity_solar=star.luminosity_solar,
                 escape_velocity_km_s=pg.calculate_escape_velocity_km_s(mass, radius),
-                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=generation_class,
-                water_coverage=composition.water_coverage, age_years=age_years)
+                equilibrium_temperature_k=first_teq, insolation_equivalent_au=d_eq, star_class=generation_class)
         return build_atmosphere(rng, kind, mass, radius, first_teq)
 
-    atmosphere = inputs.pick("atmosphere", draw_atmosphere)
-    pre_oxygen_composition = composition
-    if atmosphere.kind == "O2":  # the oxygen is what's left of the oceans
-        composition = replace(composition, water_coverage=0.0)
+    # Rocky planets get their air, water, albedo, climate and spin from a volatile history (below), unless a
+    # catalog states the air or a measured rotation.
+    volatile = (ptype in VOLATILE_TYPES and inputs.known.get("atmosphere") is None
+                and inputs.known.get("rotation_period_hours") is None)
+    atmosphere = NO_ATMOSPHERE if volatile else inputs.pick("atmosphere", draw_atmosphere)
 
     def draw_albedo() -> float:
         if ptype in GAS_TYPES:  # cloud-top albedo; procgen's atmosphere boost would count the clouds twice
@@ -431,7 +431,7 @@ def generate_planet(
         return settle_albedo(rng, pg.generate_albedo(rng, raw_composition, ptype, atmosphere.present),
                              atmosphere, composition, equilibrium_temperature_k=first_teq)
 
-    albedo = inputs.pick("albedo", draw_albedo)
+    albedo = first_albedo if volatile else inputs.pick("albedo", draw_albedo)
     orbit = Orbit(
         semi_major_axis_km=distance_au * AU_KM,
         period_days=inputs.pick("orbital_period_days", lambda: period),
@@ -446,42 +446,54 @@ def generate_planet(
     )
     initial_spin = generate_spin(rng, kind="planet", type_code=ptype)
     giant = ptype in GAS_TYPES
-    budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
-                          atmosphere, composition, initial_spin, giant=giant)
-    resonance_rng = inputs.resonance_rng(rng, budget)
-    spin = initial_spin
-    last_spin_change = 0.0
     hill = pg.calculate_hill_sphere_radius_km(mass, star.mass_kg, distance_au, orbit.eccentricity)
     # Encounter history: catalog planets carry the published one; procgen rolls its own.
     events: tuple[Event, ...] = history
+    target = vagrant_target(star, mass_kg=mass, radius_km=radius, density_kg_m3=density,
+                            heliocentric_distance_au=distance_au, age_years=age_years,
+                            stellar_density=stellar_density, icy=composition.ice >= 0.3, supply=belt_supply)
     if not inputs.is_catalog:
-        target = vagrant_target(star, mass_kg=mass, radius_km=radius, density_kg_m3=density,
-                                heliocentric_distance_au=distance_au, age_years=age_years,
-                                stellar_density=stellar_density, icy=composition.ice >= 0.3, supply=belt_supply)
         events = roll_events(rng, planet_type=ptype, target=target, hill_radius_km=hill)
-        for event in events:
+    impacts = present = biotic = None
+    if volatile:
+        if inputs.is_catalog:
+            inputs.estimated.extend(("atmosphere", "albedo", "rotation_period_hours", "axial_tilt_deg", "tidal_lock"))
+        present, biotic, impacts = _volatile_history(
+            star, ptype=ptype, mass=mass, radius=radius, density=density, distance_au=distance_au, orbit=orbit,
+            spin=initial_spin, age_years=age_years, composition=composition, target=target, events=events)
+        atmosphere, composition, albedo, spin = present.atmosphere, present.composition, present.albedo, present.spin
+    else:
+        budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
+                              atmosphere, composition, initial_spin, giant=giant)
+        resonance_rng = inputs.resonance_rng(rng, budget)
+        spin = initial_spin
+        last_spin_change = 0.0
+        for event in events if not inputs.is_catalog else ():
             if event.kind == "giant_impact":
                 impact_year = event.time_myr * 1e6
                 spin = budget.evolve(spin, impact_year - last_spin_change, resonance_rng=resonance_rng)
                 spin = apply_impacts_to_spin(rng, spin, (event,), mass, radius, giant=giant)
                 last_spin_change = impact_year
-    spin = inputs.spin(initial_spin, budget.evolve(spin, age_years - last_spin_change,
-                                                  resonance_rng=resonance_rng), budget)
-    present_climate = impacts = history_record = None
-    if ptype in VOLATILE_TYPES and not inputs.is_catalog:
-        # The drawn atmosphere above only set the tidal spin budget; the volatile history replaces it.
-        history_record, atmosphere, composition, albedo, present_climate, impacts = _volatile_history(
-            star, ptype=ptype, mass=mass, radius=radius, density=density, distance_au=distance_au, orbit=orbit,
-            spin=spin, age_years=age_years, composition=pre_oxygen_composition, target=target, events=events)
-    planet = assemble(
-        rng=rng, name=name, kind="planet", type_code=ptype, source="catalog" if inputs.is_catalog else "procgen",
-        star=star, parent=None, mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo,
-        composition=composition, atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
-        heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
-        estimated=tuple(inputs.estimated), stellar_density=stellar_density, giant_impacts=events,
-        belt_supply=belt_supply, climate=present_climate, impacts=impacts,
-    )
-    planet = replace(planet, type_code=classified_planet_type(ptype, mass), volatiles=history_record)
+        spin = inputs.spin(initial_spin, budget.evolve(spin, age_years - last_spin_change,
+                                                      resonance_rng=resonance_rng), budget)
+
+    def body(state: _Present | None, body_rng: SeededRandom) -> Body:
+        assembled = assemble(
+            rng=body_rng, name=name, kind="planet", type_code=ptype,
+            source="catalog" if inputs.is_catalog else "procgen", star=star, parent=None, mass_kg=mass,
+            radius_km=radius, density_kg_m3=density, albedo=state.albedo if state else albedo,
+            composition=state.composition if state else composition,
+            atmosphere=state.atmosphere if state else atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
+            heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=state.spin if state else spin,
+            age_years=age_years, estimated=tuple(inputs.estimated), stellar_density=stellar_density,
+            giant_impacts=events, belt_supply=belt_supply, climate=state.climate if state else None,
+            impacts=impacts, biosphere=state.life if state else None)
+        return replace(assembled, type_code=classified_planet_type(ptype, mass),
+                       volatiles=state.record if state else None)
+
+    planet = body(present, rng)
+    if biotic is not None:  # the speculative biosphere layer, shown only when the viewer asks for it
+        planet = replace(planet, with_life=body(biotic, rng.fork("biosphere")))
     if not with_moons:
         return replace(planet, history=events)
     plan = plan_satellites(rng, planet_type=ptype, mass_kg=mass, radius_km=radius, density_kg_m3=density,
@@ -492,35 +504,90 @@ def generate_planet(
     return replace(planet, moons=moons, rings=rings, history=plan.events)
 
 
+@dataclass(frozen=True, slots=True)
+class _SpinTrack:
+    """Tidal spin evolution for the volatile history: the budget is rebuilt for each interval's air and
+    oceans (thermal atmospheric tides, ocean dissipation), and giant impacts add their angular momentum."""
+
+    orbit: Orbit
+    mass: float
+    radius: float
+    star: Star
+    rng: SeededRandom  # impact geometry
+    resonance_rng: SeededRandom | None  # spin-orbit capture
+
+    def advance(self, spin: Spin, years: float, atmosphere: Atmosphere, ocean_fraction: float,
+                flux_w_m2: float) -> Spin:
+        budget = TidalSpinBudget.for_orbit(self.orbit, self.mass, self.radius, self.star.mass_kg, target="star",
+                                           ocean_fraction=ocean_fraction, atmosphere=atmosphere,
+                                           stellar_flux=flux_w_m2 if atmosphere.present else 0.0)
+        if spin.tidal_lock == "star" and budget.thermal_ratio > 1:
+            # Thermal tides now outweigh the gravitational restoring torque at synchronism, so the lock is
+            # unstable (Leconte et al. 2015): the spin leaves it, from synchronous rotation.
+            spin = Spin(budget.period_hours, 0.0, spin.pole_longitude_deg, "none")
+        return budget.evolve(spin, years, resonance_rng=self.resonance_rng)
+
+    def kick(self, spin: Spin, impact: Impact) -> Spin:
+        event = Event("giant_impact", impact.time_myr, "native", impact.impactor_mass_kg, "R", "")
+        return apply_impacts_to_spin(self.rng, spin, (event,), self.mass, self.radius, giant=False)
+
+
+@dataclass(frozen=True, slots=True)
+class _Present:
+    """A volatile history's outcome, as the planet's present state."""
+
+    record: Volatiles
+    atmosphere: Atmosphere
+    composition: Composition
+    albedo: float
+    climate: Climate
+    spin: Spin
+    life: bool
+
+
 def _volatile_history(
     star: Star, *, ptype: str, mass: float, radius: float, density: float, distance_au: float, orbit: Orbit,
     spin: Spin, age_years: float, composition: Composition, target: Target, events: tuple[Event, ...],
-) -> tuple[Volatiles, Atmosphere, Composition, float, Climate, tuple[Impact, ...]]:
-    """Run a rocky planet's volatile history (volatiles.py) through its own impacts; return the record, the
-    present atmosphere, composition (water), Bond albedo, climate, and the impacts for the crater record."""
+) -> tuple[_Present, _Present | None, tuple[Impact, ...]]:
+    """Run a rocky planet's volatile history (volatiles.py) through its own impacts, with its spin. Returns
+    the abiotic present; the present with oxygenic life, when the biosphere layer's draw gives it life and
+    its water stays liquid long enough (else None); and the impacts for the crater record.
+
+    Both runs share every random stream, so they agree until photosynthesis begins."""
     physical = view_seed(ptype, mass, radius, distance_au, star.temperature_k, age_years)
     vrng = SeededRandom(physical, "volatiles")
     impacts = sample_impacts(SeededRandom(physical, "bombardment"), target)
     embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in events if e.kind == "giant_impact")
     planet = volatiles.Planet(mass, radius, density, star.temperature_k, star.luminosity_solar, distance_au,
-                              orbit.eccentricity, spin.axial_tilt_deg, spin.tidal_lock == "star", age_years,
-                              composition.water_coverage)
+                              orbit.eccentricity, spin.axial_tilt_deg, False, age_years, composition.water_coverage,
+                              star.mass_kg / M_SUN)
     insolation = star.luminosity_solar / distance_au**2
     retains = vrng.uniform(0, 1) < retention_probability(
         insolation, pg.calculate_escape_velocity_km_s(mass, radius), star.luminosity_solar)
-    abiotic = None
-    if (star.temperature_k < M_DWARF_MAX_TEFF_K and in_habitable_zone(insolation, star.temperature_k)
-            and vrng.uniform(0, 1) < ABIOTIC_O2_CHANCE):
-        abiotic = vrng.uniform(*pg.ATMOSPHERE_PRESSURE_RANGES["O2"])
     life = vrng.uniform(0, 1) < OXYGENIC_LIFE_CHANCE
     low, high = OXYGENATION_DELAY_GYR
     delay = math.exp(vrng.uniform(math.log(low), math.log(high)))
-    record, balance = volatiles.evolve(vrng, planet, retains_atmosphere=retains, impacts=impacts,
-                                       giant_impacts=embryos, oxygenic_life=(life, delay), abiotic_oxygen_bar=abiotic)
-    atmosphere = volatiles.atmosphere_from(record, planet, balance.mean_k)
-    composition = replace(composition, water_coverage=planet.cover(record.h2o.surface))
-    climate = climate_from_balance(balance, atmosphere, composition, axial_tilt_deg=spin.axial_tilt_deg)
-    return record, atmosphere, composition, balance.planetary_albedo, climate, embryos + impacts
+    ledger = volatiles.initial_ledger(vrng, planet)
+
+    def run(alive: bool) -> _Present:
+        track = _SpinTrack(orbit, mass, radius, star, SeededRandom(physical, "spin kicks"),
+                           SeededRandom(physical, "spin-orbit capture") if orbit.eccentricity else None)
+        record, balance, final_spin = volatiles.evolve(
+            vrng, planet, retains_atmosphere=retains, impacts=impacts, giant_impacts=embryos, ledger=dict(ledger),
+            oxygenic_life=(alive, delay), spin=spin, spin_track=track)
+        if final_spin.tidal_lock == "star":  # as _Inputs.spin: a locked planet turns once per orbit, upright
+            final_spin = Spin(orbit.period_days * 24, 0.0, final_spin.pole_longitude_deg, "star")
+        atmosphere = volatiles.atmosphere_from(record, planet, balance.mean_k)
+        water = replace(composition, water_coverage=planet.cover(record.h2o.surface))
+        climate = climate_from_balance(balance, atmosphere, water, axial_tilt_deg=final_spin.axial_tilt_deg)
+        # Life counts while it lasts: oxygenated once, and its water still liquid today.
+        lives = any(e.kind == "oxygenated" for e in record.events) and climate.ocean_fraction > volatiles.LIQUID_TRACE
+        return _Present(record, atmosphere, water, balance.planetary_albedo, climate, final_spin, lives)
+
+    abiotic = run(False)
+    ever_liquid = abiotic.record.liquid_since_myr is not None or any(e.kind == "froze" for e in abiotic.record.events)
+    biotic = run(True) if life and ever_liquid else None
+    return abiotic, biotic if biotic is not None and biotic.life else None, embryos + impacts
 
 
 def moon_atmosphere(rng: SeededRandom, variety: str, mass_kg: float, radius_km: float, temperature_k: float) -> Atmosphere:
@@ -966,7 +1033,8 @@ def _clear_of_known(fill_in: Body, known: list[Body], star: Star) -> bool:
 def _rename_generated_planet(planet: Body, name: str) -> Body:
     moons = tuple(replace(moon, name=f"{name} {ROMAN[index]}", parent=name)
                   for index, moon in enumerate(planet.moons))
-    return replace(planet, name=name, moons=moons)
+    living = planet.with_life and replace(planet.with_life, name=name)
+    return replace(planet, name=name, moons=moons, with_life=living)
 
 
 def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> StarSystem:

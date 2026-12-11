@@ -33,8 +33,9 @@ D0_ROTATOR = 0.58  # W m⁻² K⁻¹
 D0_LOCKED = 3.10
 EARTH_MEAN_MOLECULAR_MASS = 28.89
 EARTH_HEAT_CAPACITY = 0.2401  # cal g⁻¹ K⁻¹
-GAS_HEAT_CAPACITY = {"N2": 0.2484, "CO2": 0.2105, "O2": 0.2194}  # cal g⁻¹ K⁻¹ (HEXTOR; O2 from 29.4 J/mol/K)
-GAS_MOLECULAR_MASS = {"N2": 28.0, "CO2": 44.0, "O2": 32.0}
+GAS_HEAT_CAPACITY = {"N2": 0.2484, "CO2": 0.2105, "O2": 0.2194, "H2O": 0.444}  # cal g⁻¹ K⁻¹ (HEXTOR; O2 from
+# 29.4 J/mol/K, water vapour from 1.86 J/g/K, both near 300 K)
+GAS_MOLECULAR_MASS = {"N2": 28.0, "CO2": 44.0, "O2": 32.0, "H2O": 18.0}
 # Clouds: albedo α_c = −0.078 + 0.65·z (z in radians; Williams & Kasting 1997, HEXTOR). Cover and the
 # longwave cloud effect are fitted to present Earth, 288 K and Bond albedo 0.306 (NASA Earth fact sheet);
 # tests/test_volatiles.py holds the fit. Only bodies with surface water get water clouds.

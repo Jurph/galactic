@@ -15,6 +15,12 @@ Exception: src/galactic/radiation_tables/ holds radiation lookup tables converte
 that directory as LICENSE-HEXTOR. The water Fresnel reflectance table in src/galactic/reflectance.py comes
 from the same source under the same licence.
 
+src/galactic/stellar_tracks/bhac15.csv is extracted from the BHAC15 solar-metallicity evolutionary tracks
+(Baraffe, Homeier, Allard & Chabrier 2015, A&A 577, A42), published by the authors without a stated
+licence; they remain the authors' work and are acknowledged here. src/galactic/calibration/
+rocky-thermal-emission.csv compiles measured dayside temperatures from the published papers cited on
+each row.
+
 data/real-stars.csv, data/real-planets.csv and data/real-star-ages.csv are compiled from public
 astronomical data and the published literature (each age row cites its paper), which remain under their
 providers' terms and are acknowledged here:

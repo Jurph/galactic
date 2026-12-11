@@ -11,7 +11,8 @@ otherwise title and venue.
 
 - **[1] Baraffe, I., Homeier, D., Allard, F. & Chabrier, G. (2015).** New evolutionary models for pre-main
   sequence and main sequence low-mass stars down to the hydrogen-burning limit. *A&A* 577, A42.
-  Used in: `procgen.py` (stellar mass ranges by class).
+  [DOI](https://doi.org/10.1051/0004-6361/201425481). Used in: `procgen.py` (stellar mass ranges by class),
+  `stellar_history.py` (solar-metallicity tracks, 0.07–1.4 M☉, as `stellar_tracks/bhac15.csv`).
 - **[2] Bland-Hawthorn, J. & Gerhard, O. (2016).** The Galaxy in Context: Structural, Kinematic, and
   Integrated Properties. *ARA&A* 54, 529. Used in: `galaxy.py` (disk scale length and height).
 - **[3] Adams, F. C. (2010).** The Birth Environment of the Solar System. *ARA&A* 48, 47. Used in:
@@ -97,7 +98,9 @@ otherwise title and venue.
   which Planets Have Atmospheres, and what this May Mean for Proxima Centauri b. *ApJ* 843, 122. Used in:
   `atmospheres.py`, `procgen.py`.
 - **[38] Luger, R. & Barnes, R. (2015).** Extreme Water Loss and Abiotic O2 Buildup on Planets Throughout the
-  Habitable Zones of M Dwarfs. *Astrobiology* 15, 119. Used in: `atmospheres.py` (abiotic O2), `procgen.py`.
+  Habitable Zones of M Dwarfs. *Astrobiology* 15, 119. [DOI](https://doi.org/10.1089/ast.2014.1231).
+  Used in: `stellar_history.py` (XUV saturation fraction and decay, eq. 1 and §3), `volatiles.py`
+  (energy-limited and diffusion-limited hydrogen escape with oxygen drag, eqs. 5, 10–13, A6–A9), `procgen.py`.
 - **[39] Lyons, T. W., Reinhard, C. T. & Planavsky, N. J. (2014).** The rise of oxygen in Earth's early ocean
   and atmosphere. *Nature* 506, 307. Used in: `atmospheres.py` (oxygenation delay).
 - **[40] Sudarsky, D., Burrows, A. & Pinto, P. (2000).** Albedo and Reflection Spectra of Extrasolar Giant
@@ -478,8 +481,9 @@ otherwise title and venue.
 - **[162] Williams, D. M. & Kasting, J. F. (1997).** Habitable Planets with High Obliquities. *Icarus*
   129, 254–267. [DOI](https://doi.org/10.1006/icar.1997.5759). Used in: `energy_balance.py` (diffusion
   coefficient and its scaling, cloud albedo), `reflectance.py` (ground albedo).
-- **[163] Gough, D. O. (1981).** Solar interior structure and luminosity variations. *Solar Physics* 74,
-  21–34. [DOI](https://doi.org/10.1007/BF00151270). Used in: `volatiles.py` (solar-type brightening).
+- **[163] Menou, K. (2013).** Water-trapped Worlds. *ApJ* 774, 51.
+  [DOI](https://doi.org/10.1088/0004-637X/774/1/51). Used in: `volatiles.py` (night-side ice-sheet
+  thickness under geothermal heat, eq. 5).
 - **[164] Sleep, N. H. & Zahnle, K. (2001).** Carbon dioxide cycling and implications for climate on
   ancient Earth. *JGR Planets* 106, 1373–1399. [DOI](https://doi.org/10.1029/2000JE001247). Used in:
   `volatiles.py` (early CO₂ buried as seafloor carbonate).

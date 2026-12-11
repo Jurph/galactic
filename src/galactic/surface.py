@@ -70,7 +70,10 @@ def derive_surface(
     tidal_heating_io: float,
     resurfacing: float,
     craters: CraterRecord,
+    biosphere: bool | None = None,
 ) -> Surface:
+    """``biosphere`` comes from a volatile history's biosphere layer; without one (catalog bodies such as
+    Earth), N2–O2 air over open water marks a biosphere."""
     materials, oxidizing = surface_materials(composition, climate, atmosphere, tidal_heating_io)
     if composition.water_coverage > 0.01:
         basin = composition.water_coverage
@@ -84,7 +87,7 @@ def derive_surface(
         resurfacing=resurfacing,
         crater_density=craters.crater_density,
         relief_scale=min(3.0, max(0.5, (EARTH_GRAVITY / surface_gravity_m_s2) ** 0.35)),
-        biosphere=atmosphere.kind == "N2_O2" and climate.ocean_fraction > 0.01,
+        biosphere=(atmosphere.kind == "N2_O2" and climate.ocean_fraction > 0.01) if biosphere is None else biosphere,
         basins=craters.basins,
         max_basin_km=max_basin_km(radius_km),
         last_global_reset_myr=craters.last_global_reset_myr,

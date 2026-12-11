@@ -237,6 +237,11 @@ function showSystem() {
   if (selected === 0 && bodies.length > 1 && !selectedName) selected = 1;
   buildGallery(); renderHeroInfo(); updateViewLink(); changed();
 }
+{  // the speculative biosphere layer, off unless the viewer turns it on
+  const row = document.createElement('div'); row.className = 'row';
+  row.append(biosphereToggle(() => showSystem()));
+  document.getElementById('systemSel').closest('.row').after(row);
+}
 
 function buildGallery() {
   const g = document.getElementById('gallery'); g.innerHTML = ''; cards = [];
