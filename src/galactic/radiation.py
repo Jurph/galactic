@@ -31,7 +31,8 @@ Air thicker than a table's slice is added on, not extrapolated:
   integrated over the host's blackbody spectrum. The Sun table holds 1 bar of N2, so around FGK hosts
   every bar of air above that is added the same way.
 
-``column`` returns None only below the tables' 0.05 bar floor; callers then use the grey model.
+``column`` returns None only below the tables' 0.05 bar floor; callers then use the grey model. The fixed
+80% humidity, steam and dry Venus-like air are the known weak spots (GENERATION.md §4.12.9).
 """
 
 from __future__ import annotations

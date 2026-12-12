@@ -588,9 +588,25 @@ log-likelihood. It scores the priors; nothing is fitted to it.
 
 4.12.8 *Not modelled yet:* seafloor weathering, stagnant-lid outgassing, declining interior heat,
 carbonate decomposition on hot surfaces, small impactors' cumulative erosion, volatiles of rocky and
-metallic impactors, cometary water, H₂ and CH₄. The thick-air extension adds no absorption of
-starlight in the extra column and holds the tables' 80% humidity; steam and Venus-like CO₂ airs still run
-on the grey model, whose absorbers (§6.4.1) are linear in pressure.
+metallic impactors, cometary water, H₂ and CH₄.
+
+4.12.9 *Known weak spots* (the least certain climate outcomes, in order of how often the audit meets them):
+- *Humidity.* Every table OLR assumes a troposphere at 80% relative humidity (the legacy Sun table:
+  saturated), whatever water the planet has. Desert and dry-but-not-airless planets are therefore given
+  a water-vapour greenhouse they may not hold, and the thick-air extension carries that humidity into
+  the deep column it adds.
+- *Steam.* Any steam in the air sends the climate to the grey model (§6.4.1): an Eddington greenhouse with
+  a water-vapour term fitted at 288 K, a fixed 0.7 steam-deck albedo, and absorbers linear in pressure.
+  The runaway's onset comes from Kopparapu et al.'s flux limits [34], not from this model, but the
+  temperature of a steam atmosphere, and so when it boils or rains out after an impact, a hot greenhouse
+  or the end of a runaway, rests on it.
+- *Dry Venus-like air.* Dry CO₂-dominated air deeper than 20 bar also stays on the grey model, whose
+  absorbers are calibrated on one planet (Venus, with its 0.75 deck albedo from the acid clouds) and grow
+  linearly with pressure. The tables cannot stand in (CO₂ ≤ 50%, no acid clouds; extended to Venus they
+  give 511 K against its 735 K), so hundreds of bar of CO₂ at fluxes far from Venus's are extrapolations.
+- The thick-air extension (§4.12.5) adds no absorption of starlight in the column below the tables, and
+  CO₂ above half the air is evaluated at the tables' 50% edge, understating its warming (relevant to the
+  frozen planets whose limit cycles end at tens of bar of CO₂).
 
 ## 5. Encounter history (`history.roll_events`)
 
