@@ -260,8 +260,14 @@ def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, star
     ground = eb.Ground(ocean_fraction=cover if liquid_possible else 0.0, water=cover > 0.001)
     geometry = eb.geometry(locked=planet.locked, axial_tilt_deg=planet.axial_tilt_deg)
     diffusion = eb.diffusion_w_m2_k(locked=planet.locked, pressure_bar=total, partial_bar=pressures)
-    column = None if pressures["H2O"] > 0 else radiation.column(  # the tables hold no steam atmospheres
-        planet.star_temperature_k, n2_bar=pressures["N2"] + pressures["O2"], co2_bar=pressures["CO2"])
+    co2_dominated = total > 0 and pressures["CO2"] / total >= 0.5 and cover <= 0.001  # sulfur dissolves in oceans
+    acid_deck = VENUS_DECK_ALBEDO if co2_dominated and total >= THICK_CO2_DECK_BAR else None
+    # Steam is in no table; dry CO2 air deeper than the tables is Venus-like, beyond their CO2 axis and its
+    # opacity, and stays with the grey model calibrated on Venus.
+    venus_like = acid_deck is not None and total > radiation.TABLE_TOP_BAR
+    column = None if pressures["H2O"] > 0 or venus_like else radiation.column(
+        planet.star_temperature_k, n2_bar=pressures["N2"], o2_bar=pressures["O2"], co2_bar=pressures["CO2"],
+        gravity_m_s2=planet.gravity, deck_albedo=acid_deck)
     if column is not None:
         low, high = column.temperature_range_k
         boil = water_boiling_point_k(total) if cover > 0.001 else None
@@ -273,12 +279,7 @@ def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, star
                            geometry_=geometry, diffusion=diffusion, start_k=start)
         if low <= balance.mean_k <= high:
             return balance
-    co2_dominated = total > 0 and pressures["CO2"] / total >= 0.5 and cover <= 0.001  # sulfur dissolves in oceans
-    deck = None
-    if total > 0 and pressures["H2O"] / total >= 0.5:
-        deck = STEAM_DECK_ALBEDO
-    elif co2_dominated and total >= THICK_CO2_DECK_BAR:
-        deck = VENUS_DECK_ALBEDO
+    deck = STEAM_DECK_ALBEDO if total > 0 and pressures["H2O"] / total >= 0.5 else acid_deck
     grey = eb.GreyRadiation(
         dry_optical_depth=sum(GREY_ABSORBER_PER_BAR[s] * p for s, p in pressures.items()),
         wet=min(1.0, cover / 0.5) if liquid_possible and cover > 0.02 else 0.0, cloud_deck_albedo=deck)

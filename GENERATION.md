@@ -555,8 +555,18 @@ belts for star-locked planets): `S·q(1 − α) − (OLR − cloud IR) + d/dx[D(
 start, so snowballs and thawed states are separate branches. Radiation: HEXTOR's lookup tables [155]:
 OLR from the 3000 K table (0.05–20 bar dry pressure, CO₂ ≤ 50%, 180–620 K, 80% humidity); albedo from the
 3000 K table for M dwarfs, the legacy Sun table (1 bar N₂) for ≥ 5300 K hosts, and a linear blend in
-between. Compositions beyond a table axis are evaluated at its edge and labelled `-clamped`; dry
-pressures outside 0.05–20 bar use the grey model (§6.4.1) instead. Surface albedos below the Sun table's
+between. Compositions beyond a table axis are evaluated at its edge and labelled `-clamped`. Air the
+tables do not hold is added on, not extrapolated. Below the 3000 K table's 20 bar top the air is a
+convective layer on an adiabat (Robinson & Catling 2012 [166], eqs. 6, 9–11, 27–28): the emission level
+stays at a fixed pressure, so a planet at surface pressure p and temperature T radiates as the 20 bar
+column at the adiabat's 20 bar temperature `T·(20/p)^β`, `β = α(γ − 1)/γ`, α = 0.8 (their Venus fit),
+`γ = 1 + 2/N` with N = 5 for N₂ and O₂ and 7 for CO₂, mixed by mole fraction. Air above what a reflecting
+slice holds (beyond 20 bar; around FGK hosts, beyond the Sun table's 1 bar of N₂) is a conservatively
+scattering Eddington layer (Meador & Weaver 1980 [168]) over the table's albedo, with Rayleigh cross
+sections measured at 532 nm (N₂ 5.10, O₂ 4.50, CO₂ 12.4 ×10⁻³¹ m²; Sneep & Ubachs 2005 [167]) scaled as λ⁻⁴
+and integrated over the host's blackbody. Dry pressures below 0.05 bar, CO₂-dominated air above 20 bar
+(Venus-like, beyond the tables' CO₂ axis) and steam use the grey model (§6.4.1), which is calibrated on
+Venus. CO₂-dominated dry air of 10 bar or more carries the Venus deck albedo in either model. Surface albedos below the Sun table's
 0.2 floor follow an adding-method fit `R + t·a/(1 − r·a)` through its first three nodes. Diffusion
 `D = d₀·p·(m₀/m)²·(c_p/c_p0)`, `d₀` = 0.58 W m⁻² K⁻¹ (rotators [162]) or 3.10 (star-locked, HEXTOR's
 THAI calibration), without HEXTOR's rotation term. Surface: HEXTOR's ice ramp (273.15 → 263.15 K) for
@@ -578,9 +588,9 @@ log-likelihood. It scores the priors; nothing is fitted to it.
 
 4.12.8 *Not modelled yet:* seafloor weathering, stagnant-lid outgassing, declining interior heat,
 carbonate decomposition on hot surfaces, small impactors' cumulative erosion, volatiles of rocky and
-metallic impactors, cometary water, H₂ and CH₄. The grey model's absorbers (§6.4.1) are linear in
-pressure and have no Rayleigh scattering, so the thick airs the tables do not cover (over 20 bar,
-including the hundreds of bar of O₂ a stripped ocean can leave) are its least certain outcomes.
+metallic impactors, cometary water, H₂ and CH₄. The thick-air extension adds no absorption of
+starlight in the extra column and holds the tables' 80% humidity; steam and Venus-like CO₂ airs still run
+on the grey model, whose absorbers (§6.4.1) are linear in pressure.
 
 ## 5. Encounter history (`history.roll_events`)
 

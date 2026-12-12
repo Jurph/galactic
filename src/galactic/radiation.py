@@ -13,9 +13,25 @@ Both hold a 200 K (or colder) isothermal stratosphere and no clouds. Thermal emi
 the host, so OLR always comes from the modern pressure-resolved 3000 K table (the legacy Sun table lacks
 the water-vapour OLR plateau: 341 W/m² at 320 K against 294). Albedo does depend on the host's spectrum:
 M dwarfs use the 3000 K table, 5300 K and hotter hosts the Sun's, and K dwarfs blend both linearly in
-effective temperature. The Sun table only describes ~1 bar of N2, so other N2 pressures around FGK hosts
-are outside every table; ``column`` then returns None and callers fall back to the grey model rather
-than extrapolate.
+effective temperature.
+
+Air thicker than a table's slice is added on, not extrapolated:
+
+* Below the 3000 K table's 20 bar top, the deeper air is a convective layer on an adiabat. The analytic
+  radiative–convective model of Robinson & Catling (2012, ApJ 757:104, doi:10.1088/0004-637X/757/1/104,
+  eqs. 6, 9–11 and 27–28) puts the emission level at a fixed pressure for a fixed composition, so a planet
+  with surface pressure p and temperature T radiates as the 20 bar column whose surface sits at the
+  adiabat's 20 bar temperature, T·(20/p)^β, β = α(γ − 1)/γ, with α = 0.8 (their Venus fit, §4.1) and
+  γ = 1 + 2/N from the gas's degrees of freedom (N = 5 for N2 and O2, 7 for CO2; their §2.3, eq. 9),
+  mixed by mole fraction.
+* The extra column scatters starlight: Rayleigh cross sections measured at 532.2 nm (Sneep & Ubachs 2005,
+  JQSRT 92:293, doi:10.1016/j.jqsrt.2004.07.025, Table 2 and §6) scaled as λ⁻⁴, as a conservatively
+  scattering Eddington layer (Meador & Weaver 1980, J. Atmos. Sci. 37:630,
+  doi:10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2, Table 1, ω = 1, g = 0) over the table's own column,
+  integrated over the host's blackbody spectrum. The Sun table holds 1 bar of N2, so around FGK hosts
+  every bar of air above that is added the same way.
+
+``column`` returns None only below the tables' 0.05 bar floor; callers then use the grey model.
 """
 
 from __future__ import annotations
@@ -34,10 +50,24 @@ TABLE_DIR = Path(__file__).with_name("radiation_tables")
 TABLE_FILES = ("n2-co2-3000k-rh0.8.bin.gz", "n2-co2-sun-1bar.bin.gz")
 M_DWARF_TABLE_MAX_K = 3900.0  # hosts at or below this use the 3000 K table alone
 SUN_TABLE_MIN_K = 5300.0  # hosts at or above this use the Sun table alone
-# The Sun table is computed for exactly 1 bar of N2. Rayleigh scattering grows with the N2 column, so the
-# table drifts as N2 departs from 1 bar; this module treats ±25–33% as close enough (a tolerance choice).
-SUN_TABLE_N2_BAR = (0.75, 1.33)
+TABLE_TOP_BAR = 20.0  # deepest dry pressure in the 3000 K table
+# The Sun table is computed for exactly 1 bar of N2; less N2 than this is too little to subtract the table's
+# scattering from, so it is evaluated as is and labelled clamped (a tolerance choice). More is added on.
+SUN_TABLE_N2_FLOOR_BAR = 0.75
 SUN_TABLE_VALID_FCO2 = 0.4  # the legacy Sun table is set everywhere below this CO2 fraction
+# Adiabat below a table's column (Robinson & Catling 2012): lapse rate as a fraction of the dry adiabat
+# (their Venus fit, §4.1) and degrees of freedom per molecule (§2.3).
+LAPSE_FRACTION = 0.8
+DEGREES_OF_FREEDOM = {"N2": 5.0, "O2": 5.0, "CO2": 7.0}
+# Rayleigh scattering cross sections at 532.2 nm, m² per molecule (Sneep & Ubachs 2005: N2 and CO2 measured,
+# Table 2; O2 from their three-component fit, §6), scaled as λ⁻⁴ to other wavelengths.
+RAYLEIGH_532_M2 = {"N2": 5.10e-31, "O2": 4.50e-31, "CO2": 12.4e-31}
+MOLAR_MASS_KG = {"N2": 0.028014, "O2": 0.031998, "CO2": 0.04401}
+AVOGADRO = 6.02214076e23
+# Host spectrum for the scattering integral: blackbody in log-spaced bands over 0.2–5 µm.
+SPECTRUM_BANDS = 32
+SPECTRUM_UM = (0.2, 5.0)
+SURFACE_NODES = 21  # albedo of the column below, 0–1, for the adding step
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,20 +222,76 @@ def _adding_fit(a1: float, a2: float, a3: float, p1: float, p2: float, p3: float
     return r, t, p1 - t * a1 / (1 - r * a1)
 
 
+class _Scatterer:
+    """A conservatively scattering Rayleigh layer (Eddington, ω = 1, g = 0: Meador & Weaver 1980 Table 1)
+    added over a column whose own albedo acts as the Lambertian floor, integrated over the host's blackbody.
+    Per zenith angle the result is tabulated over the floor's albedo and interpolated."""
+
+    def __init__(self, optical_depth_532: float, star_temperature_k: float):
+        low, high = SPECTRUM_UM
+        self._bands = []
+        total = 0.0
+        for i in range(SPECTRUM_BANDS):
+            a = low * (high / low) ** (i / SPECTRUM_BANDS)
+            b = low * (high / low) ** ((i + 1) / SPECTRUM_BANDS)
+            lam = math.sqrt(a * b)
+            weight = (b - a) / lam**5 / math.expm1(14387.77 / (lam * star_temperature_k))  # Planck, λ in µm
+            self._bands.append((optical_depth_532 * (0.5322 / lam) ** 4, weight))
+            total += weight
+        self._bands = [(tau, w / total) for tau, w in self._bands]
+        self._tables: dict[float, tuple[float, ...]] = {}
+
+    @staticmethod
+    def _reflect(tau: float, mu: float) -> float:
+        return (tau + (2 / 3 - mu) * -math.expm1(-tau / mu)) / (4 / 3 + tau)
+
+    def _table(self, zenith_deg: float) -> tuple[float, ...]:
+        table = self._tables.get(zenith_deg)
+        if table is None:
+            mu = max(math.cos(math.radians(zenith_deg)), 0.05)
+            nodes = [0.0] * SURFACE_NODES
+            for tau, w in self._bands:
+                direct, diffuse = self._reflect(tau, mu), self._reflect(tau, 2 / 3)
+                for j in range(SURFACE_NODES):
+                    floor = j / (SURFACE_NODES - 1)
+                    nodes[j] += w * (direct + (1 - direct) * (1 - diffuse) * floor / (1 - diffuse * floor))
+            table = self._tables[zenith_deg] = tuple(nodes)
+        return table
+
+    def over(self, floor_albedo: float, zenith_deg: float) -> float:
+        table = self._table(zenith_deg)
+        x = min(max(floor_albedo, 0.0), 1.0) * (SURFACE_NODES - 1)
+        j = min(int(x), SURFACE_NODES - 2)
+        return table[j] + (table[j + 1] - table[j]) * (x - j)
+
+
 @dataclass(frozen=True, slots=True)
 class Column:
-    """A composition's clear-sky radiation for one host star: OLR(T) and albedo(T, zenith, surface)."""
+    """A composition's clear-sky radiation for one host star: OLR(T) and albedo(T, zenith, surface).
+
+    ``adiabat`` is T(table top)/T(surface) when the air runs deeper than the thermal slice (1 inside it);
+    each reflecting slice may carry the Rayleigh layer of the air it does not hold; ``deck_albedo``, when
+    set, is a cloud deck's albedo that replaces the clear-sky one."""
 
     thermal: _Slice
-    reflection: tuple[tuple[_Slice, float], ...]
+    reflection: tuple[tuple[_Slice, float, _Scatterer | None], ...]
     basis: str
-    temperature_range_k: tuple[float, float]  # OLR nodes; albedo holds its edge values beyond its own nodes
+    temperature_range_k: tuple[float, float]  # surface temperatures the OLR nodes cover
+    adiabat: float = 1.0
+    deck_albedo: float | None = None
 
     def olr_w_m2(self, temperature_k: float) -> float:
-        return self.thermal.olr_w_m2(temperature_k)
+        return self.thermal.olr_w_m2(temperature_k * self.adiabat)
 
     def albedo(self, temperature_k: float, zenith_deg: float, surface_albedo: float) -> float:
-        return sum(w * s.albedo(temperature_k, zenith_deg, surface_albedo) for s, w in self.reflection)
+        if self.deck_albedo is not None:
+            return self.deck_albedo
+        level = temperature_k * self.adiabat
+        total = 0.0
+        for piece, weight, scatterer in self.reflection:
+            below = piece.albedo(level, zenith_deg, surface_albedo)
+            total += weight * (below if scatterer is None else scatterer.over(below, zenith_deg))
+        return total
 
 
 def sun_weight(star_temperature_k: float) -> float:
@@ -213,37 +299,63 @@ def sun_weight(star_temperature_k: float) -> float:
     return min(1.0, max(0.0, (star_temperature_k - M_DWARF_TABLE_MAX_K) / (SUN_TABLE_MIN_K - M_DWARF_TABLE_MAX_K)))
 
 
-def column(star_temperature_k: float, *, n2_bar: float, co2_bar: float) -> Column | None:
-    """Clear-sky radiation for N2 + CO2 (+ water vapor at the tables' humidity).
+def _scatterer(extra_bar: float, gases_bar: dict[str, float], gravity_m_s2: float,
+               star_temperature_k: float) -> _Scatterer | None:
+    """Rayleigh layer of ``extra_bar`` of air with the given mix: column N = p/(g·m̄) molecules per m²."""
+    if extra_bar <= 1e-3:
+        return None
+    dry = sum(gases_bar.values())
+    shares = {gas: p / dry for gas, p in gases_bar.items()}
+    molecule_kg = sum(x * MOLAR_MASS_KG[gas] for gas, x in shares.items()) / AVOGADRO
+    molecules = extra_bar * 1e5 / (gravity_m_s2 * molecule_kg)
+    return _Scatterer(molecules * sum(x * RAYLEIGH_532_M2[gas] for gas, x in shares.items()), star_temperature_k)
 
-    None when the dry surface pressure is outside 0.05–20 bar: thin Mars-like and thick Venus-like airs
-    are for the grey model. Inside that range a composition beyond a table's axes is evaluated at the
-    nearest edge and the basis says so ("-clamped"): CO2 above half the column (its strongest bands are
-    already saturated there, so this understates the extra warming), and N2 outside the Sun table's
-    tolerance around 1 bar (Rayleigh scattering misjudged)."""
+
+def column(star_temperature_k: float, *, n2_bar: float, o2_bar: float, co2_bar: float, gravity_m_s2: float,
+           deck_albedo: float | None = None) -> Column | None:
+    """Clear-sky radiation for N2 + O2 + CO2 (+ water vapor at the tables' humidity); O2 stands in for N2 in
+    the tables. None below 0.05 bar of dry air (the grey model's). Air deeper than 20 bar follows the
+    adiabat below the table's column ("+rc"), and air the reflecting slice does not hold scatters above it
+    ("+rayleigh"). A composition beyond a table's axes is evaluated at the nearest edge and the basis says so
+    ("-clamped"): CO2 above half the column (its strongest bands are already saturated there, so this
+    understates the extra warming), and N2 below the Sun table's 1 bar (Rayleigh scattering overstated)."""
     m_table = _load(TABLE_FILES[0])
     pressures = m_table.pressure or ()
-    dry = n2_bar + co2_bar
-    if not (pressures[0] <= dry <= pressures[-1]):
+    diatomic = n2_bar + o2_bar
+    dry = diatomic + co2_bar
+    if dry < pressures[0]:
         return None
     fraction = co2_bar / dry
     clamped = fraction > m_table.fco2[-1]
-    thermal = _Slice(m_table, dry, min(fraction, m_table.fco2[-1]))
+    gases = {"N2": n2_bar, "O2": o2_bar, "CO2": co2_bar}
+    top = min(dry, TABLE_TOP_BAR)
+    thermal = _Slice(m_table, top, min(fraction, m_table.fco2[-1]))
+    adiabat = 1.0
+    if dry > top:
+        freedom = sum(p / dry * DEGREES_OF_FREEDOM[gas] for gas, p in gases.items())
+        gamma = 1 + 2 / freedom
+        adiabat = (top / dry) ** (LAPSE_FRACTION * (gamma - 1) / gamma)
     weight = sun_weight(star_temperature_k)
-    sun = None
+    reflection: list[tuple[_Slice, float, _Scatterer | None]] = []
+    if weight < 1:
+        reflection.append((thermal, 1 - weight, _scatterer(dry - top, gases, gravity_m_s2, star_temperature_k)))
     if weight > 0:
         sun_table = _load(TABLE_FILES[1])
-        low, high = SUN_TABLE_N2_BAR
-        clamped |= not (low <= n2_bar <= high)
+        clamped |= diatomic < SUN_TABLE_N2_FLOOR_BAR
         co2_used = min(co2_bar, sun_table.fco2[-1] / (1 - sun_table.fco2[-1]))
         clamped |= co2_used < co2_bar
         sun = _Slice(sun_table, 1.0 + co2_used, co2_used / (1.0 + co2_used))
         if not sun.valid:  # the legacy table leaves its cold CO2-condensing corner (fCO2 ≥ 0.41) unset
             co2_used = SUN_TABLE_VALID_FCO2 / (1 - SUN_TABLE_VALID_FCO2)
             sun, clamped = _Slice(sun_table, 1.0 + co2_used, SUN_TABLE_VALID_FCO2), True
-    reflection: list[tuple[_Slice, float]] = [(thermal, 1 - weight)] if weight < 1 else []
-    if sun is not None:
-        reflection.append((sun, weight))
+        reflection.append((sun, weight, _scatterer(dry - (1.0 + co2_used), gases, gravity_m_s2, star_temperature_k)))
     basis = "hextor-3000k" if weight == 0 else "hextor-sun" if weight == 1 else "hextor-3000k+sun"
-    return Column(thermal=thermal, reflection=tuple(reflection), basis=basis + ("-clamped" if clamped else ""),
-                  temperature_range_k=(thermal.temperature[0], thermal.temperature[-1]))
+    basis += "-clamped" if clamped else ""
+    basis += "+rc" if adiabat < 1 else ""
+    basis += "+rayleigh" if any(s is not None for _, _, s in reflection) else ""
+    basis += "+deck" if deck_albedo is not None else ""
+    # The surface must lie within the table's temperatures; the colder 20 bar level of a deep column uses the
+    # table's own power-law extrapolation below its first node, as HEXTOR does.
+    return Column(thermal=thermal, reflection=tuple(reflection), basis=basis,
+                  temperature_range_k=(thermal.temperature[0], thermal.temperature[-1] / adiabat),
+                  adiabat=adiabat, deck_albedo=deck_albedo)

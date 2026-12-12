@@ -490,3 +490,13 @@ otherwise title and venue.
 - **[165] North, G. R. (1975).** Theory of Energy-Balance Climate Models. *J. Atmos. Sci.* 32, 2033–2043.
   [DOI](https://doi.org/10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2). Used in: `energy_balance.py`
   (diffusive latitudinal energy balance).
+- **[166] Robinson, T. D. & Catling, D. C. (2012).** An Analytic Radiative-Convective Model for Planetary
+  Atmospheres. *ApJ* 757, 104. [DOI](https://doi.org/10.1088/0004-637X/757/1/104). Used in: `radiation.py`
+  (air deeper than the tables on an adiabat: eqs. 6, 9–11, 27–28; α = 0.8 from the Venus fit, §4.1).
+- **[167] Sneep, M. & Ubachs, W. (2005).** Direct measurement of the Rayleigh scattering cross section in
+  various gases. *JQSRT* 92, 293–310. [DOI](https://doi.org/10.1016/j.jqsrt.2004.07.025). Used in:
+  `radiation.py` (N₂, CO₂ cross sections at 532.2 nm, Table 2; O₂, §6).
+- **[168] Meador, W. E. & Weaver, W. R. (1980).** Two-Stream Approximations to Radiative Transfer in
+  Planetary Atmospheres: A Unified Description of Existing Methods and a New Improvement. *J. Atmos. Sci.*
+  37, 630–643. [DOI](https://doi.org/10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2). Used in:
+  `radiation.py` (Eddington reflectance of a conservatively scattering layer).

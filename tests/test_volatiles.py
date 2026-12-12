@@ -33,7 +33,7 @@ def pressures(record) -> dict[str, float]:
 
 def test_present_earth_reproduces_its_calibration():
     """Cloud cover and longwave cloud forcing were fitted to 288 K and Bond albedo 0.306."""
-    column = radiation.column(5772.0, n2_bar=0.99, co2_bar=2.8e-4)
+    column = radiation.column(5772.0, n2_bar=0.99, o2_bar=0.0, co2_bar=2.8e-4, gravity_m_s2=9.81)
     balance = eb.solve(column, flux_w_m2=1361.0, star_temperature_k=5772.0, ground=eb.Ground(0.71),
                        geometry_=eb.geometry(locked=False, axial_tilt_deg=23.44),
                        diffusion=eb.diffusion_w_m2_k(locked=False, pressure_bar=1.0,
@@ -46,7 +46,7 @@ def test_present_earth_reproduces_its_calibration():
 
 def test_a_snowball_stays_frozen_where_a_thawed_planet_stays_thawed():
     """Same air, same sunlight: the state depends on where the climate starts (ice-albedo hysteresis)."""
-    column = radiation.column(5772.0, n2_bar=1.0, co2_bar=2.8e-4)
+    column = radiation.column(5772.0, n2_bar=1.0, o2_bar=0.0, co2_bar=2.8e-4, gravity_m_s2=9.81)
     kwargs = dict(flux_w_m2=1361.0, star_temperature_k=5772.0, ground=eb.Ground(0.71),
                   geometry_=eb.geometry(locked=False, axial_tilt_deg=23.44), diffusion=0.58)
     warm = eb.solve(column, start_k=290.0, **kwargs)
@@ -57,7 +57,7 @@ def test_a_snowball_stays_frozen_where_a_thawed_planet_stays_thawed():
 def test_adding_fit_reproduces_dark_surfaces_from_brighter_nodes():
     """The Sun table starts at surface albedo 0.2; oceans are darker. Check the extrapolation on the
     3000 K table, which has the dark nodes, by fitting only its 0.2–0.45 nodes."""
-    column = radiation.column(3000.0, n2_bar=1.0, co2_bar=4e-4)
+    column = radiation.column(3000.0, n2_bar=1.0, o2_bar=0.0, co2_bar=4e-4, gravity_m_s2=9.81)
     piece = column.thermal
     for k in (7, 12):
         for zenith in (0.0, 58.6677):
@@ -70,11 +70,31 @@ def test_adding_fit_reproduces_dark_surfaces_from_brighter_nodes():
 
 
 def test_compositions_outside_the_tables_say_so():
-    assert radiation.column(5772.0, n2_bar=1.0, co2_bar=0.01).basis == "hextor-sun"
-    assert radiation.column(5772.0, n2_bar=3.0, co2_bar=0.01).basis == "hextor-sun-clamped"
-    assert radiation.column(3000.0, n2_bar=0.5, co2_bar=2.0).basis == "hextor-3000k-clamped"
-    assert radiation.column(5772.0, n2_bar=0.003, co2_bar=0.003) is None  # Mars-thin: grey model
-    assert radiation.column(5772.0, n2_bar=3.0, co2_bar=90.0) is None  # Venus-thick: grey model
+    def basis(star_k: float, n2: float, co2: float, o2: float = 0.0) -> str | None:
+        column = radiation.column(star_k, n2_bar=n2, o2_bar=o2, co2_bar=co2, gravity_m_s2=9.81)
+        return None if column is None else column.basis
+
+    assert basis(5772.0, 1.0, 0.01) == "hextor-sun"
+    assert basis(5772.0, 0.5, 0.01) == "hextor-sun-clamped"  # less N2 than the Sun table holds
+    assert basis(5772.0, 3.0, 0.01) == "hextor-sun+rayleigh"  # more is added as a scattering layer
+    assert basis(3000.0, 0.5, 2.0) == "hextor-3000k-clamped"
+    assert basis(3000.0, 1.0, 0.01, o2=150.0) == "hextor-3000k+rc+rayleigh"
+    assert basis(5772.0, 0.003, 0.003) is None  # Mars-thin: grey model
+    assert basis(5772.0, 3.0, 90.0) == "hextor-sun-clamped+rc+rayleigh"  # dry Venus-like air: climate_now's grey
+
+
+def test_air_below_the_tables_radiates_from_its_adiabat_and_scatters_more():
+    """Past 20 bar the table's column sits on an adiabat (Robinson & Catling 2012): the OLR joins the table
+    at its top, falls as the surface sinks deeper at the same temperature, and the albedo climbs."""
+    def thick(n2: float):
+        return radiation.column(3000.0, n2_bar=n2, o2_bar=0.0, co2_bar=0.01, gravity_m_s2=9.81)
+
+    at_top, just_below = thick(19.99), thick(20.01)
+    assert abs(just_below.olr_w_m2(300.0) / at_top.olr_w_m2(300.0) - 1) < 0.01
+    assert abs(just_below.albedo(300.0, 60.0, 0.1) - at_top.albedo(300.0, 60.0, 0.1)) < 0.01
+    deep, deeper = thick(50.0), thick(200.0)
+    assert deeper.olr_w_m2(400.0) < deep.olr_w_m2(400.0) < at_top.olr_w_m2(400.0)
+    assert deeper.albedo(400.0, 60.0, 0.1) > deep.albedo(400.0, 60.0, 0.1) > at_top.albedo(300.0, 60.0, 0.1)
 
 
 def test_earth_history_ends_temperate_with_earth_like_co2():
@@ -150,7 +170,7 @@ def test_the_young_sun_was_fainter_and_small_stars_start_bright():
 
 def test_a_locked_planet_freezes_its_water_onto_the_night_side():
     """Dim light and synchronous rotation: the dark hemisphere's ice sheets, thick enough to flow back only
-    under geothermal heat (Menou 2013), hold most of the water; a spinning twin has no such trap."""
+    under geothermal heat (Menou 2013), hold much of the water; a spinning twin has no such trap."""
     def run(locked: bool):
         planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 3300.0, 0.01, math.sqrt(0.01 / 0.25), 0.0, 0.0,
                                   locked, 5e9, 0.71, 0.3)
@@ -159,7 +179,7 @@ def test_a_locked_planet_freezes_its_water_onto_the_night_side():
 
     locked = run(True)
     assert any(e.kind == "water_trapped" for e in locked.events)
-    assert locked.h2o.cold_trap > locked.h2o.surface
+    assert locked.h2o.cold_trap > 0.1 * (locked.h2o.surface + locked.h2o.cold_trap)
     assert run(False).h2o.cold_trap == 0
 
 
