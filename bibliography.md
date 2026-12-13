@@ -548,3 +548,18 @@ otherwise title and venue.
   ancient carbon-bearing crust on Mercury. *Nature Geoscience* 9, 273–276.
   [DOI](https://doi.org/10.1038/ngeo2669). Used in: `surface.py` (1–3 wt% more carbon in Mercury's
   low-reflectance material, as graphite).
+- **[181] Lopes, R. M. C., et al. (2020).** A global geomorphologic map of
+  Saturn's moon Titan. *Nature Astronomy* 4, 228–233. [DOI](https://doi.org/10.1038/s41550-019-0917-6).
+  Used in: `surface.py` (organic plains 65% and dunes 17% of Titan: the tholin scale).
+- **[182] King, O., Fletcher, L. N. & Ligier, N. (2022).** Compositional Mapping of Europa Using MCMC
+  Modeling of Near-IR VLT/SPHERE and Galileo/NIMS Observations. *Planetary Science Journal*.
+  [DOI](https://doi.org/10.3847/PSJ/ac596d). Used in: `surface.py` (hydrated salts up to 10% of Europa's
+  surface: the water-ice scale).
+- **[183] Weider, S. Z., et al. (2014).** Variations in the abundance of iron
+  on Mercury's surface from MESSENGER X-Ray Spectrometer observations. *Icarus*.
+  [DOI](https://doi.org/10.1016/j.icarus.2014.03.002). Used in: `surface.py` (1–2 wt% surface iron despite
+  the largest core: bulk iron does not reach the surface).
+- **[184] Douté, S., et al. (2001).** Mapping SO2 frost on Io by the modeling
+  of NIMS hyperspectral images. *Planetary and Space Science* 49, 1135–1154.
+  [DOI](https://doi.org/10.1016/S0032-0633(00)00133-4). Used in: `surface.py` (sulfur and SO₂ frost on Io's
+  surface).

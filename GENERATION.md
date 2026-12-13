@@ -575,8 +575,8 @@ albedo by zenith [155]; snow and blue-ice broadband albedos for the host's spect
 Table 2, bare surface [159]), sea ice their midpoint; bare land the planet's surface materials of the
 moment (§6.7.2, with the history's time under liquid water and its air's oxidation), each a measured
 spectrum weighted by the host's blackbody (`reflectance.broadband`; held at its edge values outside
-0.35–2.5 µm). Clouds (water worlds only): albedo `−0.078 + 0.65z` [162], cover 0.3765 and longwave effect
-21.03 W m⁻² fitted to present Earth (288 K, Bond albedo 0.306 [81]), with Earth's land built by the same
+0.35–2.5 µm). Clouds (water worlds only): albedo `−0.078 + 0.65z` [162], cover 0.3388 and longwave effect
+21.04 W m⁻² fitted to present Earth (288 K, Bond albedo 0.306 [81]), with Earth's land built by the same
 rules from its catalog composition and 4.4 Gyr of liquid water (Wilde et al. 2001 [175]): no land albedo is
 set for Earth by hand. The coldest-season profile keeps the analytic seasonal swing (§6.4.3)
 below the balance's annual mean.
@@ -611,12 +611,12 @@ metallic impactors, cometary water, H₂ and CH₄.
 - The thick-air extension (§4.12.5) adds no absorption of starlight in the column below the tables, and
   CO₂ above half the air is evaluated at the tables' 50% edge, understating its warming (relevant to the
   frozen planets whose limit cycles end at tens of bar of CO₂).
-- *Surface minerals.* Bare land's albedo comes from the surface materials (§6.7.2). Sulfur and carbon are
-  minerals mixed by mass through the rock, scaled to Mars's measured soil sulfur; mixing by mass assumes
-  equal grain sizes, so fine graphite darkens less here than Hapke's cross-section weighting would make
-  it (the grains' sizes are unmeasured). The bulk sulfur and carbon fractions themselves are procedural
-  draws without a source, and the ice, tholin and iron area weights remain unsourced. The crust rules'
-  rework rate (one gigayear of liquid water) is a design choice.
+- *Surface minerals.* Bare land's albedo comes from the surface materials (§6.7.2). Sulfur, tholin and ice
+  scales each rest on one measured body (Mars, Titan, Europa), not on a cross-body relation; Io's sulfur
+  cover is a design choice. Mixing sulfur and carbon by mass assumes equal grain sizes, so fine graphite
+  darkens less here than Hapke's cross-section weighting would make it (the grains' sizes are unmeasured).
+  The bulk sulfur, carbon, ice and haze fractions themselves are procedural draws without a source, and
+  the crust rules' rework rate (one gigayear of liquid water) is a design choice.
 
 ## 5. Encounter history (`history.roll_events`)
 
@@ -812,26 +812,30 @@ volcanic lifetime, mare-fill probability and ice-relaxation lifetime]`.
 
 6.7.1 Oxidizing if the atmosphere is CO₂, N₂/O₂, H₂O, SO₂ or O₂, or water cover > 0.01.
 
-6.7.2 Veneers by area (normalized surface-expression weights): water ice `min(1, 2.2·ice)` below 150 K;
-tholins `2·(carbon + haze)` on the same cold bodies; iron `0.8·iron` (Fe-oxidized if oxidizing, else
-metal); native sulfur and SO₂ frost `min(1, tidal)` on Io-class tidally heated bodies (how much of Io they
-cover is unmeasured). `[TODO - find source for the ice, tholin and iron surface-expression multipliers]`.
-Sulfur and carbon otherwise are minerals mixed through the rock, by mass (`surface.admixture`): surface
-sulfur is `0.264·sulfur` by mass, so the catalog's Mars (0.1) holds Gusev soil's 6.61 wt% SO₃, ≈2.64 wt% S
-(Gellert et al. 2006 [177], Table 2), and the procedural range 0–0.2 reaches 5.3 wt%, bracketing Mercury's
-1.5–4 wt% (Nittler et al. 2011 [178]); as gypsum on oxidizing surfaces and iron sulfide on reducing ones.
-On warm bodies the carbon and organic-haze fractions are the rock's carbon by mass, as graphite (carbon
-planets: Bond et al. 2010 [179] §4; Mercury's darkest terrain: Peplowski et al. 2016 [180]), with carbon
-black's spectrum standing in. The minerals mix like the rock's own (§4.12.5); weighting by mass rather
-than by optical cross-section understates how much fine graphite darkens rock. The remainder, at least
-0.15, is
-crust, of Hu, Ehlmann & Seager's surface types [169]: basaltic, the secondary crust of ~10% mantle melt
-(their §V.4; Mansfield et al. 2019 [176] §4.1.2); ultramafic where the surface is molten or tidal heating is
-Io's or more (>30% melt, Mansfield §4.1.2); liquid water reworks basalt into clay (weathering) and
-granitoid (water-assisted remelting, Hu §V.4), half each, linearly over its first gigayear (design choice:
-the rate is unmeasured beyond Earth). The time liquid is the volatile history's (§4.12); bodies without one
-count their age if water is liquid now. No vegetation enters the land: the biosphere layer changes the air,
-not the ground's albedo.
+6.7.2 Areas. On bodies colder than 150 K a tholin coat covers `min(1, 0.91·(carbon + haze))` of the
+surface (scaled so the catalog's Titan, 0.9, gets the 65% organic plains plus 17% dunes of Lopes et al.
+2020 [181]), and water ice shows through `min(1, 1.125·ice)` of the rest (Europa, 0.8, is water ice but for
+salts modelled at up to 10%: King, Fletcher & Ligier 2022 [182]). Neither scale has a cross-body source:
+Ceres hides its ice and Pluto's is patchy, so each rests on one body, as the sulfur scale does on Mars.
+Native sulfur and SO₂ frost cover what those leave on Io-class tidally heated bodies (`min(1, tidal)`; how
+much of Io they cover is unmeasured: Douté et al. 2001 [184]). Bare rock is the rest. Bulk iron does not reach the surface:
+Mercury, with the largest core, shows 1–2 wt% surface iron (Weider et al. 2014 [183]), which its rocks
+already hold; only a bare core fragment (the metallic variety) shows metal. Sulfur and carbon are minerals
+mixed through the rock, by mass (`surface.admixture`): surface sulfur is `0.264·sulfur` by mass, so the
+catalog's Mars (0.1) holds Gusev soil's 6.61 wt% SO₃, ≈2.64 wt% S (Gellert et al. 2006 [177], Table 2),
+and the procedural range 0–0.2 reaches 5.3 wt%, bracketing Mercury's 1.5–4 wt% (Nittler et al. 2011
+[178]); as gypsum on oxidizing surfaces and iron sulfide on reducing ones. On warm bodies the carbon and
+organic-haze fractions are the rock's carbon by mass, as graphite (carbon planets: Bond et al. 2010 [179]
+§4; Mercury's darkest terrain: Peplowski et al. 2016 [180]), with carbon black's spectrum standing in. The
+minerals mix like the rock's own (§4.12.5); weighting by mass rather than by optical cross-section
+understates how much fine graphite darkens rock. The rock is of Hu, Ehlmann & Seager's surface types [169]:
+basaltic, the secondary crust of ~10% mantle melt (their §V.4; Mansfield et al. 2019 [176] §4.1.2);
+ultramafic where the surface is molten or tidal heating is Io's or more (>30% melt, Mansfield §4.1.2);
+liquid water reworks basalt into clay (weathering) and granitoid (water-assisted remelting, Hu §V.4), half
+each, linearly over its first gigayear (design choice: the rate is unmeasured beyond Earth); on oxidizing
+surfaces the basalt left unworked is Fe-oxidized (Hu §V.4, Mars). The time liquid is the volatile
+history's (§4.12); bodies without one count their age if water is liquid now. No vegetation enters the
+land: the biosphere layer changes the air, not the ground's albedo.
 
 6.7.3 Colours: each material with a measured spectrum carries its sRGB (`reflectance.colour`, §4.12.5);
 renderers mix them by area and tint by the host's light. Tholins keep a palette colour (no spectrum).

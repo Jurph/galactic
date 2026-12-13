@@ -79,8 +79,9 @@ SPECTRA_FILE = Path(__file__).with_name("spectra") / "usgs-splib07a.csv"
 # * feldspathic: USGS bytownite (a calcic plagioclase) + augite in Hu's 97:3 Fe-plagioclase:augite ratio,
 #   standing in for Hu's measured lunar anorthosite 15415.
 # * Fe-oxidized: Hu's nanophase hematite is the library's nanohematite BR93-34B2.
-# * metal-rich: Hu's pyrite surface. "metal" (an iron powder) and "sulfur" (native sulfur, Io's volcanism)
-#   are outside Hu's eight.
+# * Hu's metal-rich (pyrite) surface, for crusts left after the mantle is stripped, has no selector here.
+#   "metal" (an iron powder: bare core fragments) and "sulfur" (native sulfur, Io's volcanism) are outside
+#   Hu's eight.
 SURFACES = {
     "ultramafic": {"olivine": 0.60, "enstatite": 0.40},
     "feldspathic": {"bytownite": 0.97, "augite": 0.03},
@@ -90,7 +91,6 @@ SURFACES = {
     "ice_rich": {"water_ice": 0.50, "basalt": 0.50},
     "water_ice": {"water_ice": 1.0},
     "fe_oxidized": {"hematite": 0.50, "basalt": 0.50},
-    "metal_rich": {"pyrite": 1.0},
     "metal": {"iron": 1.0},
     "sulfur": {"sulfur": 1.0},
 }

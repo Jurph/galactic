@@ -32,7 +32,8 @@ def giant_impact(time_myr: float, momentum_ratio: float) -> Impact:
 
 
 EARTH_LAND = tuple(cover_materials(volatiles.EARTH_COMPOSITION, oxidizing=True, cold=False, molten=False,
-                                   tidal_heating_io=0.0, liquid_water_gyr=volatiles.EARTH_LIQUID_WATER_GYR).items())
+                                   tidal_heating_io=0.0, liquid_water_gyr=volatiles.EARTH_LIQUID_WATER_GYR,
+                                   exposed_core=False).items())
 
 
 def pressures(record) -> dict[str, float]:

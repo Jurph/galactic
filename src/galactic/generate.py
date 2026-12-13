@@ -321,6 +321,7 @@ def assemble(
         surface = derive_surface(rng, radius_km=radius_km, surface_gravity_m_s2=gravity, composition=composition,
                                  atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal,
                                  resurfacing=resurfacing, craters=craters, liquid_water_gyr=liquid_water_gyr,
+                                 exposed_core=type_code == "M",  # the metallic variety: a bare core fragment
                                  biosphere=biosphere)
     irradiance = irradiance_w_m2(star, heliocentric_distance_au)
     star_diameter = star_angular_diameter_deg(star, heliocentric_distance_au)

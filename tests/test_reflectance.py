@@ -50,3 +50,28 @@ def test_carbon_mixed_into_rock_darkens_it():
     plain = reflectance.broadband("basaltic", 5772.0)
     sooty = reflectance.broadband("basaltic", 5772.0, (("carbon_black", 0.1),))
     assert sooty < plain - 0.005
+
+
+def test_a_big_core_does_not_reach_the_surface_but_a_bare_core_fragment_does():
+    """Mercury has the largest core and only 1-2 wt% surface iron (Weider et al. 2014): bulk iron leaves no
+    metal on the ground; a captured core fragment is all metal."""
+    from galactic.model import Composition
+    from galactic.surface import cover_materials
+    mercury = Composition(iron=0.6, ice=0.0, water_coverage=0.0, carbon=0.0, organic_haze=0.0, sulfur=0.0,
+                          has_methane=False)
+    kwargs = dict(oxidizing=False, cold=False, molten=False, tidal_heating_io=0.0, liquid_water_gyr=0.0)
+    assert cover_materials(mercury, exposed_core=False, **kwargs) == {"basaltic": 1.0}
+    assert cover_materials(mercury, exposed_core=True, **kwargs) == {"metal": 1.0}
+
+
+def test_tholins_coat_before_ice_shows():
+    """On a cold body organics lie over the ice: the ice share comes out of what the coat leaves."""
+    from galactic.model import Composition
+    from galactic.surface import cover_materials
+    titan = Composition(iron=0.0, ice=0.5, water_coverage=0.0, carbon=0.1, organic_haze=0.8, sulfur=0.0,
+                        has_methane=True)
+    areas = cover_materials(titan, oxidizing=False, cold=True, molten=False, tidal_heating_io=0.0,
+                            liquid_water_gyr=0.0, exposed_core=False)
+    assert abs(areas["tholins"] - 0.82) < 1e-9
+    assert abs(areas["water_ice"] - (1 - 0.82) * 0.5 * 0.9 / 0.8) < 1e-9
+    assert abs(sum(areas.values()) - 1) < 1e-9

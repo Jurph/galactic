@@ -42,8 +42,8 @@ GAS_MOLECULAR_MASS = {"N2": 28.0, "CO2": 44.0, "O2": 32.0, "H2O": 18.0}
 # water (volatiles.EARTH_COMPOSITION); tests/test_volatiles.py holds the fit. Only bodies with surface water
 # get water clouds.
 CLOUD_ALBEDO_INTERCEPT, CLOUD_ALBEDO_SLOPE = -0.078, 0.65
-CLOUD_COVER = 0.3765
-CLOUD_IR_W_M2 = 21.03
+CLOUD_COVER = 0.3388
+CLOUD_IR_W_M2 = 21.04
 ROTATOR_BELTS = 9  # 10° belts from the equator to a pole (the annual mean is symmetric)
 LOCKED_BELTS = 18  # 10° belts from the substellar to the antistellar point
 NIGHT_FLOOR_K = 25.0

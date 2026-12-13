@@ -37,7 +37,6 @@ RECORDS = {
     "biotite": "splib07a_Biotite_HS28.3B_BECKa_AREF",
     "saponite": "splib07a_Saponite_SapCa-1_BECKb_AREF",
     "serpentine": "splib07a_Serpentine_HS318.4B_BECKc_AREF",
-    "pyrite": "splib07a_Pyrite_HS35.3_BECKb_AREF",
     "hematite": "splib07a_Nanohematite_BR93-34B2_BECKb_AREF",  # Hu's nanophase hematite
     "water_ice": "splib07a_Melting_snow_mSnw01a_ASDFRa_AREF",  # the 77 K ice record starts at 0.86 µm
     "sulfur": "splib07a_Sulfur_GDS94_Reagent_BECKa_AREF",

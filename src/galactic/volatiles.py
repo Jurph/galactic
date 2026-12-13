@@ -187,7 +187,7 @@ class Planet:
         through its rock (ice and snow are the balance's own)."""
         oxidizing = ledger["O2"].atmosphere > 0 or ledger["H2O"].surface > 0
         cover = cover_materials(self.composition, oxidizing=oxidizing, cold=False, molten=self.molten,
-                                tidal_heating_io=0.0, liquid_water_gyr=self.liquid_water_gyr)
+                                tidal_heating_io=0.0, liquid_water_gyr=self.liquid_water_gyr, exposed_core=False)
         mixed = admixture(self.composition, oxidizing=oxidizing, cold=False)
         return eb.Ground(ocean_fraction=ocean_fraction, land=tuple(cover.items()), water=water,
                          admix=tuple(mixed.items()))
