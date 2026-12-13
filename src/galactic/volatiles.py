@@ -57,7 +57,7 @@ from . import stellar_history
 from .atmospheres import RUNAWAY_GREENHOUSE, habitable_flux
 from .bombardment import VARIETY_DENSITY, Impact
 from .model import Atmosphere, Composition, Reservoirs, Spin, VolatileEvent, Volatiles
-from .surface import cover_materials
+from .surface import admixture, cover_materials
 from .procgen import SeededRandom
 
 G = 6.674e-11
@@ -182,12 +182,15 @@ class Planet:
     liquid_water_gyr: float = 0.0
     molten: bool = False
 
-    def land(self, ledger: dict[str, Reservoirs]) -> tuple[tuple[str, float], ...]:
-        """Bare land's materials for the energy balance: ice and snow are the balance's own."""
+    def ground(self, ledger: dict[str, Reservoirs], ocean_fraction: float, water: bool) -> eb.Ground:
+        """What the energy balance sees of the surface: the bare land's materials and the minerals mixed
+        through its rock (ice and snow are the balance's own)."""
         oxidizing = ledger["O2"].atmosphere > 0 or ledger["H2O"].surface > 0
         cover = cover_materials(self.composition, oxidizing=oxidizing, cold=False, molten=self.molten,
                                 tidal_heating_io=0.0, liquid_water_gyr=self.liquid_water_gyr)
-        return tuple(cover.items())
+        mixed = admixture(self.composition, oxidizing=oxidizing, cold=False)
+        return eb.Ground(ocean_fraction=ocean_fraction, land=tuple(cover.items()), water=water,
+                         admix=tuple(mixed.items()))
 
     @property
     def area_m2(self) -> float:
@@ -276,7 +279,7 @@ def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, star
     cover = planet.cover(ledger["H2O"].surface)
     from .climate import WATER_TRIPLE_POINT_BAR, water_boiling_point_k
     liquid_possible = total >= WATER_TRIPLE_POINT_BAR
-    ground = eb.Ground(ocean_fraction=cover if liquid_possible else 0.0, land=planet.land(ledger), water=cover > 0.001)
+    ground = planet.ground(ledger, ocean_fraction=cover if liquid_possible else 0.0, water=cover > 0.001)
     geometry = eb.geometry(locked=planet.locked, axial_tilt_deg=planet.axial_tilt_deg)
     diffusion = eb.diffusion_w_m2_k(locked=planet.locked, pressure_bar=total, partial_bar=pressures)
     co2_dominated = total > 0 and pressures["CO2"] / total >= 0.5 and cover <= 0.001  # sulfur dissolves in oceans

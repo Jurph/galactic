@@ -128,6 +128,7 @@ class Surface:
 
     basin_fraction: float  # lowland area; oceans fill it when water is liquid
     materials: dict[str, float]  # area fractions: rock types (reflectance.SURFACES), veneers, tholins
+    admixture: dict[str, float]  # mass fractions of minerals mixed through the rock (sulfate or sulfide, carbon)
     colours: dict[str, tuple[float, float, float]]  # sRGB of each material with a measured spectrum
     oxidizing: bool
     tidal_heating_io: float  # tidal heating relative to Io (moons only; 0 otherwise)

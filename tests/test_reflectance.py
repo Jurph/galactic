@@ -31,3 +31,22 @@ def test_a_mix_lies_between_its_minerals():
     for k, value in enumerate(mixed):
         low, high = sorted((library["olivine"][k], library["enstatite"][k]))
         assert low - 1e-9 <= value <= high + 1e-9
+
+
+def test_sulfur_takes_the_redox_state_and_marss_soil_sulfur():
+    """Mars's catalog sulfur gives its measured soil sulfur (Gellert et al. 2006: 6.61 wt% SO3, 2.64 wt% S),
+    as sulfate where the surface is oxidising and sulfide where it is reducing."""
+    from galactic.surface import SULFUR_MASS_FRACTION, admixture
+    from galactic.model import Composition
+    mars = Composition(iron=0.25, ice=0.05, water_coverage=0.0, carbon=0.0, organic_haze=0.0, sulfur=0.1,
+                       has_methane=False)
+    oxidised = admixture(mars, oxidizing=True, cold=False)
+    assert set(oxidised) == {"gypsum"}
+    assert abs(oxidised["gypsum"] * SULFUR_MASS_FRACTION["gypsum"] - 0.0264) < 1e-6
+    assert set(admixture(mars, oxidizing=False, cold=False)) == {"iron_sulfide"}
+
+
+def test_carbon_mixed_into_rock_darkens_it():
+    plain = reflectance.broadband("basaltic", 5772.0)
+    sooty = reflectance.broadband("basaltic", 5772.0, (("carbon_black", 0.1),))
+    assert sooty < plain - 0.005

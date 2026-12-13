@@ -41,6 +41,8 @@ RECORDS = {
     "hematite": "splib07a_Nanohematite_BR93-34B2_BECKb_AREF",  # Hu's nanophase hematite
     "water_ice": "splib07a_Melting_snow_mSnw01a_ASDFRa_AREF",  # the 77 K ice record starts at 0.86 µm
     "sulfur": "splib07a_Sulfur_GDS94_Reagent_BECKa_AREF",
+    "gypsum": "splib07a_Gypsum_HS333.3B_(Selenite)_BECKa_AREF",
+    "iron_sulfide": "splib07a_Iron_Sulfide_Cerac-I-1047_ASDHRa_AREF",
     "carbon_black": "splib07a_Carbon_Black_GDS68_sm.ap._BECKa_AREF",
     "iron": "splib07a_IronPowder_SA-209309_325mesh_ASDFRa_AREF",
 }

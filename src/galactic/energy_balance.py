@@ -88,6 +88,7 @@ class Ground:
     ocean_fraction: float  # area covered by water (liquid or frozen)
     land: tuple[tuple[str, float], ...]  # bare land as (reflectance.SURFACES material, area share)
     water: bool = True  # any surface water: snow on frozen land, water clouds
+    admix: tuple[tuple[str, float], ...] = ()  # minerals mixed through the land's rock (surface.admixture)
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,7 +187,8 @@ class Surface:
     @classmethod
     def under(cls, ground: Ground, star_temperature_k: float, *, cloud_cover: float = CLOUD_COVER) -> Surface:
         total = sum(share for _, share in ground.land)
-        land = sum(share * reflectance.broadband(name, star_temperature_k) for name, share in ground.land) / total
+        land = sum(share * reflectance.broadband(name, star_temperature_k, ground.admix)
+                   for name, share in ground.land) / total
         return cls(land=land,
                    snow=reflectance.broadband("snow", star_temperature_k),
                    sea_ice=reflectance.broadband("sea_ice", star_temperature_k),

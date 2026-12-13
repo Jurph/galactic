@@ -611,11 +611,12 @@ metallic impactors, cometary water, H₂ and CH₄.
 - The thick-air extension (§4.12.5) adds no absorption of starlight in the column below the tables, and
   CO₂ above half the air is evaluated at the tables' 50% edge, understating its warming (relevant to the
   frozen planets whose limit cycles end at tens of bar of CO₂).
-- *Surface veneers.* Bare land's albedo now comes from the surface materials (§6.7.2), and their area
-  shares from bulk composition use unsourced surface-expression weights. Native sulfur (Sun-weighted albedo
-  ~0.66) and carbon black (~0.015) are the strongest levers, and across the audit they cover more of the
-  land than basalt does, so the ground of an airless or dry planet rests more on those weights than on the
-  crust rules. The crust rules' rework rate (one gigayear of liquid water) is a design choice.
+- *Surface minerals.* Bare land's albedo comes from the surface materials (§6.7.2). Sulfur and carbon are
+  minerals mixed by mass through the rock, scaled to Mars's measured soil sulfur; mixing by mass assumes
+  equal grain sizes, so fine graphite darkens less here than Hapke's cross-section weighting would make
+  it (the grains' sizes are unmeasured). The bulk sulfur and carbon fractions themselves are procedural
+  draws without a source, and the ice, tholin and iron area weights remain unsourced. The crust rules'
+  rework rate (one gigayear of liquid water) is a design choice.
 
 ## 5. Encounter history (`history.roll_events`)
 
@@ -811,10 +812,19 @@ volcanic lifetime, mare-fill probability and ice-relaxation lifetime]`.
 
 6.7.1 Oxidizing if the atmosphere is CO₂, N₂/O₂, H₂O, SO₂ or O₂, or water cover > 0.01.
 
-6.7.2 Veneers from the bulk composition (normalized surface-expression weights; not bulk abundance or
-dissolved concentration): water ice `min(1, 2.2·ice)` below 150 K; sulfur deposits `3·sulfur + min(1,
-tidal)` (Io); carbon `2·(carbon + haze)` (tholins when cold); iron `0.8·iron` (Fe-oxidized if oxidizing,
-else metal). `[TODO - find source for surface-expression multipliers]`. The remainder, at least 0.15, is
+6.7.2 Veneers by area (normalized surface-expression weights): water ice `min(1, 2.2·ice)` below 150 K;
+tholins `2·(carbon + haze)` on the same cold bodies; iron `0.8·iron` (Fe-oxidized if oxidizing, else
+metal); native sulfur and SO₂ frost `min(1, tidal)` on Io-class tidally heated bodies (how much of Io they
+cover is unmeasured). `[TODO - find source for the ice, tholin and iron surface-expression multipliers]`.
+Sulfur and carbon otherwise are minerals mixed through the rock, by mass (`surface.admixture`): surface
+sulfur is `0.264·sulfur` by mass, so the catalog's Mars (0.1) holds Gusev soil's 6.61 wt% SO₃, ≈2.64 wt% S
+(Gellert et al. 2006 [177], Table 2), and the procedural range 0–0.2 reaches 5.3 wt%, bracketing Mercury's
+1.5–4 wt% (Nittler et al. 2011 [178]); as gypsum on oxidizing surfaces and iron sulfide on reducing ones.
+On warm bodies the carbon and organic-haze fractions are the rock's carbon by mass, as graphite (carbon
+planets: Bond et al. 2010 [179] §4; Mercury's darkest terrain: Peplowski et al. 2016 [180]), with carbon
+black's spectrum standing in. The minerals mix like the rock's own (§4.12.5); weighting by mass rather
+than by optical cross-section understates how much fine graphite darkens rock. The remainder, at least
+0.15, is
 crust, of Hu, Ehlmann & Seager's surface types [169]: basaltic, the secondary crust of ~10% mantle melt
 (their §V.4; Mansfield et al. 2019 [176] §4.1.2); ultramafic where the surface is molten or tidal heating is
 Io's or more (>30% melt, Mansfield §4.1.2); liquid water reworks basalt into clay (weathering) and

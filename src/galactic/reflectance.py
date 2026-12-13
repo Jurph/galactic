@@ -55,15 +55,16 @@ def _by_host(values: tuple[float, ...], star_temperature_k: float) -> float:
     return values[i] * (1 - w) + values[i + 1] * w
 
 
-def broadband(material: str, star_temperature_k: float) -> float:
-    """Albedo of a material weighted by the host star's spectrum."""
+def broadband(material: str, star_temperature_k: float, admix: tuple[tuple[str, float], ...] = ()) -> float:
+    """Albedo of a material weighted by the host star's spectrum; ``admix`` mixes minor minerals into rock
+    (``spectrum``)."""
     if material == "snow":
         return _by_host(SHIELDS_SNOW, star_temperature_k)
     if material == "blue_ice":
         return _by_host(SHIELDS_BLUE_ICE, star_temperature_k)
     if material == "sea_ice":
         return (_by_host(SHIELDS_SNOW, star_temperature_k) + _by_host(SHIELDS_BLUE_ICE, star_temperature_k)) / 2
-    return star_weighted(spectrum(material), star_temperature_k)
+    return star_weighted(spectrum(material, admix), star_temperature_k)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -78,8 +79,8 @@ SPECTRA_FILE = Path(__file__).with_name("spectra") / "usgs-splib07a.csv"
 # * feldspathic: USGS bytownite (a calcic plagioclase) + augite in Hu's 97:3 Fe-plagioclase:augite ratio,
 #   standing in for Hu's measured lunar anorthosite 15415.
 # * Fe-oxidized: Hu's nanophase hematite is the library's nanohematite BR93-34B2.
-# * metal-rich: Hu's pyrite surface. "metal" (an iron powder) and "carbon" (carbon black, standing in for
-#   graphite on carbon-rich worlds) and "sulfur" (native sulfur, Io's volcanism) are outside Hu's eight.
+# * metal-rich: Hu's pyrite surface. "metal" (an iron powder) and "sulfur" (native sulfur, Io's volcanism)
+#   are outside Hu's eight.
 SURFACES = {
     "ultramafic": {"olivine": 0.60, "enstatite": 0.40},
     "feldspathic": {"bytownite": 0.97, "augite": 0.03},
@@ -91,9 +92,10 @@ SURFACES = {
     "fe_oxidized": {"hematite": 0.50, "basalt": 0.50},
     "metal_rich": {"pyrite": 1.0},
     "metal": {"iron": 1.0},
-    "carbon": {"carbon_black": 1.0},
     "sulfur": {"sulfur": 1.0},
 }
+# Rock types that take admixtures (surface.admixture: sulfur and carbon phases mixed through the crust).
+ROCKS = frozenset({"ultramafic", "feldspathic", "basaltic", "granitoid", "clay", "fe_oxidized"})
 
 
 @cache
@@ -113,12 +115,20 @@ def _single_scattering(r: float) -> float:
 
 
 @cache
-def spectrum(surface: str) -> tuple[float, ...]:
+def spectrum(surface: str, admix: tuple[tuple[str, float], ...] = ()) -> tuple[float, ...]:
     """Reflectance of a surface type on the library grid (0.35–2.50 µm). Minerals mix intimately: their
     single-scattering albedos average by mixing ratio and convert back to reflectance, as Hu et al. (2012,
-    §III) do after Mustard & Pieters (1989)."""
+    §III) do after Mustard & Pieters (1989). ``admix`` (library mineral, mass fraction) pairs dilute a rock
+    type's own minerals by the same rule; it applies only to ``ROCKS``. Weighting by mass assumes equal
+    grain size and density: Hapke's cross-section weighting (∝ mass/(density × grain size)) would let fine
+    opaques such as graphite darken more, but their grain sizes on planetary surfaces are unmeasured."""
     _, library = _library()
-    parts = SURFACES[surface]
+    parts = dict(SURFACES[surface])
+    if admix and surface in ROCKS:
+        added = sum(f for _, f in admix)
+        parts = {name: share * (1 - added) for name, share in parts.items()}
+        for name, fraction in admix:
+            parts[name] = parts.get(name, 0.0) + fraction
     out = []
     for k in range(len(_library()[0])):
         w = sum(share * _single_scattering(min(library[name][k], 0.999)) for name, share in parts.items())
@@ -188,8 +198,8 @@ def colour(reflectance: tuple[float, ...]) -> tuple[float, float, float]:
     return red, green, blue
 
 
-def surface_colour(surface: str) -> tuple[float, float, float]:
-    return colour(spectrum(surface))
+def surface_colour(surface: str, admix: tuple[tuple[str, float], ...] = ()) -> tuple[float, float, float]:
+    return colour(spectrum(surface, admix))
 
 
 def ocean(zenith_deg: float) -> float:

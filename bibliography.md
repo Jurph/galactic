@@ -532,3 +532,19 @@ otherwise title and venue.
 - **[176] Mansfield, M., Kite, E. S., Hu, R., et al. (2019).** Identifying Atmospheres on Rocky Exoplanets
   through Inferred High Albedo. *ApJ* 886, 141. [DOI](https://doi.org/10.3847/1538-4357/ab4c90). Used in:
   `surface.py` (basaltic crust from ~10% melt, ultramafic from >30%, §4.1.2).
+- **[177] Gellert, R., Rieder, R., Brückner, J., et al. (2006).** Alpha Particle X-Ray Spectrometer (APXS):
+  Results from Gusev crater and calibration report. *JGR Planets* 111, E02S05.
+  [DOI](https://doi.org/10.1029/2005JE002555). Used in: `surface.py` (Gusev soil SO₃ 6.61 ± 0.08 wt%,
+  Table 2: surface sulfur per unit bulk sulfur).
+- **[178] Nittler, L. R., Starr, R. D., Weider, S. Z., et al. (2011).** The Major-Element Composition of
+  Mercury's Surface from MESSENGER X-ray Spectrometry. *Science* 333, 1847–1850.
+  [DOI](https://doi.org/10.1126/science.1211567). Used in: `surface.py` (Mercury surface sulfur 1.5–4 wt%,
+  the check on the sulfur scale).
+- **[179] Bond, J. C., O'Brien, D. P. & Lauretta, D. S. (2010).** The Compositional Diversity of
+  Extrasolar Terrestrial Planets. I. In Situ Simulations. *ApJ* 715, 1050–1070.
+  [DOI](https://doi.org/10.1088/0004-637X/715/2/1050). Used in: `surface.py` (graphite-rich surfaces on
+  carbon-rich planets, §4).
+- **[180] Peplowski, P. N., Klima, R. L., Lawrence, D. J., et al. (2016).** Remote sensing evidence for an
+  ancient carbon-bearing crust on Mercury. *Nature Geoscience* 9, 273–276.
+  [DOI](https://doi.org/10.1038/ngeo2669). Used in: `surface.py` (1–3 wt% more carbon in Mercury's
+  low-reflectance material, as graphite).

@@ -15,9 +15,23 @@ JUPITER_MASS_KG = 1.898e27
 IO_RADIUS_KM = 1821.6
 IO_SEMI_MAJOR_AXIS_KM = 421_700.0
 
-# How strongly a bulk fraction shows up as surface area (bulk iron is mostly in the core, surface
-# sulfur and ice are bright veneers). Heuristic table; tune here, not in renderers.
-SURFACE_EXPRESSION = {"water_ice": 2.2, "sulfur": 3.0, "carbon": 2.0, "iron": 0.8}
+# How strongly a bulk fraction shows up as surface area (bulk iron is mostly in the core; ice and tholins
+# are bright or dark veneers). Heuristic table; tune here, not in renderers.
+SURFACE_EXPRESSION = {"water_ice": 2.2, "tholins": 2.0, "iron": 0.8}
+# Sulfur and carbon are not patches but minerals mixed through the crust (surface.admixture).
+# Sulfur: the catalog gives Mars bulk sulfur 0.1, and Mars soil holds 6.61 ± 0.08 wt% SO3, ≈2.64 wt% S
+# (Gellert et al. 2006, JGR 111:E02S05, doi:10.1029/2005JE002555, Table 2, Gusev soil); the same scale
+# puts the procedural range 0–0.2 at 0–5.3 wt% S, bracketing Mercury's 1.5–4 wt% (Nittler et al. 2011,
+# Science 333:1847, doi:10.1126/science.1211567). Oxidising surfaces hold it as sulfate (Mars; gypsum's
+# spectrum), reducing ones as sulfide (iron sulfide's; the Moon's sulfur sits in troilite, Mercury's host
+# is unresolved).
+SURFACE_SULFUR_PER_BULK = 0.0264 / 0.1
+SULFUR_MASS_FRACTION = {"gypsum": 32.06 / 172.17, "iron_sulfide": 32.06 / 87.91}  # CaSO4·2H2O, FeS
+# Carbon: the bulk carbon (and, on warm worlds, organic-haze) fraction is read as the crust's carbon mass
+# fraction, as graphite (carbon-rich planets grow graphite-rich surfaces: Bond, O'Brien & Lauretta 2010,
+# ApJ 715:1050, §4; Mercury's darkest terrain carries 1–3 wt% more carbon than its surroundings, inferred as
+# graphite: Peplowski et al. 2016, Nat. Geosci. 9:273, doi:10.1038/ngeo2669). The library has no graphite:
+# carbon black stands in.
 VACUUM_ICE_STABLE_K = 150.0  # bare water ice survives sublimation over geologic time below this
 # Liquid water reworks the crust: weathering into clay, and water-assisted remelting into granitoid (Hu,
 # Ehlmann & Seager 2012 §V.4). How fast is unmeasured beyond Earth; this design choice lets a gigayear of
@@ -46,17 +60,28 @@ def crust_rocks(*, molten: bool, tidal_heating_io: float, liquid_water_gyr: floa
     return {name: share for name, share in shares.items() if share > 0}
 
 
+def admixture(composition: Composition, *, oxidizing: bool, cold: bool) -> dict[str, float]:
+    """Mass fractions of sulfur- and carbon-bearing minerals mixed through the crust's rocks. On cold bodies
+    carbon and organics lie on the surface as tholins instead (``cover_materials``)."""
+    phase = "gypsum" if oxidizing else "iron_sulfide"
+    sulfur = composition.sulfur * SURFACE_SULFUR_PER_BULK
+    mix = {phase: sulfur / SULFUR_MASS_FRACTION[phase],
+           "carbon_black": 0.0 if cold else composition.carbon + composition.organic_haze}
+    return {name: fraction for name, fraction in mix.items() if fraction > 0}
+
+
 def cover_materials(
     composition: Composition, *, oxidizing: bool, cold: bool, molten: bool, tidal_heating_io: float,
     liquid_water_gyr: float,
 ) -> dict[str, float]:
-    """Area fractions of surface materials: veneers from the bulk composition (ice where it is cold enough
-    to last, sulfur, carbon or tholins, oxidised or metallic iron) over the crust's rocks."""
+    """Area fractions of surface materials: veneers (ice where it is cold enough to last, tholins on cold
+    bodies, oxidised or metallic iron, Io-like volcanic sulfur) over the crust's rocks."""
     raw = {
         "water_ice": min(1.0, composition.ice * SURFACE_EXPRESSION["water_ice"]) if cold else 0.0,
-        # Tidal volcanism (Io) paints the surface with sulfur regardless of bulk sulfur.
-        "sulfur": composition.sulfur * SURFACE_EXPRESSION["sulfur"] + min(tidal_heating_io, 1.0),
-        "carbon" if not cold else "tholins": (composition.carbon + composition.organic_haze) * SURFACE_EXPRESSION["carbon"],
+        # Tidal volcanism (Io) paints the surface with native sulfur and SO2 frost; how much of Io they cover
+        # is unmeasured, so Io-class heating covers a share equal to the rest of the surface (a design choice).
+        "sulfur": min(tidal_heating_io, 1.0),
+        "tholins": (composition.carbon + composition.organic_haze) * SURFACE_EXPRESSION["tholins"] if cold else 0.0,
         "fe_oxidized" if oxidizing else "metal": composition.iron * SURFACE_EXPRESSION["iron"],
     }
     rock = max(0.15, 1 - sum(raw.values()))
@@ -70,14 +95,14 @@ def cover_materials(
 def surface_materials(
     composition: Composition, climate: Climate, atmosphere: Atmosphere, tidal_heating_io: float, *,
     liquid_water_gyr: float,
-) -> tuple[dict[str, float], bool]:
-    """Area fractions of surface materials, and whether the surface chemistry is oxidizing."""
+) -> tuple[dict[str, float], dict[str, float], bool]:
+    """Area fractions of surface materials, the minerals mixed through their rock, and whether the surface
+    chemistry is oxidizing."""
     oxidizing = atmosphere.kind in OXIDIZING_ATMOSPHERES or composition.water_coverage > 0.01
-    materials = cover_materials(composition, oxidizing=oxidizing,
-                                cold=climate.surface_temperature_k < VACUUM_ICE_STABLE_K,
-                                molten=climate.melt_fraction > 0, tidal_heating_io=tidal_heating_io,
-                                liquid_water_gyr=liquid_water_gyr)
-    return materials, oxidizing
+    cold = climate.surface_temperature_k < VACUUM_ICE_STABLE_K
+    materials = cover_materials(composition, oxidizing=oxidizing, cold=cold, molten=climate.melt_fraction > 0,
+                                tidal_heating_io=tidal_heating_io, liquid_water_gyr=liquid_water_gyr)
+    return materials, admixture(composition, oxidizing=oxidizing, cold=cold), oxidizing
 
 
 ICE_TIDAL_RESPONSE = 50.0  # ice shells fracture and convect at ~2% of Io's heating (Europa ≈ 0.014 Io)
@@ -109,16 +134,18 @@ def derive_surface(
     """``biosphere`` comes from a volatile history's biosphere layer; without one (catalog bodies such as
     Earth), N2–O2 air over open water marks a biosphere. ``liquid_water_gyr`` is how long surface water has
     been liquid, which reworks the crust (``crust_rocks``)."""
-    materials, oxidizing = surface_materials(composition, climate, atmosphere, tidal_heating_io,
-                                             liquid_water_gyr=liquid_water_gyr)
+    materials, admix, oxidizing = surface_materials(composition, climate, atmosphere, tidal_heating_io,
+                                                    liquid_water_gyr=liquid_water_gyr)
     if composition.water_coverage > 0.01:
         basin = composition.water_coverage
     else:  # dry lowland maria; icy crusts relax their basins away
         basin = rng.uniform(0.1, 0.4) * (1 - materials.get("water_ice", 0.0))
+    mixed = tuple(admix.items())
     return Surface(
         basin_fraction=basin,
         materials=materials,
-        colours={name: reflectance.surface_colour(name) for name in materials if name in reflectance.SURFACES},
+        admixture=admix,
+        colours={name: reflectance.surface_colour(name, mixed) for name in materials if name in reflectance.SURFACES},
         oxidizing=oxidizing,
         tidal_heating_io=tidal_heating_io,
         resurfacing=resurfacing,

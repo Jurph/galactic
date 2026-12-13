@@ -162,6 +162,8 @@ function systemBrief(b, system) {
   ]);
   if (s) html += briefSection('Surface survey', [
     ['Materials', Object.entries(s.materials).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k === 'sulfur' ? 'sulfur deposits' : k.replaceAll('_', ' ')} ${percent(v)}`).join(' · ')],
+    Object.keys(s.admixture).length ? ['Mixed through the rock', Object.entries(s.admixture).sort((a, z) => z[1] - a[1])
+      .map(([k, v]) => `${{ gypsum: 'sulfate (gypsum)', iron_sulfide: 'iron sulfide', carbon_black: 'carbon' }[k] || k} ${percent(v)}`).join(' · ')] : null,
     ['Cratering', craterAbundance(s.crater_density)],
     basinSummary(s.basins) ? ['Large basins', basinSummary(s.basins)] : null,
     ['Surface renewal', s.resurfacing > 0.5 ? 'Active resurfacing' : s.resurfacing > 0.1 ? 'Some resurfacing' : 'Ancient, stable surface'],
