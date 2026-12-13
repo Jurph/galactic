@@ -358,6 +358,30 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   Mars 1.7% from its polar layered deposits. Seasonal CO2 frost renders on the winter hemisphere
   at the epoch's season.
 
+## Surface model: one general model instead of per-body rules
+
+Surface cover is built one compound at a time, each scaled to one measured body (sulfur to Mars,
+tholins to Titan, ice to Europa). Replace that with a general model; the anchor bodies become a
+validation suite (`tools/validate_surfaces.py`) scored all at once, not calibration points.
+
+- **Materials table.** Every cover material (~25: basalt, ultramafic, granitoid, clay, carbonate,
+  sulfate, chloride salts, Fe-oxide, sulfide, metal, graphite/organics; H₂O, CO₂, CO, N₂, CH₄, NH₃, SO₂,
+  sulfur allotropes, C₂H₆, liquid hydrocarbons) with spectrum (USGS v7), density, melting point and
+  vapour-pressure curve (Fray & Schmitt 2009, PSS 57:2053, for ices; NIST otherwise).
+- **Stability solver.** One loop over species and belts: a volatile condenses where its vapour pressure
+  is below its partial pressure, generalising today's CO₂ condensation and H₂O cold trap. Run it for
+  moons and dwarf planets too, which have no volatile history today.
+- **Cover law.** Area from condensed mass per unit area through an opacity thickness scale
+  (`1 − exp(−h/h₀)`), replacing the Europa and Titan scales; deposition order decides what lies on top.
+  Sourcing h₀ (grain size) is open.
+- **Inventory.** How much of each species reaches the surface: the volatile ledger covers CO₂, N₂, O₂
+  and H₂O; bulk sulfur, carbon, ice and haze are unsourced procedural draws.
+- **Processes the equilibrium model misses.** Volcanic resurfacing (Io's sulfur area is a design choice),
+  photochemical haze fallout (Titan), space weathering of airless regolith, sublimation lags (Callisto).
+- **Optics gaps.** Mixing by mass assumes equal grain sizes (Hapke weights by cross-section, so fine
+  graphite darkens more); no graphite or tholin spectrum (carbon black and a palette colour stand in);
+  lab spectra are fresh powders at one geometry, not phase-integrated Bond albedos.
+
 ## Physics follow-ups
 
 - **System View: keep the lit side aimed at the star during orbit and focus.** Map sprites pass the
