@@ -572,9 +572,13 @@ Venus. CO₂-dominated dry air of 10 bar or more carries the Venus deck albedo i
 THAI calibration), without HEXTOR's rotation term. Surface: HEXTOR's ice ramp (273.15 → 263.15 K) for
 sea ice and, to keep the steady state continuous, for snow on land and the cloud rule too; ocean Fresnel
 albedo by zenith [155]; snow and blue-ice broadband albedos for the host's spectrum (Shields et al. 2013
-Table 2, bare surface [159]), sea ice their midpoint; bare land 0.30 [162]. Clouds (water worlds only):
-albedo `−0.078 + 0.65z` [162], cover 0.415 and longwave effect 21.2 W m⁻² fitted to present Earth
-(288 K, Bond albedo 0.306 [81]). The coldest-season profile keeps the analytic seasonal swing (§6.4.3)
+Table 2, bare surface [159]), sea ice their midpoint; bare land the planet's surface materials of the
+moment (§6.7.2, with the history's time under liquid water and its air's oxidation), each a measured
+spectrum weighted by the host's blackbody (`reflectance.broadband`; held at its edge values outside
+0.35–2.5 µm). Clouds (water worlds only): albedo `−0.078 + 0.65z` [162], cover 0.3765 and longwave effect
+21.03 W m⁻² fitted to present Earth (288 K, Bond albedo 0.306 [81]), with Earth's land built by the same
+rules from its catalog composition and 4.4 Gyr of liquid water (Wilde et al. 2001 [175]): no land albedo is
+set for Earth by hand. The coldest-season profile keeps the analytic seasonal swing (§6.4.3)
 below the balance's annual mean.
 
 4.12.6 *Catalog planets.* Catalog TE and SE planets with neither a measured atmosphere nor a measured
@@ -607,6 +611,11 @@ metallic impactors, cometary water, H₂ and CH₄.
 - The thick-air extension (§4.12.5) adds no absorption of starlight in the column below the tables, and
   CO₂ above half the air is evaluated at the tables' 50% edge, understating its warming (relevant to the
   frozen planets whose limit cycles end at tens of bar of CO₂).
+- *Surface veneers.* Bare land's albedo now comes from the surface materials (§6.7.2), and their area
+  shares from bulk composition use unsourced surface-expression weights. Native sulfur (Sun-weighted albedo
+  ~0.66) and carbon black (~0.015) are the strongest levers, and across the audit they cover more of the
+  land than basalt does, so the ground of an airless or dry planet rests more on those weights than on the
+  crust rules. The crust rules' rework rate (one gigayear of liquid water) is a design choice.
 
 ## 5. Encounter history (`history.roll_events`)
 
@@ -798,16 +807,26 @@ same scaling. Crater density integrates the chronology over 60 bins after the la
 resurfacing and by atmosphere (`exp(−3P)`). `[TODO - find source for the 300 Myr resurfacing timescale,
 volcanic lifetime, mare-fill probability and ice-relaxation lifetime]`.
 
-6.7 **Solids: surface** (`generate.surface_materials` and `assemble`).
+6.7 **Solids: surface** (`surface.cover_materials`, `surface.crust_rocks` and `assemble`).
 
 6.7.1 Oxidizing if the atmosphere is CO₂, N₂/O₂, H₂O, SO₂ or O₂, or water cover > 0.01.
 
-6.7.2 Renderer surface-expression weights (normalized; not bulk abundance, areal coverage or dissolved
-concentration): water ice `min(1, 2.2·ice)` below 150 K; sulfur deposits `3·sulfur + min(1, tidal)`
-(Io); carbon `2·(carbon + haze)` (tholins when cold); iron `0.8·iron` (hematite if oxidizing, else
-metal); silicate the remainder, at least 0.15. `[TODO - find source for surface-expression multipliers]`.
+6.7.2 Veneers from the bulk composition (normalized surface-expression weights; not bulk abundance or
+dissolved concentration): water ice `min(1, 2.2·ice)` below 150 K; sulfur deposits `3·sulfur + min(1,
+tidal)` (Io); carbon `2·(carbon + haze)` (tholins when cold); iron `0.8·iron` (Fe-oxidized if oxidizing,
+else metal). `[TODO - find source for surface-expression multipliers]`. The remainder, at least 0.15, is
+crust, of Hu, Ehlmann & Seager's surface types [169]: basaltic, the secondary crust of ~10% mantle melt
+(their §V.4; Mansfield et al. 2019 [176] §4.1.2); ultramafic where the surface is molten or tidal heating is
+Io's or more (>30% melt, Mansfield §4.1.2); liquid water reworks basalt into clay (weathering) and
+granitoid (water-assisted remelting, Hu §V.4), half each, linearly over its first gigayear (design choice:
+the rate is unmeasured beyond Earth). The time liquid is the volatile history's (§4.12); bodies without one
+count their age if water is liquid now. No vegetation enters the land: the biosphere layer changes the air,
+not the ground's albedo.
 
-6.7.3 Basin fraction = water cover if > 0.01, else `U(0.1, 0.4)·(1 − ice)`; relief
+6.7.3 Colours: each material with a measured spectrum carries its sRGB (`reflectance.colour`, §4.12.5);
+renderers mix them by area and tint by the host's light. Tholins keep a palette colour (no spectrum).
+
+6.7.4 Basin fraction = water cover if > 0.01, else `U(0.1, 0.4)·(1 − ice)`; relief
 `clamp((9.81/g)^0.35, 0.5, 3)`; biosphere iff N₂/O₂ and ocean > 0.01 (design choice); max basin πR.
 `[TODO - find source for the dry basin fraction and relief scaling]`.
 

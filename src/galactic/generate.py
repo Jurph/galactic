@@ -268,11 +268,12 @@ def assemble(
     spin: Spin, age_years: float, estimated: tuple[str, ...] = (), stellar_density: float = 1.0,
     giant_impacts: tuple[Event, ...] = (), surface_reset_myr: float | None = None,
     belt_supply: BeltSupply | None = None, climate: Climate | None = None, impacts: tuple[Impact, ...] | None = None,
-    biosphere: bool | None = None,
+    biosphere: bool | None = None, liquid_water_gyr: float | None = None,
 ) -> Body:
     """Derive everything that follows from a body's physical inputs. A volatile history supplies the
     present ``climate`` and the full ``impacts`` list it ran through; the crater record then comes from
-    those same impacts. It also says whether a biosphere lives there (else: N2–O2 air over open water)."""
+    those same impacts. It also says whether a biosphere lives there (else: N2–O2 air over open water) and
+    how long surface water was liquid (else: the body's age if water is liquid now, otherwise none)."""
     teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, heliocentric_distance_au, albedo)
     gravity = G * mass_kg / (radius_km * 1000) ** 2
     is_gas = type_code in GAS_TYPES or atmosphere.kind == "H2_HE"
@@ -315,9 +316,12 @@ def assemble(
                 composition=composition, resurfacing=resurfacing, tidal_heating_io=tidal,
                 surface_pressure_bar=atmosphere.surface_pressure_bar, freeze_k=WATER_FREEZING_K,
                 reset_myr=surface_reset_myr)
+        if liquid_water_gyr is None:  # no volatile history: water liquid now is taken to be as old as the body
+            liquid_water_gyr = age_years / 1e9 if climate.ocean_fraction > 0.01 else 0.0
         surface = derive_surface(rng, radius_km=radius_km, surface_gravity_m_s2=gravity, composition=composition,
                                  atmosphere=atmosphere, climate=climate, tidal_heating_io=tidal,
-                                 resurfacing=resurfacing, craters=craters, biosphere=biosphere)
+                                 resurfacing=resurfacing, craters=craters, liquid_water_gyr=liquid_water_gyr,
+                                 biosphere=biosphere)
     irradiance = irradiance_w_m2(star, heliocentric_distance_au)
     star_diameter = star_angular_diameter_deg(star, heliocentric_distance_au)
     illumination = Illumination(
@@ -487,7 +491,8 @@ def generate_planet(
             heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=state.spin if state else spin,
             age_years=age_years, estimated=tuple(inputs.estimated), stellar_density=stellar_density,
             giant_impacts=events, belt_supply=belt_supply, climate=state.climate if state else None,
-            impacts=impacts, biosphere=state.life if state else None)
+            impacts=impacts, biosphere=state.life if state else None,
+            liquid_water_gyr=state.record.liquid_water_gyr if state else None)
         return replace(assembled, type_code=classified_planet_type(ptype, mass),
                        volatiles=state.record if state else None)
 
@@ -560,7 +565,7 @@ def _volatile_history(
     embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in events if e.kind == "giant_impact")
     planet = volatiles.Planet(mass, radius, density, star.temperature_k, star.luminosity_solar, distance_au,
                               orbit.eccentricity, spin.axial_tilt_deg, False, age_years, composition.water_coverage,
-                              star.mass_kg / M_SUN)
+                              star.mass_kg / M_SUN, composition)
     insolation = star.luminosity_solar / distance_au**2
     retains = vrng.uniform(0, 1) < retention_probability(
         insolation, pg.calculate_escape_velocity_km_s(mass, radius), star.luminosity_solar)

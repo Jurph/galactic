@@ -506,7 +506,7 @@ otherwise title and venue.
 - **[169] Hu, R., Ehlmann, B. L. & Seager, S. (2012).** Theoretical Spectra of Terrestrial Exoplanet
   Surfaces. *ApJ* 752, 7. [DOI](https://doi.org/10.1088/0004-637X/752/1/7). Used in: `reflectance.py` (the
   eight surface types and their mineral mixing ratios, Table 2; intimate mixing by single-scattering albedo,
-  §III).
+  §III), `surface.py` (what forms each crust, §V.4).
 - **[170] Kokaly, R. F., Clark, R. N., Swayze, G. A., et al. (2017).** USGS Spectral Library Version 7 Data.
   U.S. Geological Survey data release. [DOI](https://doi.org/10.5066/F7RR1WDJ); Data Series 1035,
   [DOI](https://doi.org/10.3133/ds1035). Used in: `spectra/usgs-splib07a.csv`, `tools/convert_usgs_spectra.py`
@@ -525,3 +525,10 @@ otherwise title and venue.
 - **[174] IEC 61966-2-1:1999.** Multimedia systems and equipment — Colour measurement and management —
   Part 2-1: Default RGB colour space — sRGB. Used in: `reflectance.py` (XYZ to sRGB matrix and transfer
   function).
+- **[175] Wilde, S. A., Valley, J. W., Peck, W. H. & Graham, C. M. (2001).** Evidence from detrital zircons
+  for the existence of continental crust and oceans on the Earth 4.4 Gyr ago. *Nature* 409, 175–178.
+  [DOI](https://doi.org/10.1038/35051550). Used in: `volatiles.py` (Earth's 4.4 Gyr of liquid water, which
+  builds its land for the cloud fit).
+- **[176] Mansfield, M., Kite, E. S., Hu, R., et al. (2019).** Identifying Atmospheres on Rocky Exoplanets
+  through Inferred High Albedo. *ApJ* 886, 141. [DOI](https://doi.org/10.3847/1538-4357/ab4c90). Used in:
+  `surface.py` (basaltic crust from ~10% melt, ultramafic from >30%, §4.1.2).

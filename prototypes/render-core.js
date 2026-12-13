@@ -47,7 +47,7 @@ const KNOBS = [
     ['craterK', 'Craters ×', 0, 3, 0.05, 1, 'Multiplies the model’s crater_density.'],
     ['basinDepth', 'Basin depth', 0, 0.4, 0.01, 0.14, 'Relief of the model’s impact basins (floor, rim, ring scarps). 0 hides their relief; fills still show.'],
     ['lineaeK', 'Ice lineae ×', 0, 2, 0.05, 0.6, 'Crack networks, scaled by the water-ice surface fraction.'],
-    ['rust', 'Rust pigment', 0.5, 4, 0.05, 4, 'Hematite tints far beyond its area fraction.'],
+    ['rust', 'Rust pigment', 0.5, 4, 0.05, 4, 'Oxidised iron tints far beyond its area fraction.'],
     ['vegK', 'Vegetation strength', 0, 1, 0.05, 1, 'Only on bodies the model gives a biosphere.'],
     ['albedoK', 'Albedo influence', 0, 1, 0.05, 0.6, 'Pulls surface brightness toward the body’s Bond albedo.'],
     ['highland', 'Highland contrast', 0, 0.8, 0.02, 0.25],
@@ -89,9 +89,8 @@ const KNOBS = [
     ['stars', 'Starfield ×', 0, 3, 0.05, 0.18, 'Multiplies the system’s starfield density (local star density).'],
   ]],
   ['Material palette', [
-    ['mRock', 'Silicate', '#8a8378'], ['mRust', 'Hematite', '#a8522e'], ['mIron', 'Metal', '#4a4542'],
-    ['mIce', 'Water ice', '#dfe8ee'], ['mSulfur', 'Sulfur', '#d8c040'], ['mCarbon', 'Carbon', '#2e2a26'],
-    ['mTholin', 'Tholins', '#9a5a2c'], ['mDeep', 'Ocean deep', '#0d2448'], ['mShallow', 'Ocean shallow', '#24609a'],
+    ['mIce', 'Water ice', '#dfe8ee'], ['mTholin', 'Tholins', '#9a5a2c'],
+    ['mDeep', 'Ocean deep', '#0d2448'], ['mShallow', 'Ocean shallow', '#24609a'],
     ['mVeg', 'Vegetation', '#3f6b2e'], ['mSand', 'Desert sand', '#c8ac74'], ['mSnow', 'Snow', '#f2f5f7'],
     ['mCo2', 'CO2 frost', '#f4f0ee'], ['mLava', 'Lava', '#ff5a10'],
     ['cWater', 'Cloud: water', '#f0f0ec'], ['cSulfuric', 'Cloud: sulfuric acid', '#e8d8a0'], ['cHaze', 'Cloud: organic haze', '#c08038'],
@@ -181,7 +180,7 @@ function viewGeometry(b, K, hours, cloudHours = hours) {
 // Interpretation: model values → render parameters. No physics is computed here.
 // ============================================================================
 const CONSTANTS = (window.GALAXY && window.GALAXY.constants) || { water_freeze_k: 273.15, rock_solidus_k: 1150 };
-const MATERIAL_COLOR = { silicate: 'mRock', hematite: 'mRust', metal: 'mIron', water_ice: 'mIce', sulfur: 'mSulfur', carbon: 'mCarbon', tholins: 'mTholin' };
+const MATERIAL_COLOR = { tholins: 'mTholin' };  // materials without a measured spectrum
 // Cloud type → [palette key, texture contrast, latitudinal stretch]. Overcast decks are smooth and banded.
 const CLOUD_LOOK = { water: ['cWater', 1, 1], sulfuric_acid: ['cSulfuric', 0.25, 4], organic_haze: ['cHaze', 0.15, 3], dust: ['cDust', 1, 1], steam: ['cSteam', 0.4, 2], sulfur_dioxide: ['cSO2', 1, 1] };
 const RIM_COLOR = { N2_O2: 'mRayleigh', N2: 'mRayleigh', O2: 'mRayleigh', CO2_THIN: 'cDust', CO2_THICK: 'cSulfuric', N2_CH4: 'cHaze', H2O: 'cSteam', SO2: 'cSO2' };
@@ -271,8 +270,10 @@ function interpret(b, K, hours, cloudHours = hours) {
   let land = [0, 0, 0];
   let weight = 0;
   for (const [material, fraction] of Object.entries(s.materials)) {
-    const w = fraction * (material === 'hematite' ? K.rust : 1);
-    land = land.map((v, i) => v + C[MATERIAL_COLOR[material]][i] * w); weight += w;
+    // Measured spectra give most materials their colour (surface.colours); the palette covers the rest.
+    const colour = s.colours[material] || C[MATERIAL_COLOR[material]];
+    const w = fraction * (material === 'fe_oxidized' ? K.rust : 1);
+    land = land.map((v, i) => v + colour[i] * w); weight += w;
   }
   land = mul(land, 1 / weight);
   const target = Math.pow(clamp(b.albedo, 0.02, 0.98), 0.6);

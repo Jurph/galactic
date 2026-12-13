@@ -37,11 +37,13 @@ GAS_HEAT_CAPACITY = {"N2": 0.2484, "CO2": 0.2105, "O2": 0.2194, "H2O": 0.444}  #
 # 29.4 J/mol/K, water vapour from 1.86 J/g/K, both near 300 K)
 GAS_MOLECULAR_MASS = {"N2": 28.0, "CO2": 44.0, "O2": 32.0, "H2O": 18.0}
 # Clouds: albedo α_c = −0.078 + 0.65·z (z in radians; Williams & Kasting 1997, HEXTOR). Cover and the
-# longwave cloud effect are fitted to present Earth, 288 K and Bond albedo 0.306 (NASA Earth fact sheet);
-# tests/test_volatiles.py holds the fit. Only bodies with surface water get water clouds.
+# longwave cloud effect are fitted to present Earth, 288 K and Bond albedo 0.306 (NASA Earth fact sheet),
+# with Earth's land as surface.cover_materials builds it from Earth's composition and 4.4 Gyr of liquid
+# water (volatiles.EARTH_COMPOSITION); tests/test_volatiles.py holds the fit. Only bodies with surface water
+# get water clouds.
 CLOUD_ALBEDO_INTERCEPT, CLOUD_ALBEDO_SLOPE = -0.078, 0.65
-CLOUD_COVER = 0.415
-CLOUD_IR_W_M2 = 21.2
+CLOUD_COVER = 0.3765
+CLOUD_IR_W_M2 = 21.03
 ROTATOR_BELTS = 9  # 10° belts from the equator to a pole (the annual mean is symmetric)
 LOCKED_BELTS = 18  # 10° belts from the substellar to the antistellar point
 NIGHT_FLOOR_K = 25.0
@@ -84,7 +86,7 @@ class Ground:
     """What the energy balance needs to know about the surface."""
 
     ocean_fraction: float  # area covered by water (liquid or frozen)
-    land: str = "silicate"  # reflectance.py material of bare land
+    land: tuple[tuple[str, float], ...]  # bare land as (reflectance.SURFACES material, area share)
     water: bool = True  # any surface water: snow on frozen land, water clouds
 
 
@@ -183,7 +185,9 @@ class Surface:
 
     @classmethod
     def under(cls, ground: Ground, star_temperature_k: float, *, cloud_cover: float = CLOUD_COVER) -> Surface:
-        return cls(land=reflectance.broadband(ground.land, star_temperature_k),
+        total = sum(share for _, share in ground.land)
+        land = sum(share * reflectance.broadband(name, star_temperature_k) for name, share in ground.land) / total
+        return cls(land=land,
                    snow=reflectance.broadband("snow", star_temperature_k),
                    sea_ice=reflectance.broadband("sea_ice", star_temperature_k),
                    clouds=cloud_cover if ground.water else 0.0)

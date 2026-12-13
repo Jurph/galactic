@@ -3,6 +3,7 @@
 import math
 from dataclasses import replace
 
+from . import reflectance
 from .bombardment import CraterRecord, max_basin_km
 from .climate import OXIDIZING_ATMOSPHERES
 from .model import Atmosphere, Climate, Composition, GiantAtmosphere, GiantStructure, GiantVortex, Sky, SudarskyClass, Surface
@@ -18,6 +19,10 @@ IO_SEMI_MAJOR_AXIS_KM = 421_700.0
 # sulfur and ice are bright veneers). Heuristic table; tune here, not in renderers.
 SURFACE_EXPRESSION = {"water_ice": 2.2, "sulfur": 3.0, "carbon": 2.0, "iron": 0.8}
 VACUUM_ICE_STABLE_K = 150.0  # bare water ice survives sublimation over geologic time below this
+# Liquid water reworks the crust: weathering into clay, and water-assisted remelting into granitoid (Hu,
+# Ehlmann & Seager 2012 §V.4). How fast is unmeasured beyond Earth; this design choice lets a gigayear of
+# liquid water rework the exposed crust fully, half into each.
+REWORKING_GYR = 1.0
 
 
 def tidal_heating_relative_to_io(parent_mass_kg: float, radius_km: float, semi_major_axis_km: float) -> float:
@@ -29,22 +34,50 @@ def tidal_heating_relative_to_io(parent_mass_kg: float, radius_km: float, semi_m
     )
 
 
-def surface_materials(
-    composition: Composition, climate: Climate, atmosphere: Atmosphere, tidal_heating_io: float
-) -> tuple[dict[str, float], bool]:
-    """Area fractions of surface materials, and whether the surface chemistry is oxidizing."""
-    oxidizing = atmosphere.kind in OXIDIZING_ATMOSPHERES or composition.water_coverage > 0.01
-    cold = climate.surface_temperature_k < VACUUM_ICE_STABLE_K
+def crust_rocks(*, molten: bool, tidal_heating_io: float, liquid_water_gyr: float) -> dict[str, float]:
+    """Shares of the exposed crust by Hu, Ehlmann & Seager (2012)'s surface types. Secondary basaltic crust
+    from partial melting of the mantle is the default (their §V.4; Mansfield et al. 2019, ApJ 886:141,
+    §4.1.2, ~10% melt); a molten surface or Io-class tidal heating melts the mantle further (>30%) into
+    ultramafic rock (Mansfield §4.1.2); time under liquid water reworks basalt into clay and granitoid."""
+    if molten or tidal_heating_io >= 1.0:
+        return {"ultramafic": 1.0}
+    reworked = min(1.0, max(0.0, liquid_water_gyr) / REWORKING_GYR)
+    shares = {"basaltic": 1 - reworked, "clay": reworked / 2, "granitoid": reworked / 2}
+    return {name: share for name, share in shares.items() if share > 0}
+
+
+def cover_materials(
+    composition: Composition, *, oxidizing: bool, cold: bool, molten: bool, tidal_heating_io: float,
+    liquid_water_gyr: float,
+) -> dict[str, float]:
+    """Area fractions of surface materials: veneers from the bulk composition (ice where it is cold enough
+    to last, sulfur, carbon or tholins, oxidised or metallic iron) over the crust's rocks."""
     raw = {
         "water_ice": min(1.0, composition.ice * SURFACE_EXPRESSION["water_ice"]) if cold else 0.0,
         # Tidal volcanism (Io) paints the surface with sulfur regardless of bulk sulfur.
         "sulfur": composition.sulfur * SURFACE_EXPRESSION["sulfur"] + min(tidal_heating_io, 1.0),
         "carbon" if not cold else "tholins": (composition.carbon + composition.organic_haze) * SURFACE_EXPRESSION["carbon"],
-        "hematite" if oxidizing else "metal": composition.iron * SURFACE_EXPRESSION["iron"],
+        "fe_oxidized" if oxidizing else "metal": composition.iron * SURFACE_EXPRESSION["iron"],
     }
-    raw["silicate"] = max(0.15, 1 - sum(raw.values()))
+    rock = max(0.15, 1 - sum(raw.values()))
+    for name, share in crust_rocks(molten=molten, tidal_heating_io=tidal_heating_io,
+                                   liquid_water_gyr=liquid_water_gyr).items():
+        raw[name] = rock * share
     total = sum(raw.values())
-    return {name: value / total for name, value in raw.items() if value > 0}, oxidizing
+    return {name: value / total for name, value in raw.items() if value > 0}
+
+
+def surface_materials(
+    composition: Composition, climate: Climate, atmosphere: Atmosphere, tidal_heating_io: float, *,
+    liquid_water_gyr: float,
+) -> tuple[dict[str, float], bool]:
+    """Area fractions of surface materials, and whether the surface chemistry is oxidizing."""
+    oxidizing = atmosphere.kind in OXIDIZING_ATMOSPHERES or composition.water_coverage > 0.01
+    materials = cover_materials(composition, oxidizing=oxidizing,
+                                cold=climate.surface_temperature_k < VACUUM_ICE_STABLE_K,
+                                molten=climate.melt_fraction > 0, tidal_heating_io=tidal_heating_io,
+                                liquid_water_gyr=liquid_water_gyr)
+    return materials, oxidizing
 
 
 ICE_TIDAL_RESPONSE = 50.0  # ice shells fracture and convect at ~2% of Io's heating (Europa ≈ 0.014 Io)
@@ -70,11 +103,14 @@ def derive_surface(
     tidal_heating_io: float,
     resurfacing: float,
     craters: CraterRecord,
+    liquid_water_gyr: float,
     biosphere: bool | None = None,
 ) -> Surface:
     """``biosphere`` comes from a volatile history's biosphere layer; without one (catalog bodies such as
-    Earth), N2–O2 air over open water marks a biosphere."""
-    materials, oxidizing = surface_materials(composition, climate, atmosphere, tidal_heating_io)
+    Earth), N2–O2 air over open water marks a biosphere. ``liquid_water_gyr`` is how long surface water has
+    been liquid, which reworks the crust (``crust_rocks``)."""
+    materials, oxidizing = surface_materials(composition, climate, atmosphere, tidal_heating_io,
+                                             liquid_water_gyr=liquid_water_gyr)
     if composition.water_coverage > 0.01:
         basin = composition.water_coverage
     else:  # dry lowland maria; icy crusts relax their basins away
@@ -82,6 +118,7 @@ def derive_surface(
     return Surface(
         basin_fraction=basin,
         materials=materials,
+        colours={name: reflectance.surface_colour(name) for name in materials if name in reflectance.SURFACES},
         oxidizing=oxidizing,
         tidal_heating_io=tidal_heating_io,
         resurfacing=resurfacing,

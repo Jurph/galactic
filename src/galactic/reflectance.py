@@ -1,9 +1,9 @@
 """Surface reflectance: what each surface material reflects of its host star's light.
 
-Climate needs a broadband (star-weighted) albedo; renderers will need visible colour. Both come from the
-same material spectrum, so materials live here, keyed by name, and every albedo the energy balance uses
-is computed for the host star's spectrum. Geography will later assign materials to places; for now the
-energy balance asks for bare land, snow, sea ice and open ocean.
+Climate needs a broadband (star-weighted) albedo; renderers need visible colour. Both come from the same
+material spectrum, so materials live here, keyed by name, and every albedo the energy balance uses is
+computed for the host star's spectrum. surface.cover_materials decides which materials a planet's land is
+made of; the energy balance adds snow, sea ice and open ocean.
 
 Sources:
 * Snow and blue marine ice are the spectral end-members of Shields et al. (2013, Astrobiology 13:715,
@@ -14,10 +14,8 @@ Sources:
 * Open ocean: the Fresnel reflectance table HEXTOR uses (data/fresnel_reflct.dat), by zenith angle.
 * Rock surfaces: Hu, Ehlmann & Seager (2012)'s eight surface types of rocky exoplanets (Table 2), mixed from
   USGS Spectral Library v7 mineral spectra (Kokaly et al. 2017, doi:10.5066/F7RR1WDJ, a U.S. Government
-  data release with no stated restriction; spectra/usgs-splib07a.csv), plus metal, carbon and sulfur. ``broadband`` weights a spectrum by a blackbody
-  host; ``colour`` gives its sRGB. Nothing assigns them to planets yet.
-* Bare land in the energy balance: still a flat 0.30, Williams & Kasting (1997)'s ground albedo (HEXTOR's
-  default), until surfaces are assigned.
+  data release with no stated restriction; spectra/usgs-splib07a.csv), plus metal, carbon, sulfur and
+  water ice. ``broadband`` weights a spectrum by a blackbody host; ``colour`` gives its sRGB.
 """
 
 from __future__ import annotations
@@ -35,7 +33,6 @@ TWO_BAND = {  # (visible ≤ 0.7 µm, near-IR), Shields et al. 2013 §2.3 (CCSM3
     "snow": (0.80, 0.68),
     "bare_ice": (0.67, 0.30),
 }
-FLAT = {"silicate": 0.30}
 # Fresnel reflectance of water (%) by incident angle 0–89°, HEXTOR data/fresnel_reflct.dat.
 _FRESNEL_PERCENT = (
     2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1,
@@ -66,9 +63,7 @@ def broadband(material: str, star_temperature_k: float) -> float:
         return _by_host(SHIELDS_BLUE_ICE, star_temperature_k)
     if material == "sea_ice":
         return (_by_host(SHIELDS_SNOW, star_temperature_k) + _by_host(SHIELDS_BLUE_ICE, star_temperature_k)) / 2
-    if material in SURFACES:
-        return star_weighted(spectrum(material), star_temperature_k)
-    return FLAT[material]
+    return star_weighted(spectrum(material), star_temperature_k)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -92,6 +87,7 @@ SURFACES = {
     "granitoid": {"microcline": 0.40, "quartz": 0.35, "albite": 0.20, "biotite": 0.05},
     "clay": {"saponite": 0.50, "serpentine": 0.50},
     "ice_rich": {"water_ice": 0.50, "basalt": 0.50},
+    "water_ice": {"water_ice": 1.0},
     "fe_oxidized": {"hematite": 0.50, "basalt": 0.50},
     "metal_rich": {"pyrite": 1.0},
     "metal": {"iron": 1.0},

@@ -56,7 +56,8 @@ from . import radiation
 from . import stellar_history
 from .atmospheres import RUNAWAY_GREENHOUSE, habitable_flux
 from .bombardment import VARIETY_DENSITY, Impact
-from .model import Atmosphere, Reservoirs, Spin, VolatileEvent, Volatiles
+from .model import Atmosphere, Composition, Reservoirs, Spin, VolatileEvent, Volatiles
+from .surface import cover_materials
 from .procgen import SeededRandom
 
 G = 6.674e-11
@@ -77,6 +78,12 @@ EARTH_MANTLE_N2 = 3.6e20 * MOLAR_KG["N2"] / 2 / M_EARTH  # silicate-Earth N, 3.6
 EARTH_OCEAN_KG = 1.4e21  # NASA hydrosphere
 EARTH_OCEAN_COVER = 0.71
 EARTH_O2_COLUMN_KG_M2 = 0.2314 * 5.1e18 / EARTH_AREA_M2  # 23.1% of the air's 5.1e18 kg, by mass
+# Earth's bulk composition in the catalog (data/milkyway-v005.xml), and how long it has had liquid water:
+# 4.4 Gyr, from the oldest zircons (Wilde et al. 2001, Nature 409:175, doi:10.1038/35051550). Present Earth
+# is built from these with the same rules as any planet, so its land is what those rules give it.
+EARTH_COMPOSITION = Composition(iron=0.32, ice=0.0, water_coverage=0.71, carbon=0.0, organic_haze=0.0,
+                                sulfur=0.0, has_methane=False)
+EARTH_LIQUID_WATER_GYR = 4.4
 # Planet-to-planet spread of carbon and nitrogen per unit mass: unmeasured beyond the Solar System, so a
 # design prior (log-uniform over this factor either way), not a fit.
 VOLATILE_SPREAD = 3.0
@@ -169,6 +176,18 @@ class Planet:
     age_years: float
     water_cover: float  # initial surface water, as ocean area fraction at Earth's ocean depth
     star_mass_msun: float
+    composition: Composition
+    # The crust's state of the moment (surface.crust_rocks): how long water has been liquid, and whether the
+    # surface is molten. Fresh basaltic crust at formation.
+    liquid_water_gyr: float = 0.0
+    molten: bool = False
+
+    def land(self, ledger: dict[str, Reservoirs]) -> tuple[tuple[str, float], ...]:
+        """Bare land's materials for the energy balance: ice and snow are the balance's own."""
+        oxidizing = ledger["O2"].atmosphere > 0 or ledger["H2O"].surface > 0
+        cover = cover_materials(self.composition, oxidizing=oxidizing, cold=False, molten=self.molten,
+                                tidal_heating_io=0.0, liquid_water_gyr=self.liquid_water_gyr)
+        return tuple(cover.items())
 
     @property
     def area_m2(self) -> float:
@@ -257,7 +276,7 @@ def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, star
     cover = planet.cover(ledger["H2O"].surface)
     from .climate import WATER_TRIPLE_POINT_BAR, water_boiling_point_k
     liquid_possible = total >= WATER_TRIPLE_POINT_BAR
-    ground = eb.Ground(ocean_fraction=cover if liquid_possible else 0.0, water=cover > 0.001)
+    ground = eb.Ground(ocean_fraction=cover if liquid_possible else 0.0, land=planet.land(ledger), water=cover > 0.001)
     geometry = eb.geometry(locked=planet.locked, axial_tilt_deg=planet.axial_tilt_deg)
     diffusion = eb.diffusion_w_m2_k(locked=planet.locked, pressure_bar=total, partial_bar=pressures)
     co2_dominated = total > 0 and pressures["CO2"] / total >= 0.5 and cover <= 0.001  # sulfur dissolves in oceans
@@ -322,7 +341,7 @@ def earth_weathering_capacity() -> float:
     """Earth's land factor under its calibrated present climate, times its land share (0.29)."""
     if not _EARTH_CAPACITY:
         planet = Planet(M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, EARTH_OCEAN_COVER,
-                        1.0)
+                        1.0, EARTH_COMPOSITION, liquid_water_gyr=EARTH_LIQUID_WATER_GYR)
         ledger = {s: Reservoirs() for s in SPECIES}
         ledger["N2"] = Reservoirs(atmosphere=0.755 * 5.1e18)
         ledger["O2"] = Reservoirs(atmosphere=0.2314 * 5.1e18)
@@ -669,6 +688,9 @@ def evolve(
         run.ledger = _condense(run.ledger, here, balance)
         _trap_water(run, balance, edge)
         _track_liquid(run, balance, edge)
+        from .climate import ROCK_SOLIDUS_K
+        run.planet = replace(run.planet, molten=balance.mean_k >= ROCK_SOLIDUS_K, liquid_water_gyr=(
+            run.planet.liquid_water_gyr + years / 1e9 if run.liquid else run.planet.liquid_water_gyr))
         _maybe_oxygenate(run, oxygenic_life, edge)
         _oxygen(run, years, escaping)
         run.balance = balance
@@ -677,7 +699,8 @@ def evolve(
     assert final is not None  # at least one interval always runs
     return Volatiles(co2=run.ledger["CO2"], n2=run.ledger["N2"], o2=run.ledger["O2"], h2o=run.ledger["H2O"],
                      events=tuple(run.events), retains_atmosphere=retains_atmosphere,
-                     liquid_since_myr=run.liquid_since, climate_basis=final.basis), final, run.spin
+                     liquid_since_myr=run.liquid_since, liquid_water_gyr=run.planet.liquid_water_gyr,
+                     climate_basis=final.basis), final, run.spin
 
 
 def _steam(run: _Run, start_myr: float, end_myr: float, escaping: bool) -> None:

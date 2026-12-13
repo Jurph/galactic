@@ -127,7 +127,8 @@ class Surface:
     """Solid-surface character. None for gas and ice giants."""
 
     basin_fraction: float  # lowland area; oceans fill it when water is liquid
-    materials: dict[str, float]  # area fractions: silicate, hematite, metal, water_ice, sulfur, carbon, tholins
+    materials: dict[str, float]  # area fractions: rock types (reflectance.SURFACES), veneers, tholins
+    colours: dict[str, tuple[float, float, float]]  # sRGB of each material with a measured spectrum
     oxidizing: bool
     tidal_heating_io: float  # tidal heating relative to Io (moons only; 0 otherwise)
     resurfacing: float  # 0..1 volcanic/hydrologic/tidal renewal
@@ -266,6 +267,7 @@ class Volatiles:
     events: tuple[VolatileEvent, ...] = ()
     retains_atmosphere: bool = True
     liquid_since_myr: float | None = None  # surface liquid water continuously since then (after formation)
+    liquid_water_gyr: float = 0.0  # total time surface water has been liquid; it reworks the crust
     climate_basis: str = "grey"
 
     def species(self, name: str) -> Reservoirs:

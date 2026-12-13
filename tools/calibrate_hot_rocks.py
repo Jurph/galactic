@@ -18,7 +18,8 @@ temperature under the mixture of runs, with the paper's 1σ error. It also print
 three rocky planets with an atmosphere test (surface pressure, model vs measured).
 
 This is a harness, not a fit: it reports how well the current priors reproduce observations so that
-changes to them can be judged by data. Planets' ages are not in the table; histories run for 5 Gyr.
+changes to them can be judged by data. Planets' ages are not in the table; histories run for 5 Gyr, and their
+bulk composition (which sets surface veneers) is Earth's.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import argparse
 import csv
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -98,7 +100,8 @@ def main() -> None:
             water = SeededRandom(run, row["planet"] + "/water").uniform(0, 1)
             planet = volatiles.Planet(mass, radius, density, float(row["host_teff_k"]), lum,
                                       math.sqrt(lum / insolation), 0.0, 0.0, True, AGE_YEARS, water,
-                                      float(row["host_mass_msun"]))
+                                      float(row["host_mass_msun"]),
+                                      replace(volatiles.EARTH_COMPOSITION, water_coverage=water))
             t_day, pressure, _ = history(planet, run, row["planet"])
             t_max_model = (2 / 3 * volatiles.flux_w_m2(planet, AGE_YEARS) / SIGMA) ** 0.25
             predictions.append(t_max_paper * t_day / t_max_model)
@@ -115,7 +118,8 @@ def main() -> None:
     print(f"{'Solar System':14} {'P_meas (bar)':>12} {'P_model 16–50–84% (bar)':>26}")
     for name, (mass, radius, distance, ecc, measured, water, tilt) in SOLAR_ROCKY.items():
         density = mass / (4 / 3 * math.pi * (radius * 1000) ** 3)
-        planet = volatiles.Planet(mass, radius, density, 5772.0, 1.0, distance, ecc, tilt, False, 4.57e9, water, 1.0)
+        planet = volatiles.Planet(mass, radius, density, 5772.0, 1.0, distance, ecc, tilt, False, 4.57e9, water, 1.0,
+                                  replace(volatiles.EARTH_COMPOSITION, water_coverage=water))
         pressures = sorted(history(planet, run, name)[1] for run in range(args.runs))
         low, mid, high = (pressures[int(q * (len(pressures) - 1))] for q in (0.16, 0.5, 0.84))
         print(f"{name:14} {measured:12.3g} {low:8.3g} {mid:8.3g} {high:8.3g}")

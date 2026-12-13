@@ -1,15 +1,19 @@
 """Contracts for the volatile history, the energy balance and the radiation tables."""
 
 import math
+from dataclasses import replace
 
 from galactic import energy_balance as eb
 from galactic import radiation, stellar_history, volatiles
+from galactic.surface import cover_materials
 from galactic.bombardment import Impact
 from galactic.procgen import SeededRandom
 from galactic.volatiles import Reservoirs
 
-EARTH = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, 0.71, 1.0)
-VENUS = volatiles.Planet(4.867e24, 6051.8, 5243.0, 5772.0, 1.0, 0.723, 0.0068, 177.4, False, 4.57e9, 0.5, 1.0)
+EARTH = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 5772.0, 1.0, 1.0, 0.0167, 23.44, False, 4.57e9, 0.71, 1.0,
+                         volatiles.EARTH_COMPOSITION)
+VENUS = volatiles.Planet(4.867e24, 6051.8, 5243.0, 5772.0, 1.0, 0.723, 0.0068, 177.4, False, 4.57e9, 0.5, 1.0,
+                         replace(volatiles.EARTH_COMPOSITION, water_coverage=0.5))
 SPECIES = ("CO2", "N2", "O2", "H2O")
 
 
@@ -27,14 +31,19 @@ def giant_impact(time_myr: float, momentum_ratio: float) -> Impact:
     return Impact(time_myr, mass, 0.0, "native", "R", 0.5 * mass * speed**2 / EARTH.mass_kg)
 
 
+EARTH_LAND = tuple(cover_materials(volatiles.EARTH_COMPOSITION, oxidizing=True, cold=False, molten=False,
+                                   tidal_heating_io=0.0, liquid_water_gyr=volatiles.EARTH_LIQUID_WATER_GYR).items())
+
+
 def pressures(record) -> dict[str, float]:
     return volatiles.partial_pressures_bar({s: record.species(s) for s in SPECIES}, EARTH)
 
 
 def test_present_earth_reproduces_its_calibration():
-    """Cloud cover and longwave cloud forcing were fitted to 288 K and Bond albedo 0.306."""
+    """Cloud cover and longwave cloud forcing were fitted to 288 K and Bond albedo 0.306, with Earth's land
+    built by the same rules as any planet's (its composition and 4.4 Gyr of liquid water)."""
     column = radiation.column(5772.0, n2_bar=0.99, o2_bar=0.0, co2_bar=2.8e-4, gravity_m_s2=9.81)
-    balance = eb.solve(column, flux_w_m2=1361.0, star_temperature_k=5772.0, ground=eb.Ground(0.71),
+    balance = eb.solve(column, flux_w_m2=1361.0, star_temperature_k=5772.0, ground=eb.Ground(0.71, land=EARTH_LAND),
                        geometry_=eb.geometry(locked=False, axial_tilt_deg=23.44),
                        diffusion=eb.diffusion_w_m2_k(locked=False, pressure_bar=1.0,
                                                      partial_bar={"N2": 0.78, "O2": 0.21, "CO2": 2.8e-4}),
@@ -47,7 +56,7 @@ def test_present_earth_reproduces_its_calibration():
 def test_a_snowball_stays_frozen_where_a_thawed_planet_stays_thawed():
     """Same air, same sunlight: the state depends on where the climate starts (ice-albedo hysteresis)."""
     column = radiation.column(5772.0, n2_bar=1.0, o2_bar=0.0, co2_bar=2.8e-4, gravity_m_s2=9.81)
-    kwargs = dict(flux_w_m2=1361.0, star_temperature_k=5772.0, ground=eb.Ground(0.71),
+    kwargs = dict(flux_w_m2=1361.0, star_temperature_k=5772.0, ground=eb.Ground(0.71, land=EARTH_LAND),
                   geometry_=eb.geometry(locked=False, axial_tilt_deg=23.44), diffusion=0.58)
     warm = eb.solve(column, start_k=290.0, **kwargs)
     cold = eb.solve(column, start_k=230.0, **kwargs)
@@ -155,7 +164,7 @@ def test_a_young_m_dwarf_strips_a_habitable_zone_planet_and_leaves_oxygen():
     log_l, teff = stellar_history.track_state(0.15, 5e9)
     luminosity = 10**log_l
     planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, teff, luminosity, math.sqrt(luminosity / 0.7), 0.0,
-                              0.0, True, 5e9, 0.71, 0.15)
+                              0.0, True, 5e9, 0.71, 0.15, volatiles.EARTH_COMPOSITION)
     assert volatiles.in_runaway(planet, 1e7) and not volatiles.in_runaway(planet, 5e9)
     record, _, _ = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True)
     assert record.events[0].kind == "runaway"
@@ -173,7 +182,7 @@ def test_a_locked_planet_freezes_its_water_onto_the_night_side():
     under geothermal heat (Menou 2013), hold much of the water; a spinning twin has no such trap."""
     def run(locked: bool):
         planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 3300.0, 0.01, math.sqrt(0.01 / 0.25), 0.0, 0.0,
-                                  locked, 5e9, 0.71, 0.3)
+                                  locked, 5e9, 0.71, 0.3, volatiles.EARTH_COMPOSITION)
         record, _, _ = volatiles.evolve(SeededRandom(3, "test"), planet, retains_atmosphere=True, ledger=earth_ledger())
         return record
 
