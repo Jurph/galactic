@@ -500,3 +500,28 @@ otherwise title and venue.
   Planetary Atmospheres: A Unified Description of Existing Methods and a New Improvement. *J. Atmos. Sci.*
   37, 630–643. [DOI](https://doi.org/10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2). Used in:
   `radiation.py` (Eddington reflectance of a conservatively scattering layer).
+
+## Surfaces
+
+- **[169] Hu, R., Ehlmann, B. L. & Seager, S. (2012).** Theoretical Spectra of Terrestrial Exoplanet
+  Surfaces. *ApJ* 752, 7. [DOI](https://doi.org/10.1088/0004-637X/752/1/7). Used in: `reflectance.py` (the
+  eight surface types and their mineral mixing ratios, Table 2; intimate mixing by single-scattering albedo,
+  §III).
+- **[170] Kokaly, R. F., Clark, R. N., Swayze, G. A., et al. (2017).** USGS Spectral Library Version 7 Data.
+  U.S. Geological Survey data release. [DOI](https://doi.org/10.5066/F7RR1WDJ); Data Series 1035,
+  [DOI](https://doi.org/10.3133/ds1035). Used in: `spectra/usgs-splib07a.csv`, `tools/convert_usgs_spectra.py`
+  (mineral and rock reflectance spectra).
+- **[171] Hapke, B. (1981).** Bidirectional reflectance spectroscopy: 1. Theory. *JGR* 86, 3039–3054.
+  [DOI](https://doi.org/10.1029/JB086iB04p03039). Used in: `reflectance.py` (diffusive reflectance and
+  single-scattering albedo of isotropic scatterers).
+- **[172] Mustard, J. F. & Pieters, C. M. (1989).** Photometric phase functions of common geologic minerals
+  and applications to quantitative analysis of mineral mixture reflectance spectra. *JGR* 94, 13619–13634.
+  [DOI](https://doi.org/10.1029/JB094iB10p13619). Used in: `reflectance.py` (mixing by single-scattering
+  albedo, via Hu et al. 2012).
+- **[173] Wyman, C., Sloan, P.-P. & Shirley, P. (2013).** Simple Analytic Approximations to the CIE XYZ Color
+  Matching Functions. *Journal of Computer Graphics Techniques* 2(2), 1–11.
+  [URL](https://jcgt.org/published/0002/02/01/). Used in: `reflectance.py` (CIE 1931 2° observer, multi-lobe
+  fit, eq. 4 and Table 1).
+- **[174] IEC 61966-2-1:1999.** Multimedia systems and equipment — Colour measurement and management —
+  Part 2-1: Default RGB colour space — sRGB. Used in: `reflectance.py` (XYZ to sRGB matrix and transfer
+  function).

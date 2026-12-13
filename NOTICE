@@ -21,6 +21,10 @@ licence; they remain the authors' work and are acknowledged here. src/galactic/c
 rocky-thermal-emission.csv compiles measured dayside temperatures from the published papers cited on
 each row.
 
+src/galactic/spectra/usgs-splib07a.csv resamples records of the USGS Spectral Library Version 7 (Kokaly et al.
+2017, U.S. Geological Survey data release, doi:10.5066/F7RR1WDJ), a U.S. Government work with no restriction
+stated on the release; its record names are listed in the file and in tools/convert_usgs_spectra.py.
+
 data/real-stars.csv, data/real-planets.csv and data/real-star-ages.csv are compiled from public
 astronomical data and the published literature (each age row cites its paper), which remain under their
 providers' terms and are acknowledged here:
