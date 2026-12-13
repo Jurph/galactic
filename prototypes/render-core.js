@@ -293,7 +293,7 @@ function interpret(b, K, hours, cloudHours = hours) {
   U.uIceLine = cl.ice_cover_fraction > 0 && cl.ice_line_k != null ? cl.ice_line_k : 0;
   U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.ocean_fraction > 0 ? 1 : 0;
   U.uHasWater = b.composition.water_coverage > 0.01 ? 1 : 0;
-  U.uSnowLand = U.uIceLine > 0 ? 1 : 0;
+  U.uIceCover = cl.ice_cover_fraction;
   U.uCo2Frost = cl.co2_frost_point_k || 0;
   // Seasonal CO2 frost lies in the winter hemisphere: +0.5 at northern summer solstice, -0.5 at southern.
   const obliquity = Math.min(b.spin.axial_tilt_deg, 180 - b.spin.axial_tilt_deg);
@@ -387,7 +387,7 @@ uniform vec3 cB0, cB1, cB2, cB3, cGasEmit, cChromo; uniform float uBands, uBandW
 uniform float uBeltLat, uBeltWidth, uBeltStrength; uniform int uVortexN;
 uniform vec4 uVortexGeo[4], uVortexFx[4];
 uniform vec4 uProfile[10], uProfileCold[10]; uniform int uProfileN, uProfileAxis; uniform float uProfileSpan;
-uniform float uSea, uLapse, uFreeze, uIceLine, uBoil, uLiquid, uHasWater, uCo2Frost, uSeason, uSnowLand, uLavaK, uLavaGlow;
+uniform float uSea, uLapse, uFreeze, uIceLine, uBoil, uLiquid, uHasWater, uCo2Frost, uSeason, uIceCover, uLavaK, uLavaGlow;
 uniform vec3 cHigh, cLow, cBasin, cDeep, cShallow, cIce, cSnow, cCo2, cVeg, cDesert, cLava, cMare;
 uniform vec4 uBasin[8], uBasinInfo[8]; uniform int uBasinN; uniform float uBasinDepth;
 uniform float uVeg, uRelief, uCrater, uCraterFreq, uLineae, uShell, uInk, uSpec, uShine;
@@ -533,17 +533,28 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
   float angle = profileAngle(d, nW) + 14.0 * fbm(d * 2.5, uSeed ^ 0x7F4A7C15u, 4, 0.0);
   float T = profileAt(uProfile, angle) - uLapse * max(e - uSea, 0.0) * 200.0; s.T = T;
   float Tcold = profileAt(uProfileCold, angle);
-  // Seasonal frost only on the winter side; both hemispheres share it near equinox.
-  float winter = uProfileAxis == 0 ? smoothstep(0.25, 0.75, clamp(0.5 - sign(d.y) * uSeason, 0.0, 1.0)) : 1.0;
+  // Annual cold supports frost in either hemisphere; the seasonal contribution fades through the equator.
+  float winter = uProfileAxis == 0
+    ? smoothstep(0.25, 0.75, 0.5 - (2.0 * smoothstep(-0.25, 0.25, d.y) - 1.0) * uSeason)
+    : 1.0;
+  float frost = 0.0;
+  if (uCo2Frost > 0.0){
+    float perennial = 1.0 - smoothstep(uCo2Frost - 3.0, uCo2Frost + 3.0, T);
+    float seasonal = 1.0 - smoothstep(uCo2Frost - 3.0, uCo2Frost + 3.0, Tcold);
+    frost = max(perennial, winter * seasonal);
+  }
+  // A flat temperature profile can equal its ice line after export rounding. Honor global coverage.
+  float snow = uIceCover >= 1.0 ? 1.0
+    : (uIceLine > 0.0 ? 1.0 - smoothstep(uIceLine - 4.0, uIceLine + 4.0, T) : 0.0);
   float lava = smoothstep(uLavaK - 150.0, uLavaK + 100.0, T);
   float coast = abs(e - uSea) * 40.0;
   s.edge = coast;
   if (e < uSea){
     float depth = smoothstep(uSea - 0.15, uSea, e);
-    if (uIceLine > 0.0 && T < uIceLine) s.col = mix(cIce, cSnow, 0.5);
-    else if (uHasWater > 0.5 && uLiquid > 0.5 && T < uBoil){ s.col = mix(cDeep, cShallow, depth); s.ocean = 1.0; }
+    if (uHasWater > 0.5 && uLiquid > 0.5 && T < uBoil){ s.col = mix(cDeep, cShallow, depth); s.ocean = 1.0 - snow; }
     else s.col = cBasin * (0.85 + 0.3 * depth);
-    if (uCo2Frost > 0.0 && Tcold < uCo2Frost) s.col = mix(s.col, cCo2, 0.85 * winter);
+    s.col = mix(s.col, mix(cIce, cSnow, 0.5), snow);
+    s.col = mix(s.col, cCo2, 0.85 * frost);
     s.col = mix(s.col, cLava, lava); s.emit = lava; s.ocean *= 1.0 - lava;
     return s;
   }
@@ -560,8 +571,6 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
     float l = clamp(1.0 - abs(fbm(d * uFreq * 3.0, uSeed ^ 0x3C6EF372u, 4, 0.0)) * 14.0, 0.0, 1.0);
     land = mix(land, land * 0.5, uLineae * l);
   }
-  float snow = uSnowLand > 0.5 ? smoothstep(uIceLine + 4.0, uIceLine - 4.0, T) : 0.0;
-  float frost = uCo2Frost > 0.0 ? winter * smoothstep(uCo2Frost + 3.0, uCo2Frost - 3.0, Tcold) : 0.0;
   if (max(snow, frost) > 0.5) s.cls = 3;
   land = mix(land, cSnow, snow);
   land = mix(land, cCo2, frost);
@@ -569,7 +578,7 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
   land = mix(land, cLava, lava * crack);
   s.emit = lava * crack;
   s.col = land;
-  if (uSnowLand > 0.5) s.edge = min(s.edge, abs(T - uIceLine) / 6.0);
+  if (uIceLine > 0.0 && uIceCover < 1.0) s.edge = min(s.edge, abs(T - uIceLine) / 6.0);
   return s;
 }
 // Basin floors hold what the model filled them with: seas (frozen where it's cold), ice, mare basalt, or
@@ -971,7 +980,7 @@ const ZERO_BODY = {
   cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], cChromo: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
   uBeltLat: 0, uBeltWidth: 0.1, uBeltStrength: 0, uVortexGeo: new Float32Array(16), uVortexFx: new Float32Array(16), uVortexN: 0,
   uProfile: new Float32Array(40), uProfileCold: new Float32Array(40), uProfileN: 2, uProfileAxis: 0, uProfileSpan: 90,
-  uSea: 0, uLapse: 0, uFreeze: 273.15, uIceLine: 0, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSeason: 0, uSnowLand: 0, uLavaK: 1e9, uLavaGlow: 0,
+  uSea: 0, uLapse: 0, uFreeze: 273.15, uIceLine: 0, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSeason: 0, uIceCover: 0, uLavaK: 1e9, uLavaGlow: 0,
   cHigh: [0, 0, 0], cLow: [0, 0, 0], cBasin: [0, 0, 0], cDeep: [0, 0, 0], cShallow: [0, 0, 0], cIce: [0, 0, 0], cSnow: [0, 0, 0], cCo2: [0, 0, 0], cVeg: [0, 0, 0], cDesert: [0, 0, 0], cLava: [0, 0, 0], cMare: [0, 0, 0],
   uBasin: new Float32Array(32), uBasinInfo: new Float32Array(32), uBasinN: 0, uBasinDepth: 0,
   uVeg: 0, uRelief: 0, uCrater: 0, uCraterFreq: 1, uLineae: 0, uSpec: 0, uShine: 8,

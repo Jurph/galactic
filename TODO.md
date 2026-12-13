@@ -30,6 +30,14 @@ Source research for the two below, with verified DOIs and quotes, is in `docs/re
   metallicity dependence for cold giants, and remnant survivors (Robert et al. bounds transiting systems
   around polluted white dwarfs, not all survivors).
 
+## Planet history in the browser
+
+- **Planet history blurb.** Prototype a short, chronological summary from dated model events and
+  climate history: formation, major impacts and captures, stellar evolution, and when oceans froze
+  or thawed. Group repetitive encounters and distinguish generated history from catalog facts.
+  Try an aging time-lapse only after deciding which intermediate climate and surface states the
+  generator can record; don't animate transitions the model never calculated.
+
 ## Planetary dynamics
 
 - **Check dynamical stability of generated eccentric systems** (GENERATION §4.8). Distinguish

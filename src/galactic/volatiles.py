@@ -510,14 +510,29 @@ def _condense(ledger: dict[str, Reservoirs], planet: Planet, balance: eb.Balance
     saturation = 1.01325 * math.exp(CO2_LATENT_OVER_R_K * (1 / CO2_SUBLIMATION_K_AT_1ATM - 1 / coldest))
     co2 = ledger["CO2"]
     pressure = partial_pressures_bar(ledger, planet)["CO2"]
+    if math.isclose(pressure, saturation, rel_tol=1e-4, abs_tol=1e-10):
+        return ledger
     if pressure > saturation:
         keep = bar_to_kg(saturation, "CO2", planet, ledger)
         return {**ledger, "CO2": replace(co2, atmosphere=keep, cold_trap=co2.cold_trap + co2.atmosphere - keep)}
     if co2.cold_trap > 0:
-        room = bar_to_kg(saturation, "CO2", planet, ledger) - co2.atmosphere
-        moved = min(co2.cold_trap, max(0.0, room))
-        return {**ledger, "CO2": replace(co2, atmosphere=co2.atmosphere + moved, cold_trap=co2.cold_trap - moved)}
+        moved = min(co2.cold_trap, max(0.0, bar_to_kg(saturation, "CO2", planet, ledger) - co2.atmosphere))
+        if moved > 0:
+            return {**ledger, "CO2": replace(co2, atmosphere=co2.atmosphere + moved, cold_trap=co2.cold_trap - moved)}
     return ledger
+
+
+def _equilibrate_co2(
+    ledger: dict[str, Reservoirs], planet: Planet, flux: float, balance: eb.Balance,
+) -> tuple[dict[str, Reservoirs], eb.Balance]:
+    """Follow the current climate branch as CO2 moves between air and frost."""
+    for _ in range(12):  # bound work at branch transitions; every returned balance matches its ledger
+        exchanged = _condense(ledger, planet, balance)
+        if exchanged is ledger:
+            break
+        ledger = exchanged
+        balance = climate_now(planet, ledger, flux, balance.temperatures_k)
+    return ledger, balance
 
 
 def _night_side_capacity_kg(planet: Planet, balance: eb.Balance, liquid_kg: float) -> float:
@@ -714,14 +729,22 @@ def evolve(
         if threshold and not any(e.kind == "limit_cycle" for e in run.events):
             run.events.append(VolatileEvent(edge, "limit_cycle", "CO2 builds until the ice melts, then weathering "
                                             "draws it down and the planet refreezes (carbonate–silicate limit cycle)"))
-        run.ledger = _condense(run.ledger, here, balance)
+        run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
+        water_cover = here.cover(run.ledger["H2O"].surface)
         _trap_water(run, balance, edge)
+        if here.cover(run.ledger["H2O"].surface) != water_cover:
+            balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
+            run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
         _track_liquid(run, balance, edge)
         from .climate import ROCK_SOLIDUS_K
         run.planet = replace(run.planet, molten=balance.mean_k >= ROCK_SOLIDUS_K, liquid_water_gyr=(
             run.planet.liquid_water_gyr + years / 1e9 if run.liquid else run.planet.liquid_water_gyr))
         _maybe_oxygenate(run, oxygenic_life, edge)
+        oxygen = run.ledger["O2"].atmosphere
         _oxygen(run, years, escaping)
+        if run.ledger["O2"].atmosphere != oxygen:
+            balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
+            run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
         run.balance = balance
         previous = edge
     final = run.balance

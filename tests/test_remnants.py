@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from galactic import volatiles
+from galactic.find import star_by_code
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import engulfment_au, generate_system_around, generate_system_for
 from galactic.model import Composition
@@ -71,3 +72,12 @@ def test_white_dwarf_history_uses_progenitor_flux_then_freezes():
     assert volatiles.flux_w_m2(planet, age) < 0.1
     _, balance, _ = volatiles.evolve(SeededRandom(1, "wd"), planet, retains_atmosphere=True)
     assert balance.mean_k < 200
+
+
+def test_white_dwarf_exports_temperature_after_co2_freezes_out():
+    system = generate_system_for(star_by_code("GX 794+20-5-17"))
+    planet = next(p for p in system.planets if p.name.endswith(" b"))
+    assert planet.volatiles.co2.cold_trap > 1e21
+    assert dict(planet.atmosphere.gases).get("CO2", 0.0) < 1e-6
+    assert planet.climate.surface_temperature_k < 65  # not the 137 K of the pre-condensation atmosphere
+    assert planet.climate.ocean_fraction == 0
