@@ -111,6 +111,15 @@
     <fieldset><legend>Gravity</legend><label><input id="finderGravity" type="checkbox" checked> Within <input id="finderTolerance" type="number" value="15" min="0" step="1">% of <input id="finderGravityValue" type="number" value="1.00" step="0.01"> g</label></fieldset>
     <fieldset><legend>Atmosphere</legend><div class="inline" id="atmosphereFilters"></div></fieldset>
     <fieldset><legend>Water</legend><div class="inline" id="waterFilters"></div></fieldset>
+    <fieldset><legend>Has rings</legend><div class="inline">
+      <label><input type="radio" name="finderRings" value=""> Any</label>
+      <label><input type="radio" name="finderRings" value="yes"> Yes</label>
+      <label><input type="radio" name="finderRings" value="no"> No</label>
+    </div></fieldset>
+    <fieldset><legend>Mean temperature (°C)</legend>
+      <div class="range"><label for="minTemp">Minimum</label><input id="minTemp" type="number" min="-273.15" step="any" placeholder="any"></div>
+      <div class="range"><label for="maxTemp">Maximum</label><input id="maxTemp" type="number" min="-273.15" step="any" placeholder="any"></div>
+    </fieldset>
   </section>
   <div id="resultInfo" role="status" aria-live="polite"></div>
   <ul id="results" aria-label="Matching systems"></ul>
@@ -143,7 +152,8 @@ const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
 let library = [], current = null, currentSystem = null, bodies = [], selected = 0, cards = [], tileQueue = [];
-let mode = 'systems', finderSerial = 0, finder = { gravity: true, value: 1, tolerance: 15, atmosphere: '', water: '' };
+let mode = 'systems', finderSerial = 0;
+const finder = { gravity: true, value: 1, tolerance: 15, atmosphere: '', water: '', rings: '', minTemp: '', maxTemp: '' };
 let selectionSerial = 0, simHours = 0, lastFrame = performance.now();
 let gifSize = 0, gifJob = null;
 $('gifSize').innerHTML = GIF_EXPORT_SIZES.map((size, index) => `<option value="${index}">${size.label}</option>`).join('');
@@ -250,37 +260,59 @@ function renderFinder() {
   if (finder.gravity) { params.set('gravity_g', finder.value); params.set('tolerance', finder.tolerance / 100); }
   if (finder.atmosphere) params.set('atmosphere', finder.atmosphere);
   if (finder.water) params.set('water', finder.water);
+  if (finder.rings) params.set('rings', finder.rings);
+  if (finder.minTemp !== '') params.set('min_temp_c', finder.minTemp);
+  if (finder.maxTemp !== '') params.set('max_temp_c', finder.maxTemp);
   const serial = ++finderSerial;
+  const currentRequest = () => mode === 'finder' && serial === finderSerial;
+  const fail = message => {
+    if (!currentRequest()) return;
+    $('results').replaceChildren();
+    $('resultInfo').textContent = message;
+  };
+  saveFilters();
+  const low = limit(finder.minTemp), high = limit(finder.maxTemp);
+  if ([low, high].some(v => v != null && (!Number.isFinite(v) || v < -273.15))) {
+    fail('Temperature bounds must be finite and at least −273.15 °C');
+    return;
+  }
+  if (low != null && high != null && low > high) {
+    fail('Minimum temperature cannot exceed maximum temperature');
+    return;
+  }
   const done = rows => {
-    if (serial !== finderSerial) return;
+    if (!currentRequest()) return;
     const list = $('results'); list.replaceChildren();
     $('resultInfo').textContent = `${rows.total} matching bodies${rows.total > RESULT_LIMIT ? ` · showing the nearest ${RESULT_LIMIT}` : ''}`;
     rows.bodies.slice(0, RESULT_LIMIT).forEach(b => {
       const item = document.createElement('li'), button = document.createElement('button');
       const water = b.ocean_fraction > .01 ? (b.ice_fraction > .01 ? 'liquid water + ice' : 'liquid water') : b.ice_fraction > .01 ? 'ice' : 'dry';
       const where = b.distance_pc != null ? ` · ${b.distance_pc.toFixed(1)} pc` : '';
-      button.innerHTML = `${briefEscape(b.display_name || b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${where}`)}</span>`;
+      const rings = b.has_rings ? ' · rings' : '';
+      button.innerHTML = `${briefEscape(b.display_name || b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${rings}${where}`)}</span>`;
       const entry = library.find(s => key(s) === b.system_code || s.name === b.system_name) || { code: b.system_code, name: b.system_name, source: 'generated' };
       button.onclick = () => openSystem(entry, b.name);
       item.appendChild(button); list.appendChild(item);
     });
   };
-  if (isHttp) fetch('/api/bodies?' + params).then(r => r.json().then(x => { if (!r.ok) throw Error(x.error); return x; })).then(done).catch(e => $('err').textContent = e.message);
+  if (isHttp) fetch('/api/bodies?' + params).then(r => r.json().then(x => { if (!r.ok) throw Error(x.error); return x; })).then(done).catch(e => fail(e.message));
   else {
     const out = [];
+    const minK = low == null ? -Infinity : low + 273.15, maxK = high == null ? Infinity : high + 273.15;
     allBodies.forEach(b => {
       if ((b.kind !== 'planet' && b.kind !== 'moon') || b.belt) return;
       const g = b.surface_gravity_m_s2 / 9.80665, liquid = b.climate.ocean_fraction > .01, ice = b.climate.ice_cover_fraction > .01;
       if (finder.gravity && Math.abs(g / finder.value - 1) > finder.tolerance / 100) return;
       if (finder.atmosphere && b.atmosphere.kind !== finder.atmosphere) return;
       if ((finder.water === 'none' && (liquid || ice)) || (finder.water === 'liquid' && !liquid) || (finder.water === 'ice' && !ice) || (finder.water === 'liquid_ice' && !(liquid && ice))) return;
+      const temperature = b.climate.surface_temperature_k, hasRings = !!b.rings;
+      if (temperature < minK || temperature > maxK || (finder.rings && hasRings !== (finder.rings === 'yes'))) return;
       out.push({ system_code: b.system, system_name: b.system, name: b.name, kind: b.kind, type_code: b.type_code, gravity_g: g,
-        temperature_k: b.climate.surface_temperature_k, atmosphere: b.atmosphere.kind, ocean_fraction: b.climate.ocean_fraction,
-        ice_fraction: b.climate.ice_cover_fraction, distance_pc: b.system === 'Sol System' ? 0 : null });
+        temperature_k: temperature, atmosphere: b.atmosphere.kind, ocean_fraction: b.climate.ocean_fraction,
+        ice_fraction: b.climate.ice_cover_fraction, has_rings: hasRings, distance_pc: b.system === 'Sol System' ? 0 : null });
     });
     done({ total: out.length, bodies: out });
   }
-  saveFilters();
 }
 function renderResults() {
   if (mode === 'finder') return renderFinder();
@@ -305,6 +337,8 @@ function syncControls() {
   $('finderGravity').checked = finder.gravity; $('finderGravityValue').value = finder.value; $('finderTolerance').value = finder.tolerance;
   document.querySelectorAll('[name=finderAtmosphere]').forEach(x => x.checked = x.value === finder.atmosphere);
   document.querySelectorAll('[name=finderWater]').forEach(x => x.checked = x.value === finder.water);
+  document.querySelectorAll('[name=finderRings]').forEach(x => x.checked = x.value === finder.rings);
+  for (const id of ['minTemp', 'maxTemp']) $(id).value = finder[id];
 }
 function bindFilters() {
   $('classFilters').replaceChildren(...STAR_CLASSES.map(c => {
@@ -330,6 +364,8 @@ function bindFilters() {
   $('finderTolerance').oninput = () => { finder.tolerance = +$('finderTolerance').value; renderResults(); };
   document.querySelectorAll('[name=finderAtmosphere]').forEach(x => x.onchange = () => { finder.atmosphere = x.value; renderResults(); });
   document.querySelectorAll('[name=finderWater]').forEach(x => x.onchange = () => { finder.water = x.value; renderResults(); });
+  document.querySelectorAll('[name=finderRings]').forEach(x => x.onchange = () => { finder.rings = x.value; renderResults(); });
+  for (const id of ['minTemp', 'maxTemp']) $(id).oninput = () => { finder[id] = $(id).value; renderResults(); };
   $('systemsTab').onclick = () => { mode = 'systems'; $('systemFilters').hidden = false; $('finderFilters').hidden = true; $('systemsTab').setAttribute('aria-selected', 'true'); $('finderTab').setAttribute('aria-selected', 'false'); renderResults(); };
   $('finderTab').onclick = () => { mode = 'finder'; $('systemFilters').hidden = true; $('finderFilters').hidden = false; $('systemsTab').setAttribute('aria-selected', 'false'); $('finderTab').setAttribute('aria-selected', 'true'); renderResults(); };
   $('clearFilters').onclick = () => { Object.assign(filters, { ...defaultFilters(), sort: filters.sort }); syncControls(); renderResults(); };

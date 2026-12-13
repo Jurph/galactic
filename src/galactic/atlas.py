@@ -113,9 +113,10 @@ CREATE TABLE IF NOT EXISTS bodies (
     system_code TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, parent TEXT,
     type_code TEXT NOT NULL, atmosphere TEXT NOT NULL, gravity_g REAL NOT NULL,
     temperature_k REAL NOT NULL, ocean_fraction REAL NOT NULL, ice_fraction REAL NOT NULL,
-    biosphere INTEGER NOT NULL, PRIMARY KEY (system_code, name));
+    biosphere INTEGER NOT NULL, has_rings INTEGER NOT NULL, PRIMARY KEY (system_code, name));
 CREATE INDEX IF NOT EXISTS bodies_gravity ON bodies(gravity_g);
 CREATE INDEX IF NOT EXISTS bodies_atmosphere ON bodies(atmosphere);
+CREATE INDEX IF NOT EXISTS bodies_temperature ON bodies(temperature_k);
 CREATE INDEX IF NOT EXISTS bodies_water ON bodies(ocean_fraction, ice_fraction);
 -- Given names (galactic.names). Never written by generation or rebuilds; rows outlive model changes.
 CREATE TABLE IF NOT EXISTS names (
@@ -123,6 +124,10 @@ CREATE TABLE IF NOT EXISTS names (
     source TEXT NOT NULL CHECK (source IN ('user', 'procedural')), updated_at TEXT NOT NULL,
     PRIMARY KEY (system_code, body));
 """
+
+INSERT_BODIES = """INSERT INTO bodies
+    (system_code, name, kind, parent, type_code, atmosphere, gravity_g, temperature_k,
+     ocean_fraction, ice_fraction, biosphere, has_rings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"""
 
 
 def _compact(value):
@@ -181,6 +186,7 @@ def body_rows(system: dict, system_code: str | None = None) -> list[tuple]:
                 climate.get("surface_temperature_k", body.get("equilibrium_temperature_k", 0.0)),
                 climate.get("ocean_fraction", 0.0), climate.get("ice_cover_fraction", 0.0),
                 int(bool(surface.get("biosphere", False))),
+                int(body.get("rings") is not None),
             ))
     return rows
 
@@ -229,6 +235,13 @@ class Atlas:
         ):
             if name not in columns:
                 self.db.execute(f"ALTER TABLE systems ADD COLUMN {name} {definition}")
+        if not any(row[1] == "has_rings" for row in self.db.execute("PRAGMA table_info(bodies)")):
+            # Extend the finder index from saved models, without rerunning generation.
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                if not any(row[1] == "has_rings" for row in self.db.execute("PRAGMA table_info(bodies)")):
+                    self.db.execute("ALTER TABLE bodies ADD COLUMN has_rings INTEGER NOT NULL DEFAULT 0")
+                    self.reindex_bodies()
         stored = self.db.execute("SELECT value FROM meta WHERE key='model_version'").fetchone()
         if stored and stored[0] != MODEL_VERSION:
             self.db.execute("UPDATE systems SET model_version=NULL")
@@ -245,7 +258,7 @@ class Atlas:
         total = 0
         for code, payload in self.db.execute("SELECT code, model FROM systems WHERE model IS NOT NULL"):
             rows = body_rows(decode_model(payload), code)
-            self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+            self.db.executemany(INSERT_BODIES, rows)
             total += len(rows)
         self.db.commit()
         return total
@@ -354,7 +367,7 @@ class Atlas:
                 age_years,model_version,replaced_by)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)""", prepared.row)
         self.db.execute("DELETE FROM bodies WHERE system_code = ?", (prepared.code,))
-        self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", prepared.body_rows)
+        self.db.executemany(INSERT_BODIES, prepared.body_rows)
 
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM systems").fetchone()[0]
