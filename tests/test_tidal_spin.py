@@ -10,6 +10,7 @@ from galactic.history import MoonPlan, SatellitePlan
 from galactic.model import Atmosphere, Event, Orbit, Spin
 from galactic.orbits import AU_KM, G, TidalSpinBudget
 from galactic.procgen import SeededRandom
+from galactic.stars import main_sequence_star
 
 
 @pytest.fixture(scope="module")
@@ -168,14 +169,15 @@ def test_recent_capture_does_not_inherit_the_systems_tidal_age(sol, monkeypatch)
     assert early.spin.rotation_period_hours == early.orbit.period_days * 24
 
 
-def test_late_impact_can_break_synchronism(sol, monkeypatch):
+def test_late_impact_can_break_synchronism(monkeypatch):
+    sun = main_sequence_star("Sol", 1.0)
     monkeypatch.setattr(generate, "generate_spin", lambda *a, **kw: Spin(24, 0, 0, "none"))
     monkeypatch.setattr(generate, "rayleigh", lambda *args: 0.0)
 
     def planet(impact_myr):
         impact = Event("giant_impact", impact_myr, "native", 2e23, "R", "")
         monkeypatch.setattr(generate, "roll_events", lambda *a, **kw: (impact,))
-        return generate_planet(SeededRandom(7), sol.star, 0.1, "World", age_years=5e9,
+        return generate_planet(SeededRandom(7), sun, 0.1, "World", age_years=5e9,
                                planet_type="TE", with_moons=False)
 
     assert planet(100).spin.tidal_lock == "star"
@@ -200,8 +202,8 @@ def test_impacts_change_spin_magnitude_in_both_directions_and_cannot_exceed_brea
     assert strike(1, 0.3 * mass).rotation_period_hours == pytest.approx(breakup_hours)
 
 
-def test_young_planet_history_does_not_apply_future_impacts(sol, monkeypatch):
+def test_young_planet_history_does_not_apply_future_impacts(monkeypatch):
     monkeypatch.setattr(history, "poisson", lambda *args: 1)
-    body = generate_planet(SeededRandom(7), sol.star, 0.1, "Young", age_years=1e5,
+    body = generate_planet(SeededRandom(7), main_sequence_star("Sol", 1.0), 0.1, "Young", age_years=1e5,
                            planet_type="TE", with_moons=False)
     assert all(event.time_myr <= 0.1 for event in body.history)

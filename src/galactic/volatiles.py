@@ -610,10 +610,10 @@ def _impact(ledger: dict[str, Reservoirs], planet: Planet, impact: Impact, giant
         r = out[s]
         gone = r.atmosphere * lost_fraction
         add = delivered.get(s, 0.0)
-        out[s] = replace(r, atmosphere=r.atmosphere - gone + add, space=r.space + gone, delivered=r.delivered + add)
-    if delivered.get("H2O"):  # rain and ice: the oceans take it (a steam atmosphere picks it up next interval)
-        w = out["H2O"]
-        out["H2O"] = replace(w, surface=w.surface + delivered["H2O"], delivered=w.delivered + delivered["H2O"])
+        # Water lands in the surface reservoir; steam is handled by the phase evolution.
+        water = add if s == "H2O" else 0.0
+        out[s] = replace(r, atmosphere=r.atmosphere - gone + (0.0 if s == "H2O" else add),
+                         surface=r.surface + water, space=r.space + gone, delivered=r.delivered + add)
     return out, lost_fraction
 
 
@@ -698,26 +698,19 @@ def evolve(
     if escaping:
         run.events.append(VolatileEvent(0.0, "escape", "stellar XUV strips whatever reaches the air"))
     start = min(FIRST_STEP_MYR, age_myr)
-    edges = [start * (age_myr / start) ** (i / STEPS) for i in range(STEPS + 1)] if age_myr > start else [age_myr]
+    edges = {start * (age_myr / start) ** (i / STEPS) for i in range(STEPS)} if age_myr > start else set()
+    edges.add(age_myr)
+    edges.update(i.time_myr for i in giant_impacts if i.time_myr <= age_myr)
     if planet.host is not None and start < planet.host.main_sequence_years / 1e6 < age_myr:
-        edges = sorted({*edges, planet.host.main_sequence_years / 1e6})  # the progenitor's light ends here
+        edges.add(planet.host.main_sequence_years / 1e6)  # the progenitor's light ends here
     dated = sorted([(i.time_myr, False, i) for i in impacts] + [(i.time_myr, True, i) for i in giant_impacts],
                    key=lambda item: item[0])
     cursor = 0
     previous = 0.0
-    for edge in edges:
-        while cursor < len(dated) and dated[cursor][0] <= edge:
-            time_myr, giant, impact = dated[cursor]
-            cursor += 1
-            if giant and spin_track is not None:
-                run.follow(spin_track, time_myr)
-                run.spin = spin_track.kick(run.spin, impact)
-                run.follow(None, time_myr)
-            surface_k = run.balance.mean_k if run.balance else 288.0
-            run.ledger, lost = _impact(run.ledger, run.planet, impact, giant, surface_k)
-            if lost >= 0.1:
-                kind = "giant_impact" if giant else "impact_erosion"
-                run.events.append(VolatileEvent(time_myr, kind, f"an impact blew off {lost:.0%} of the air"))
+
+    def advance(edge: float) -> None:
+        """Advance elapsed processes, or settle an instantaneous change without spending time."""
+        nonlocal previous
         run.follow(spin_track, edge)
         # Around a white dwarf the light's colour changes with the host (energy_balance weights by it).
         here = run.planet if run.planet.host is None else replace(
@@ -725,10 +718,19 @@ def evolve(
         years = (edge - previous) * 1e6
         flux = flux_w_m2(here, edge * 1e6)
         _steam(run, previous, edge, escaping)
-        run.ledger, balance, threshold = _carbon_step(run.ledger, here, flux, run.liquid, years, escaping=escaping)
-        if threshold and not any(e.kind == "limit_cycle" for e in run.events):
-            run.events.append(VolatileEvent(edge, "limit_cycle", "CO2 builds until the ice melts, then weathering "
-                                            "draws it down and the planet refreezes (carbonate–silicate limit cycle)"))
+        if years > 0:
+            run.ledger, balance, threshold = _carbon_step(run.ledger, here, flux, run.liquid, years, escaping=escaping)
+            if threshold and not any(e.kind == "limit_cycle" for e in run.events):
+                run.events.append(VolatileEvent(edge, "limit_cycle", "CO2 builds until the ice melts, then weathering "
+                                                "draws it down and the planet refreezes (carbonate–silicate limit cycle)"))
+        else:
+            if escaping:
+                for species, reservoirs in run.ledger.items():
+                    if reservoirs.atmosphere > 0:
+                        run.ledger[species] = replace(reservoirs, atmosphere=0.0,
+                                                      space=reservoirs.space + reservoirs.atmosphere)
+            seed = run.balance.temperatures_k if run.balance else COLD_START_K
+            balance = climate_now(here, run.ledger, flux, seed)
         run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
         water_cover = here.cover(run.ledger["H2O"].surface)
         _trap_water(run, balance, edge)
@@ -739,18 +741,56 @@ def evolve(
         from .climate import ROCK_SOLIDUS_K
         run.planet = replace(run.planet, molten=balance.mean_k >= ROCK_SOLIDUS_K, liquid_water_gyr=(
             run.planet.liquid_water_gyr + years / 1e9 if run.liquid else run.planet.liquid_water_gyr))
-        _maybe_oxygenate(run, oxygenic_life, edge)
-        oxygen = run.ledger["O2"].atmosphere
-        _oxygen(run, years, escaping)
-        if run.ledger["O2"].atmosphere != oxygen:
-            balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
-            run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
+        if years > 0:
+            _maybe_oxygenate(run, oxygenic_life, edge)
+            oxygen = run.ledger["O2"].atmosphere
+            _oxygen(run, years, escaping)
+            if run.ledger["O2"].atmosphere != oxygen:
+                balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
+                run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
         run.balance = balance
         previous = edge
+
+    def checkpoint(time_myr: float) -> None:
+        nonlocal cursor
+        if previous < time_myr:
+            advance(time_myr)
+        changed = False
+        while cursor < len(dated) and dated[cursor][0] <= time_myr:
+            arrival, giant, impact = dated[cursor]
+            cursor += 1
+            if giant and spin_track is not None:
+                run.spin = spin_track.kick(run.spin, impact)
+                run.follow(None, time_myr)
+                changed = True
+            surface_k = run.balance.mean_k if run.balance else 288.0
+            ledger, lost = _impact(run.ledger, run.planet, impact, giant, surface_k)
+            changed |= ledger != run.ledger
+            run.ledger = ledger
+            if lost >= 0.1:
+                kind = "giant_impact" if giant else "impact_erosion"
+                run.events.append(VolatileEvent(arrival, kind, f"an impact blew off {lost:.0%} of the air"))
+        if changed or run.balance is None:
+            advance(time_myr)
+
+    for edge in sorted(edges):
+        # Giant impacts already make exact checkpoints. Resolve the largest ordinary impact in
+        # each gap at its own time; accrue smaller ones at the first checkpoint after arrival.
+        # This bounds extra climate solves when the bombardment sampler supplies hundreds of hits.
+        largest_mass, arrival = 0.0, edge
+        for i in range(cursor, len(dated)):
+            time_myr, giant, impact = dated[i]
+            if time_myr >= edge:
+                break
+            if not giant and impact.impactor_mass_kg > largest_mass:
+                largest_mass, arrival = impact.impactor_mass_kg, time_myr
+        if arrival < edge:
+            checkpoint(arrival)
+        checkpoint(edge)
     final = run.balance
     assert final is not None  # at least one interval always runs
     return Volatiles(co2=run.ledger["CO2"], n2=run.ledger["N2"], o2=run.ledger["O2"], h2o=run.ledger["H2O"],
-                     events=tuple(run.events), retains_atmosphere=retains_atmosphere,
+                     events=tuple(sorted(run.events, key=lambda event: event.time_myr)), retains_atmosphere=retains_atmosphere,
                      liquid_since_myr=run.liquid_since, liquid_water_gyr=run.planet.liquid_water_gyr,
                      climate_basis=final.basis), final, run.spin
 
@@ -796,6 +836,9 @@ def _steam(run: _Run, start_myr: float, end_myr: float, escaping: bool) -> None:
         return
     if escaping:
         run.ledger["H2O"] = replace(water, atmosphere=0.0, space=water.space + water.atmosphere)
+        return
+    if start_myr == end_myr:
+        run.ledger["H2O"] = water
         return
     steam, oxygen = water.atmosphere, 0.0
     first = max(start_myr, end_myr * 1e-3)

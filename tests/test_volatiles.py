@@ -3,8 +3,11 @@
 import math
 from dataclasses import replace
 
+import pytest
+
 from galactic import energy_balance as eb
 from galactic import radiation, stellar_history, volatiles
+from galactic.climate import climate_from_balance
 from galactic.surface import cover_materials
 from galactic.bombardment import Impact
 from galactic.procgen import SeededRandom
@@ -133,6 +136,69 @@ def test_every_kilogram_is_accounted_for():
             assert math.isclose(after.bound + after.space + after.consumed,
                                 before + after.delivered + after.produced, rel_tol=1e-9), species
     assert record.h2o.consumed > 0 and record.o2.produced > 0  # Venus split its water
+
+
+def test_dated_impact_adds_its_water_once_and_publishes_a_frozen_world():
+    arrival_myr = 1000.0
+    dry = replace(volatiles.EARTH_COMPOSITION, water_coverage=0.0)
+    planet = replace(EARTH, distance_au=8.0, eccentricity=0.0, axial_tilt_deg=0.0,
+                     age_years=arrival_myr * 1e6, water_cover=0.0, composition=dry)
+    initial = {**dict.fromkeys(SPECIES, Reservoirs()), "N2": Reservoirs(atmosphere=5e18)}
+    # At escape speed the impact model retains the whole volatile payload. The O impactor's
+    # 2.102% hydrogen by mass is about 18.78% water: 1.878e20 kg for a 1e21 kg body.
+    mass = 1e21
+    impact = Impact(arrival_myr, mass, 0.0, "reservoir", "O",
+                    0.5 * mass * planet.escape_m_s**2 / planet.mass_kg)
+
+    def evolve(world, impacts=()):
+        return volatiles.evolve(SeededRandom(7, "dated impact"), world, retains_atmosphere=True,
+                               ledger=initial, impacts=impacts)
+
+    before = replace(planet, age_years=planet.age_years - 1)
+    assert evolve(before, (impact,)) == evolve(before), "a future impact must not change the world"
+
+    record, balance, spin = evolve(planet, (impact,))
+    atmosphere = volatiles.atmosphere_from(record, planet, balance.mean_k)
+    cover = planet.cover(record.h2o.surface)
+    climate = climate_from_balance(balance, atmosphere, replace(dry, water_coverage=cover),
+                                   axial_tilt_deg=spin.axial_tilt_deg)
+    assert climate.water_phase == "ice"
+    assert record.liquid_since_myr is None
+    # One payload covers about 9.52% of an Earth-sized surface at the model's present ocean depth.
+    assert {
+        "delivered water (kg)": record.h2o.delivered,
+        "surface water (kg)": record.h2o.surface,
+        "bound water (kg)": record.h2o.bound,
+        "ice cover": climate.ice_cover_fraction,
+        "ocean cover": climate.ocean_fraction,
+        "liquid duration (Gyr)": record.liquid_water_gyr,
+    } == pytest.approx({
+        "delivered water (kg)": 1.878e20,
+        "surface water (kg)": 1.878e20,
+        "bound water (kg)": 1.878e20,
+        "ice cover": 0.0952,
+        "ocean cover": 0.0,
+        "liquid duration (Gyr)": 0.0,
+    }, rel=0.002)
+
+
+def test_impact_water_cannot_photolyse_before_it_arrives():
+    dry = replace(VENUS.composition, water_coverage=0.0)
+    planet = replace(VENUS, age_years=5e6, water_cover=0.0, composition=dry)
+    initial = dict.fromkeys(SPECIES, Reservoirs())
+    mass = 1e21
+
+    def water_history(arrival_myr):
+        impact = Impact(arrival_myr, mass, 0.0, "reservoir", "O",
+                        0.5 * mass * planet.escape_m_s**2 / planet.mass_kg)
+        record, _, _ = volatiles.evolve(SeededRandom(7, "late water"), planet, retains_atmosphere=True,
+                                       ledger=initial, impacts=(impact,))
+        return record.h2o
+
+    at_observation = water_history(5.0)
+    assert at_observation.atmosphere == pytest.approx(1.878e20, rel=0.002)  # steam, with no time to escape
+    assert at_observation.consumed == 0
+    assert water_history(4.0).consumed > 0  # one Myr of exposure instead of none
 
 
 def test_the_same_impact_late_leaves_less_air_than_early():
