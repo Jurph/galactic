@@ -106,6 +106,15 @@ const KNOBS = [
 const DEFAULT_KNOBS = {};
 for (const [, items] of KNOBS) for (const k of items) DEFAULT_KNOBS[k[0]] = k.length === 3 ? k[2] : Array.isArray(k[2]) ? k[3] : k[5];
 
+const DEBRIS_LOOP_HOURS = 16;  // visual loop, not the belt's orbital period
+const DEBRIS_MATERIALS = [
+  [0.68, 0.57, 0.44], // silicate
+  [0.54, 0.57, 0.59], // metal
+  [0.85, 0.93, 1.0],  // ice
+  [0.28, 0.22, 0.19], // carbon-rich material
+  [0.87, 0.72, 0.31], // sulfur
+];
+
 // ============================================================================
 // Math helpers
 // ============================================================================
@@ -195,6 +204,31 @@ function giantArtTint(model, knobColor, defaultColor) {
 
 function packProfile(values) {
   const out = new Float32Array(PROFILE_SLOTS); out.set(values.slice(0, PROFILE_SLOTS)); return out;
+}
+
+function interpretDebris(body, hours) {
+  const { belt, composition = {} } = body;
+  const { iron = 0, ice = 0, carbon = 0, sulfur = 0 } = composition;
+  // Outer-belt planetesimals get an icy bias in the illustration; impact debris uses its source
+  // planet's composition as-is. Surface water and atmospheric constituents aren't bulk solids.
+  const icy = belt.origin === 'outer' ? 0.5 + 0.5 * ice : ice;
+  const fractions = [Math.max(0, 1 - iron - icy - carbon - sulfur), iron, icy, carbon, sulfur];
+  const total = fractions.reduce((sum, f) => sum + f, 0);
+  const tint = [0, 0, 0];
+  for (let i = 0; i < fractions.length; i++) {
+    const weight = fractions[i] / total, material = DEBRIS_MATERIALS[i];
+    for (let c = 0; c < 3; c++) tint[c] += weight * material[c];
+  }
+  // Mass per face-on annulus area is a crowding proxy, not a measurement of optical depth.
+  // Map 10^19–10^23 kg/au² logarithmically to the 3–13 visual layers.
+  const area = Math.PI * (belt.outer_au - belt.inner_au) * (belt.outer_au + belt.inner_au);
+  const density = area > 0 ? belt.mass_kg / area : 0;
+  const layers = 3 + Math.round(10 * clamp((Math.log10(density) - 19) / 4, 0, 1));
+  return {
+    U: { uKind: 3, uScale: 1, uSeed: body.view_seed >>> 0, cDebris: tint,
+         uDebrisLayers: layers, uDebrisTurn: (hours / DEBRIS_LOOP_HOURS) % 1 },
+    palette: [tint],
+  };
 }
 
 function interpret(b, K, hours, cloudHours = hours) {
@@ -344,6 +378,7 @@ precision highp int;
 out vec4 outColor;
 
 uniform vec2 uRes; uniform uint uSeed; uniform int uKind; uniform int uDebug; uniform int uBg;
+uniform float uDebrisTurn; uniform vec3 cDebris; uniform int uDebrisLayers;
 uniform mat3 uRot; uniform mat3 uCloudRot; uniform float uScale;
 uniform vec3 uL; uniform vec3 uLightCol; uniform float uAmb, uWrap, uExposure;
 uniform float uFreq, uLac, uGain, uWarp, uRidge; uniform int uOct;
@@ -772,11 +807,62 @@ vec4 sprite(vec3 c, bool solid){
   return a > 0.0 ? vec4(c / a, a) : vec4(0.0);
 }
 
+// First-pass belt close-up: a diagonal stream, with nearer fragments overtaking fine dust.
+// Scatter sparsely on staggered rows with wide jitter. Check adjacent cells where a rock can overlap
+// their edge instead of clipping particles to cell interiors. Only the cell identity wraps.
+vec3 debrisField(vec2 frag, vec3 col){
+  vec2 p = (frag - 0.5 * uRes) / min(uRes.x, uRes.y);
+  p.y -= 0.23 * p.x;
+  float lane = exp(-36.0 * p.y * p.y);
+  float crowding = float(uDebrisLayers - 3) / 10.0;
+  float haze = mix(0.05, 0.14, crowding) * lane * (0.8 + 0.2 * cos(6.2831853 * (p.x - uDebrisTurn)));
+  col += cDebris * haze;
+  for (int i = 0; i < uDebrisLayers; i++){
+    float layer = float(i), depth = layer / float(uDebrisLayers - 1);
+    float cells = 38.0 / (1.0 + depth * 3.4);
+    // The same scatter kernel serves every plane. Longer tiles give foreground planes a higher
+    // scroll speed, and one tile per turn preserves the loop. Mirror alternate planes.
+    uint tile = uint(round(cells * mix(1.7, 5.1, depth)));
+    vec2 q = vec2(p.x, p.y / 0.8660254) * cells
+           - vec2(uDebrisTurn * float(tile), layer * 0.37);
+    q.x *= (i & 1) == 0 ? 1.0 : -1.0;
+    float aa = min(0.06, 0.45 * cells / min(uRes.x, uRes.y));
+    for (float y = floor(q.y - 0.30); y <= floor(q.y + 0.30); y++){
+      float x = q.x - 0.5 * mod(y, 2.0);
+      for (float colId = floor(x - 0.30); colId <= floor(x + 0.30); colId++){
+        // Float mod can miswrap exact negative multiples on the GPU. Keep the hash index integral
+        // and take remainders only of nonnegative values.
+        int column = int(colId);
+        uint wrapped = column < 0 ? tile - 1u - uint(-1 - column) % tile : uint(column) % tile;
+        uvec3 hash = pcg3d(uvec3(wrapped, uint(int(y) + 128), uSeed ^ uint(i + 71)));
+        vec3 r = vec3(hash & 0xFFFFu) / 65535.0;
+        vec3 style = vec3(hash >> 16u) / 65535.0;
+        vec2 center = 0.15 + 0.70 * r.xy;
+        float across = (y + center.y + layer * 0.37) * 0.8660254 / cells * mix(6.5, 4.5, depth);
+        if (r.z > mix(0.72, 0.38, crowding) * exp(-across * across)) continue;
+        vec2 d = (vec2(x - colId, q.y - y) - center) * vec2(1.0, 0.8660254);
+        d.x += (style.y - 0.5) * d.y;
+        float radius = mix(0.045, 0.21, style.x * sqrt(style.x)) * mix(0.75, 0.99, depth);
+        float shape = max(abs(d.x) * 0.8 + abs(d.y) * 0.48, abs(d.y + 0.24 * d.x));
+        float coverage = 1.0 - smoothstep(max(0.0, radius - aa), radius + aa, shape);
+        float facet = smoothstep(-aa, aa, d.y - d.x * 0.45) * 0.44
+                    + smoothstep(-aa, aa, d.x + d.y) * 0.16;
+        col = mix(col, cDebris * mix(0.55, 1.0, depth) * (0.15 + facet + 0.48 * style.z), coverage);
+      }
+    }
+  }
+  return col;
+}
+
 void main(){
   vec2 frag = gl_FragCoord.xy;
   vec2 xy = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y) * uScale);
   float r2 = dot(xy, xy);
   vec3 col = background(frag);
+  if (uKind == 3){
+    outColor = sprite(post(uScale > 0.01 ? debrisField(frag, col) : col), false);
+    return;
+  }
   if (uKind == 0){  // the photosphere is opaque; only the corona outside it adds to the background
     vec3 star = renderStar(xy, r2);
     outColor = sprite(post(r2 < 1.0 ? star : col + star), r2 < 1.0);
@@ -862,7 +948,7 @@ function whenProgramReady(onReady) {
   onReady();
 }
 
-const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN', 'uVortexN', 'uAlpha']);
+const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN', 'uVortexN', 'uAlpha', 'uDebrisLayers']);
 const locCache = {};
 const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
 function setUniform(name, v) {
@@ -923,7 +1009,9 @@ function renderBody(body, w, h, opts) {
   } else if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
   gl.viewport(0, 0, w, h);
   const K = opts.K || knobs;
-  const { U, palette } = interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours);
+  const { U, palette } = body.belt
+    ? interpretDebris(body, opts.hours ?? 0)
+    : interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours);
   if (opts.skyOnly) U.uScale = 1e-6;  // the body shrinks to nothing: only its system's sky remains
   const global = {
     uRes: [w, h], uZero: 0,

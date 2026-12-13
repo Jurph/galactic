@@ -1011,13 +1011,15 @@ def belt_bodies(
 ) -> list[Body]:
     """Representative bodies for the belts (`names` by origin) and for recent giant-impact debris rings.
     The views draw belts as scattered dust and boulders; the body carries the belt's total mass."""
-    def body(stream: str, belt: Belt, body_name: str) -> Body:
+    def body(stream: str, belt: Belt, body_name: str, progenitor: Body | None = None) -> Body:
         made = generate_planet(SeededRandom(seed, f"{name}/belt/{stream}"), star, (belt.inner_au + belt.outer_au) / 2,
                                body_name, age_years=age_years, planet_type="AB", mass_prior_kg=belt.mass_kg,
                                with_moons=False, stellar_density=stellar_density, belt_supply=supply)
-        return replace(made, type_code=BELT_TYPE[belt.origin], belt=belt, history=(), source=source)
+        return replace(made, type_code=BELT_TYPE[belt.origin], belt=belt, history=(), source=source,
+                       composition=progenitor.composition if progenitor is not None else made.composition)
     bodies = [body(belt.origin, belt, names[belt.origin]) for belt in belts]
-    bodies += [body(planet.name, ring, f"{planet.name} Debris Ring") for planet, ring in impact_debris(planets, age_years / 1e6)]
+    bodies += [body(planet.name, ring, f"{planet.name} Debris Ring", planet)
+               for planet, ring in impact_debris(planets, age_years / 1e6)]
     return bodies
 
 

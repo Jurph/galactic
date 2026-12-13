@@ -10,7 +10,7 @@ from galactic.belts import (
 )
 from galactic.catalog import find_body, load_catalog
 from galactic.galaxy import MILKY_WAY, setting_at
-from galactic.generate import PLANET_LETTERS, generate_system_around
+from galactic.generate import PLANET_LETTERS, belt_bodies, generate_system_around
 from galactic.model import Event
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
@@ -44,14 +44,20 @@ def test_outer_belts_match_the_surveyed_population():
 
 
 def test_recent_giant_impacts_leave_one_ring_per_planet():
-    earth = find_body(tuple(s for s in load_catalog() if s.name == "Sol System"), "Earth")
+    sol = next(s for s in load_catalog() if s.name == "Sol System")
+    earth = find_body((sol,), "Earth")
     events = tuple(Event("giant_impact", time, "embryo", mass, "", "") for time, mass in
                    ((100, 1e24), (4590, 2e23), (4595, 2e23)))
-    [(planet, ring)] = impact_debris([replace(earth, history=events)], 4600)
+    impacted = replace(earth, history=events)
+    [(planet, ring)] = impact_debris([impacted], 4600)
     assert planet.name == "Earth" and ring.origin == "impact_debris" and ring.age_myr == 5
     assert ring.mass_kg == pytest.approx(GIANT_IMPACT_EJECTA_KG * 4e23 / 1.4e24)
     assert ring.inner_au < 1 < ring.outer_au
     assert impact_debris([replace(earth, history=events)], 4700) == []
+    [debris] = belt_bodies((), [impacted], {}, seed=5, name=sol.name, star=sol.star, age_years=4.6e9,
+                           stellar_density=0.1, supply=BeltSupply())
+    assert debris.belt == ring
+    assert debris.composition == earth.composition
 
 
 def test_every_system_has_one_outer_belt_and_belts_take_no_planet_letters():
