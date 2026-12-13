@@ -585,3 +585,12 @@ otherwise title and venue.
   *ARA&A* 54, 401–440. [DOI](https://doi.org/10.1146/annurev-astro-081915-023322).
 - **[193] Özel et al. (2010).** The Black Hole Mass Distribution in the Galaxy. *ApJ* 725, 1918.
   [DOI](https://doi.org/10.1088/0004-637X/725/2/1918). §IV: 7.8 M☉ fit to transient low-mass X-ray binaries.
+
+## Planet occurrence outside the transit grids
+
+- **[194] Nielsen et al. (2019).** The Gemini Planet Imager Exoplanet Survey: Giant Planet and Brown
+  Dwarf Demographics from 10 to 100 au. *AJ* 158, 13. [DOI](https://doi.org/10.3847/1538-3881/ab16e9).
+  §V.4, Table 3 and Fig. 9: companion mass, semimajor axis, host mass, and occurrence normalization.
+- **[195] Giacalone & Dressing (2025).** Small and Close-in Planets are Uncommon Around A-type Stars.
+  *AJ* 169, 45. [DOI](https://doi.org/10.3847/1538-3881/ad9587). Abstract and §2: TESS upper
+  limits over the sub-10-day domain and survey host selection.

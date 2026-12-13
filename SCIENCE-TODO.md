@@ -32,8 +32,9 @@ Solar System anchor; record which it is when citing.
 
 ## System architecture (§3)
 
-- Yang calibrates multiplicity for Kepler-like systems; outside its host temperature range we still
-  use uniform counts. What are the host and planet counts outside the calibrated survey domains? [3.2]
+- Inner occurrence outside Yang's hot and cool boundaries holds the nearest fitted edge.
+  Cold-giant priors have separate RV and imaging domains. What are the missing occurrence and
+  multiplicity rates, and their joint dependence on host mass, metallicity, and age? [3.2]
 - EPOS calibrates innermost periods for Kepler-like F/G/K multis. What sets the first orbit for the
   remaining hosts and singleton systems, and how does it relate to the dust-sublimation radius? [3.3]
 

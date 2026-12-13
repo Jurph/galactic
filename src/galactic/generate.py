@@ -758,7 +758,8 @@ def _inner_orbits(rng: SeededRandom, star: Star, count: int) -> list[float]:
     first_day, last_day = population.period_bounds(star.temperature_k)
     year_days = orbital_period_days(AU_KM, star.mass_kg)
     max_au = (last_day / year_days)**(2 / 3)
-    use_epos = count > 1 and 3900 <= star.temperature_k < 7300
+    # The A-star continuation uses the F-star period grid and multi-planet inner edge together.
+    use_epos = count > 1 and 3900 <= star.temperature_k <= 10_000
     if not use_epos:
         min_au = (first_day / year_days)**(2 / 3)
         dust_scale = math.sqrt(star.luminosity_solar)
@@ -793,31 +794,34 @@ class _Slot:
     survey_prior: population.DrawnPlanet | None = None
 
 
-def _plan_orbits(seed: int, name: str, star: Star, *, temperate: bool = True) -> list[_Slot]:
+def _plan_orbits(seed: int, name: str, star: Star, metallicity_dex: float, *, temperate: bool = True) -> list[_Slot]:
     """Plan the inner chain, cold planets and calibrated temperate population."""
     spacing = SeededRandom(seed, f"{name}/planets")
-    inner_count = population.inner_planet_count(SeededRandom(seed, f"{name}/incidence"), star.temperature_k)
-    if inner_count is None:
-        # Outside the Kepler host sample, keep the legacy architecture.
-        count = spacing.randint(1, 6) if generation_spectral_class(star) == "M" else spacing.randint(3, 9)
-        inner = [spacing.uniform(0.05, 0.4) * math.sqrt(star.luminosity_solar)]
-        for _ in range(count - 1):
-            inner.append(next_semi_major_axis(spacing, inner[-1]))
-    else:
-        inner = _inner_orbits(spacing, star, inner_count)
-    slots = [_Slot(index, distance, None, None, inner_count is not None) for index, distance in enumerate(inner)]
+    inner_count = population.extrapolated_inner_count(SeededRandom(seed, f"{name}/incidence"), star.temperature_k)
+    inner = _inner_orbits(spacing, star, inner_count)
+    slots = [_Slot(index, distance, None, None, True) for index, distance in enumerate(inner)]
     outer_rng = SeededRandom(seed, f"{name}/cold-giants")
+    next_index = len(slots)
+    if 7500 < star.temperature_k <= 10_000 and star.radius_km <= 2.5 * R_SUN_KM:
+        slots = _a_star_short_cells(seed, name, star, slots)
+        rng = SeededRandom(seed, f"{name}/A-star short periods")
+        year_days = orbital_period_days(AU_KM, star.mass_kg)
+        for period, radius in population.a_star_short_planets(rng):
+            distance = (period / year_days)**(2 / 3)
+            survey = population.planet_from_radius(rng, radius, star.luminosity_solar / distance**2)
+            slots.append(_Slot(next_index, distance, None, None, True, survey))
+            next_index += 1
     mass_solar = star.mass_kg / M_SUN
-    cool_grid = inner_count is not None and population.host_grid(star.temperature_k) == "M"
+    cool_grid = population.host_grid(star.temperature_k) == "M" and mass_solar <= 0.75
     if cool_grid:
         _, period_floor = population.period_bounds(star.temperature_k)
         outer = population.cold_m_dwarfs(outer_rng, mass_solar, period_floor, orbital_period_days(AU_KM, star.mass_kg))
     else:
-        outer = population.cold_giants(outer_rng, star.temperature_k, mass_solar)
+        outer = population.cold_giants(outer_rng, star.temperature_k, mass_solar, metallicity_dex)
     for distance, mass in outer:
-        slots.append(_Slot(len(slots), distance, None if cool_grid else "GG", mass * M_EARTH, True))
-    # Around brown dwarfs the √L-scaled inner edge falls inside the star itself. Slots keep their indices,
-    # so every other planet's stream is unchanged.
+        slots.append(_Slot(next_index, distance, None if cool_grid else "GG", mass * M_EARTH, True))
+        next_index += 1
+    # Keep slot indices so filtering a slot does not change any other planet's random stream.
     surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
     outside_surface = [slot for slot in slots if slot.distance_au > surface_au]
     # Restrict the dwarf survey prior to FGKM hosts with log(g [cm/s²]) ≥ 4.
@@ -828,7 +832,25 @@ def _plan_orbits(seed: int, name: str, star: Star, *, temperate: bool = True) ->
     survey = population.temperate_survey(star.temperature_k)
     if survey is None:
         return outside_surface
-    return _place_temperate(seed, name, star, outside_surface, survey, surface_au, len(slots))
+    return _place_temperate(seed, name, star, outside_surface, survey, surface_au, next_index)
+
+
+def _a_star_short_cells(seed: int, name: str, star: Star, slots: list[_Slot]) -> list[_Slot]:
+    """Remove borrowed F-grid draws in the cells replaced by the A-star survey."""
+    low_period, high_period = population.A_SHORT_PERIOD_DAYS
+    low_radius, high_radius = population.A_SHORT_RADIUS_RE
+    keep: list[_Slot] = []
+    for slot in slots:
+        a = slot.distance_au
+        period = orbital_period_days(a * AU_KM, star.mass_kg)
+        if low_period <= period < high_period:
+            prior = population.draw(SeededRandom(seed, f"{name}/{slot.index}"),
+                                    temperature_k=star.temperature_k, period_days=period,
+                                    insolation_earth=insolation_equivalent_au(star, a)**-2)
+            if prior is not None and low_radius <= prior.radius_earth < high_radius:
+                continue
+        keep.append(slot)
+    return keep
 
 
 def _place_temperate(
@@ -949,7 +971,7 @@ def _white_dwarf_slots(
     progenitor = main_sequence_star(name, host.progenitor_mass_msun)
     survivors: list[_Slot] = []
     architecture: list[tuple[float, str]] = []
-    for slot in _plan_orbits(seed, name, progenitor, temperate=temperate):
+    for slot in _plan_orbits(seed, name, progenitor, metallicity_dex, temperate=temperate):
         rng = SeededRandom(seed, f"{name}/{slot.index}")
         survey = slot.survey_prior
         if survey is None:
@@ -1006,7 +1028,7 @@ def generate_system_around(
     """Place the orbits, keep the belts that architecture allows, then build every body against them. Around
     a white dwarf (``host``) the orbits are its progenitor's survivors (``_white_dwarf_slots``)."""
     if host is None:
-        slots = _plan_orbits(seed, name, star)
+        slots = _plan_orbits(seed, name, star, metallicity_dex)
         belts = plan_belts(SeededRandom(seed, f"{name}/belts"), star,
                            [(slot.distance_au, _slot_type(seed, name, slot, star, metallicity_dex)) for slot in slots])
     else:
@@ -1133,7 +1155,7 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
         # Low-mass binary remnants and age-inconsistent single-star fits have no inferred architecture.
         slots, belts = [], ()
     elif host is None:
-        slots = _plan_orbits(record.seed, record.code, star, temperate=temperate)
+        slots = _plan_orbits(record.seed, record.code, star, record.metallicity_dex, temperate=temperate)
         # The belts follow the known planets and every generated slot; a fill-in later dropped for crowding a
         # known planet sits next to that planet, so the giant-and-gap test barely changes.
         architecture = known_architecture + [

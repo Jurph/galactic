@@ -23,9 +23,9 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
     debris delivery are separate channels.
 
 - **Planet count beyond calibrated host/planet domains [3.2]** → `system.planet_count` (132 downstream)
-  - **Status (2026-12-13):** partial — Yang, Fulton, Mignon and Bryson calibrate most hosts; out-of-domain hosts keep the uniform fallback.
-  - partial: «Yang et al. (2020) now calibrates Kepler-like counts. Legacy host fallback and unmeasured cold populations still need an incidence and multiplicity model.» (2.1, best Yang et al. 2020)
-  - unsupported: now: «Main-sequence hosts 3000-7500K use Yang et al. 2020's logistic host-incidence and Poisson(rate 2.6 or 1.9) multiplicity fit; F/G/K 0.3-1.5 Msun hosts additionally draw up to one cold giant per band (2-8 AU p=0.141, 8-32 AU p=0.089) from Fulton et al.; cool dwarfs 0.10-0.75 Msun use Mignon et al. HARPS rate bins; hosts outside all of these (temperatures/masses outside the fitted ranges) still draw the legacy uniform count 1-6 (M dwarfs) or 3-9 (otherwise)» (1.4, best Yang et al. 2020)
+  - **Status:** partial — replaced the uniform fallback with bounded inner-grid extrapolation and
+    a separate wide-giant fit. The cold RV overlap band uses marginal host-mass and metallicity
+    trends. The joint distribution, age dependence, and unsurveyed period and radius cells remain open (§3.2).
 
 - **Innermost orbit / dust rim [3.3]** → `body.orbit.semi_major_axis` (131 downstream)
   - **Status (2026-12-13):** partial — EPOS sets the first orbit for F/G/K inner multis; singletons and other hosts keep the √L fallback.

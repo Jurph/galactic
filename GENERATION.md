@@ -188,17 +188,31 @@ probability `0.30 + 0.43/(1 + exp((T_eff − 6061)/161))`. On success, draw a Po
 1–10 with rate 2.6 for `T_eff ≤ 6000 K` or 1.9 above it. These are Yang et al.'s nominal fits [105];
 the multiplicity trend is less secure than the host-incidence trend. Yang's sample extends to 400 d;
 we use the count fit over each radius grid's period range (§4.1), including the shorter 256 d cool grid.
-Outside the fitted temperatures, retain the legacy uniform count: 1–6 for M dwarfs, 3–9 otherwise.
+In adjacent late-M (2400–3000 K) and A (7500–10,000 K) hosts, hold the nearest Yang endpoint and use
+the nearest radius grid. This is an extrapolation, not a new incidence measurement; no Kepler-like
+inner population is assigned outside those limits. A-star multis also continue the F-star EPOS
+inner-edge model (§3.3). For A hosts within the TESS temperature and radius cuts [195], replace
+the borrowed F-grid draws at 0.5–10 days and 1–8 R⊕ with separate draws in the three measured
+radius bands. Use the mean of the null-detection posterior inferred from Eq. 15 and the 3σ limits
+(about 33.5, 1.54 and 0.37 per thousand stars), not the limits as detected rates. Use log-uniform
+periods and radii within each cell. Other inner periods and sizes remain extrapolated.
 
-Independently, F/G/K hosts at 3900–7300 K (upper edge excluded) and 0.3–1.5 M☉ get cold giant draws:
-up to one per band, with probabilities 0.141 at 2–8 AU and 0.089 at 8–32 AU. These probabilities
-preserve Fulton et al.'s pooled mean planets per star [106] under a one-per-band model; they are not
-direct host fractions. Draw uniformly in ln(a) within each band and in ln(M) from 30–6000 M⊕,
-using RV minimum mass as a true-mass proxy and the fallback giant radius (§4.4.1). The outer band is
-less complete. Published mass and metallicity trends are separate marginals, not a joint correction;
-neither is applied.
+Independently, F/G/K hosts at 3900–7300 K (upper edge excluded) and 0.3–1.5 M☉ get cold giant draws,
+at most one per band. At solar mass and iron abundance, the 2–8 AU probability is 0.141. Its relative
+hazard scales as `M★^2.62 × 10^(1.77 [Fe/H])`; hold host predictors at the nearest fitted bin center
+outside the fit. These are separate weighted marginal fits to digitized Fulton [106] Figs. 7–8
+(`tools/fit_cold_occurrence.py`), transferred from 1–5 AU and 100–6000 M⊕ to this overlapping
+band as a modeling assumption. They do not identify a joint slope or an age effect. The 8–32 AU
+band keeps the pooled probability 0.089. Both bands draw log-uniform distance and mass (30–6000 M⊕,
+RV minimum mass as a true-mass proxy), with the fallback giant radius (§4.4.1).
 
-Cool-grid hosts (3000 ≤ T_eff < 3900 K) use Mignon et al.'s HARPS bins [107] inside the surveyed
+Above 1.5 and through 5 M☉, use the Nielsen et al. [194] imaging fit instead of the pooled RV bands:
+`0.035 (min(M★/M☉, 1.8)/1.75)^2.03` in 5–13 Jupiter masses and 10–100 AU. Hold the rate
+above 1.8 M☉; the survey saw no planets there and could not establish whether the rate declines.
+Draw at most one planet, with density proportional to `m^−2.277 a^−1.68` in linear mass and distance.
+Use the young survey as an age-independent prior without counting the modeled RV host range.
+
+Cool-grid hosts (`T_eff < 3900 K`) use Mignon et al.'s HARPS bins [107] inside the surveyed
 host range of 0.10–0.75 M☉. At or below 0.35 M☉, apply the 100–1000 d rate of 0.15 planets/star
 for `m sin i` of 3.2–100 M⊕. Above 0.35 M☉ use 0.20 in that cell plus 0.02 for 100–3162 M⊕
 at 100–1000 d and 0.06 for 100–3162 M⊕ at 1000–10000 d. Skip upper-limit-only cells.

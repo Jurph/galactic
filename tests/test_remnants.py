@@ -36,8 +36,11 @@ def test_white_dwarf_planets_clear_engulfment_radius_and_expand():
     age = host.main_sequence_years + 2e9
     star = white_dwarf_star("WD", host, age)
     setting = setting_at(8.2, 0.0, 0.0, MILKY_WAY)
-    system = generate_system_around(2, "WD", star, age_years=age, galaxy=setting, host=host)
-    planets = [p for p in system.planets if not p.belt]
+    for seed in range(100):
+        system = generate_system_around(seed, "WD", star, age_years=age, galaxy=setting, host=host)
+        planets = [p for p in system.planets if not p.belt]
+        if planets:
+            break
     assert planets
     for p in planets:
         reach = engulfment_au(2.36, p.mass_kg / 5.972e24)

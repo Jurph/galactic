@@ -54,6 +54,19 @@ _KEPLER_MAXIMUM = (0.356, 6.171e-5, 1.698e-9, -3.198e-12, -5.575e-16)
 INNER_MAX_COUNT = 10
 # Fulton et al. (2021), §IV.2: planets/star integrated over two cold RV bands.
 COLD_RV_BANDS = ((2.0, 8.0, 0.141), (8.0, 32.0, 0.089))
+# Relative slopes from the marginal fits to Fulton Figures 7–8 (tools/fit_cold_occurrence.py).
+# Normalize at solar mass and composition; the pooled 2–8 AU rate remains the reference there.
+COLD_HOST_MASS_INDEX, COLD_HOST_FEH_INDEX = 2.62, 1.77
+# Nielsen et al. (2019), Eq. 7, Fig. 9 and Table 3, all-star giant-planet fit.
+WIDE_GIANT_HOST_RANGE = (1.5, 5.0)  # use only above the RV host-mass ceiling to avoid overlap
+WIDE_GIANT_MASS_MJ = (5.0, 13.0)
+WIDE_GIANT_AXIS_AU = (10.0, 100.0)
+# Giacalone & Dressing (2025), §6: 3σ upper limits (not detections) for 0.5–10 d.
+A_SHORT_PERIOD_DAYS = (0.5, 10.0)
+A_SHORT_RADIUS_RE = (1.0, 8.0)
+A_SHORT_UPPER = ((1.0, 2.0, 0.186), (2.0, 4.0, 0.0091), (4.0, 8.0, 0.0022))
+_A_SHORT_RATES = tuple((low, high, 1 / (1 + math.log(0.0027) / math.log1p(-upper)))
+                      for low, high, upper in A_SHORT_UPPER)
 # Mignon et al. (2025), Table 3: period bounds in days, m sin i in Earth masses, planets/star.
 # Only bins with detections; upper-limit bins are not estimates of occurrence.
 _M_DWARF_RV_LOW = ((100.0, 1000.0, 3.2, 100.0, 0.15),)
@@ -87,13 +100,55 @@ def inner_planet_count(rng: SeededRandom, temperature_k: float) -> int | None:
     return INNER_MAX_COUNT
 
 
-def cold_giants(rng: SeededRandom, temperature_k: float, mass_solar: float) -> Iterator[tuple[float, float]]:
-    """Draw (AU, Earth masses) from pooled RV rates, with at most one giant per band."""
+def extrapolated_inner_count(rng: SeededRandom, temperature_k: float) -> int:
+    """Hold the nearest Yang host incidence and multiplicity through adjacent late-M and A hosts."""
+    if not 2400 <= temperature_k <= 10_000:
+        return 0  # no inner population modeled beyond adjacent stellar classes
+    count = inner_planet_count(rng, min(7500, max(3000, temperature_k)))
+    assert count is not None
+    return count
+
+
+def a_star_short_planets(rng: SeededRandom) -> Iterator[tuple[float, float]]:
+    """(period in days, radius in Earth radii) using the mean of the null-detection posterior.
+
+    Eq. 15 implies Beta(1, n_trial + 1) with the survey's uniform prior. Invert its 3σ
+    quantile to obtain the mean. Positions within each cell are log-uniform priors.
+    """
+    low_period, high_period = A_SHORT_PERIOD_DAYS
+    for low_radius, high_radius, rate in _A_SHORT_RATES:
+        if rng.uniform(0, 1) < rate:
+            yield (math.exp(rng.uniform(math.log(low_period), math.log(high_period))),
+                   math.exp(rng.uniform(math.log(low_radius), math.log(high_radius))))
+
+
+def cold_giants(rng: SeededRandom, temperature_k: float, mass_solar: float,
+                metallicity_dex: float) -> Iterator[tuple[float, float]]:
+    """Draw (AU, Earth masses), at most one giant per RV band or one in the imaging domain."""
     if 3900 <= temperature_k < 7300 and 0.3 <= mass_solar <= 1.5:
-        for low, high, rate in COLD_RV_BANDS:
-            if rng.uniform(0, 1) < rate:
+        mass = max(0.4, min(1.4, mass_solar))
+        feh = max(-0.425, min(0.325, metallicity_dex))
+        relative = mass**COLD_HOST_MASS_INDEX * 10**(COLD_HOST_FEH_INDEX * feh)
+        for i, (low, high, rate) in enumerate(COLD_RV_BANDS):
+            # Transfer the 1–5 AU trend only to the overlapping 2–8 AU band, scaling the
+            # Bernoulli hazard to preserve the solar reference and keep probabilities bounded.
+            probability = -math.expm1(math.log1p(-rate) * relative) if i == 0 else rate
+            if rng.uniform(0, 1) < probability:
                 yield (math.exp(rng.uniform(math.log(low), math.log(high))),
                        math.exp(rng.uniform(math.log(30), math.log(6000))))
+    elif WIDE_GIANT_HOST_RANGE[0] < mass_solar <= WIDE_GIANT_HOST_RANGE[1]:
+        # The same survey saw no hosts above 1.8 M☉ and cautions that the rise may turn over.
+        # Hold that edge rather than steeply extrapolating the all-sample slope.
+        rate = 0.035 * (min(mass_solar, 1.8) / 1.75)**2.03
+        if rng.uniform(0, 1) < rate:
+            yield (_power_draw(rng, WIDE_GIANT_AXIS_AU, -1.68),
+                   M_JUPITER_EARTH * _power_draw(rng, WIDE_GIANT_MASS_MJ, -2.277))
+
+
+def _power_draw(rng: SeededRandom, bounds: tuple[float, float], density_index: float) -> float:
+    exponent = density_index + 1
+    low, high = (x**exponent for x in bounds)
+    return (low + rng.uniform(0, 1) * (high - low))**(1 / exponent)
 
 
 def cold_m_dwarfs(rng: SeededRandom, mass_solar: float, period_floor_days: float,
@@ -223,6 +278,11 @@ def draw(rng: SeededRandom, *, temperature_k: float, period_days: float, insolat
             chosen = b
             break
     radius = math.exp(rng.uniform(math.log(chosen.radius_min_re), math.log(chosen.radius_max_re)))
+    return planet_from_radius(rng, radius, insolation_earth)
+
+
+def planet_from_radius(rng: SeededRandom, radius: float, insolation_earth: float) -> DrawnPlanet:
+    """Use the same mass forecast and radius valley for any radius-selected population."""
     if radius >= GIANT_RADIUS_RE:
         return DrawnPlanet("GG", giant_mass_earth(rng), radius)
     if radius < valley_radius_re(insolation_earth):

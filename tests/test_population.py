@@ -3,10 +3,14 @@ import math
 import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
-from galactic.generate import M_EARTH, PLANET_LETTERS, R_EARTH_KM, generate_planet, generate_system_around
-from galactic.population import (
-    cold_m_dwarfs, draw, epos_first_period, inner_planet_count, kepler_eccentricity, rv_eccentricity, temperate_survey,
+from galactic.generate import (
+    AU_KM, M_EARTH, PLANET_LETTERS, R_EARTH_KM, _plan_orbits, generate_planet, generate_system_around,
 )
+from galactic.population import (
+    cold_giants, cold_m_dwarfs, draw, epos_first_period, extrapolated_inner_count, inner_planet_count,
+    kepler_eccentricity, rv_eccentricity, temperate_survey,
+)
+from galactic.orbits import orbital_period_days
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -58,6 +62,73 @@ def test_incidence_and_positive_multiplicity_decline_for_hot_hosts():
         assert sum(hosts) / len(hosts) == pytest.approx(mean, abs=0.12)
     for temperature in (2999, 7501):
         assert inner_planet_count(SeededRandom(3), temperature) is None
+
+
+@pytest.mark.parametrize(("edge", "neighbour"), [(3000, 2600), (7500, 8500)])
+def test_adjacent_hosts_continue_the_nearest_inner_population(edge, neighbour):
+    def counts(temperature):
+        rng = SeededRandom(27, "inner edge")
+        return [extrapolated_inner_count(rng, temperature) for _ in range(128)]
+
+    assert counts(edge) == counts(neighbour)
+    assert 0 in counts(neighbour) and any(counts(neighbour))
+    assert not any(counts(2300))
+    assert not any(counts(11_000))
+
+
+def test_cold_rv_rates_respond_to_host_properties_only_in_the_overlap_band():
+    def rates(mass, feh):
+        rng = SeededRandom(37, "RV hosts")
+        bins = [0, 0]
+        for _ in range(4096):
+            for distance, _ in cold_giants(rng, 5772, mass, feh):
+                bins[int(distance >= 8)] += 1
+        return tuple(count / 4096 for count in bins)
+
+    reference, outer = rates(1, 0)
+    assert reference == pytest.approx(0.141, abs=0.02)
+    assert outer == pytest.approx(0.089, abs=0.02)
+    assert rates(0.8, 0)[0] < reference < rates(1.2, 0)[0]
+    assert rates(1, -0.3)[0] < reference < rates(1, 0.3)[0]
+    assert rates(1, 0.3)[1] == pytest.approx(outer, abs=0.02)
+
+
+def test_wide_imaging_giants_follow_the_host_mass_fit_and_survey_domain():
+    def sample(mass):
+        rng = SeededRandom(9, "wide host mass")
+        return [planet for _ in range(4096) for planet in cold_giants(rng, 8500, mass, 0)]
+
+    reference = sample(1.75)
+    edge = sample(1.8)
+    assert len(reference) / 4096 == pytest.approx(0.035, abs=0.01)
+    assert len(edge) > len(sample(1.55))
+    assert sample(3) == edge  # do not extrapolate the rise past the possible turnover
+    assert all(10 <= distance < 100 and 5 <= mass / 317.83 < 13 for distance, mass in edge)
+    assert sum(distance < 20 for distance, _ in edge) / len(edge) == pytest.approx(0.475, abs=0.09)
+    assert not sample(5.01)
+
+
+def test_a_star_null_detections_replace_only_the_short_small_planet_cells():
+    star = main_sequence_star("A", 2)
+    counts = [0, 0, 0]
+    longer_small = 0
+    for seed in range(4096):
+        for slot in _plan_orbits(seed, "A", star, 0):
+            period = orbital_period_days(slot.distance_au * AU_KM, star.mass_kg)
+            planet = slot.survey_prior
+            if planet is None and slot.mass_prior_kg is None:
+                planet = draw(SeededRandom(seed, f"A/{slot.index}"), temperature_k=star.temperature_k,
+                              period_days=period, insolation_earth=star.luminosity_solar / slot.distance_au**2)
+            if planet is None or not 1 <= planet.radius_earth < 8:
+                continue
+            if 0.5 <= period < 10:
+                counts[int(math.log2(planet.radius_earth))] += 1
+            elif 10 <= period < 400:
+                longer_small += 1
+    assert counts[0] / 4096 == pytest.approx(0.0335, abs=0.007)
+    assert counts[1] / 4096 < 0.0047  # published 2σ upper limit is not a detected rate
+    assert counts[2] / 4096 < 0.0011
+    assert longer_small > 200
 
 
 def test_cold_giants_can_exist_without_an_inner_system():
