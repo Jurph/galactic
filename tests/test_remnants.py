@@ -70,8 +70,8 @@ def test_white_dwarf_history_uses_progenitor_flux_then_freezes():
                     has_methane=False), host=host)
     assert volatiles.flux_w_m2(planet, 1e8) > 1000
     assert volatiles.flux_w_m2(planet, age) < 0.1
-    _, balance, _ = volatiles.evolve(SeededRandom(1, "wd"), planet, retains_atmosphere=True)
-    assert balance.mean_k < 200
+    snapshot = volatiles.evolve(SeededRandom(1, "wd"), planet, retains_atmosphere=True)
+    assert snapshot.climate.surface_temperature_k < 200
 
 
 def test_white_dwarf_exports_temperature_after_co2_freezes_out():

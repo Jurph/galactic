@@ -158,13 +158,17 @@ def _star_locked_profile(angles: tuple[float, ...], mean_k: float, redistributio
     return tuple(mean_k * s / mean_t4**0.25 for s in shape)
 
 
+def _profile_angles(locked: bool, step_deg: float) -> tuple[float, ...]:
+    span = 180.0 if locked else 90.0
+    steps = round(span / step_deg)
+    return tuple(span * i / steps for i in range(steps + 1))
+
+
 def temperature_profiles(
     mean_k: float, redistribution: float, locked_to_star: bool, axial_tilt_deg: float, step_deg: float
 ) -> tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...], tuple[float, ...]]:
     """Angles, annual-mean temperatures, coldest-season temperatures, and area weights."""
-    span = 180.0 if locked_to_star else 90.0
-    count = round(span / step_deg) + 1
-    angles = tuple(span * i / (count - 1) for i in range(count))
+    angles = _profile_angles(locked_to_star, step_deg)
     if locked_to_star:
         annual = _star_locked_profile(angles, mean_k, redistribution)
         coldest = annual
@@ -234,6 +238,25 @@ def derive_climate(
                             locked_to_star=locked_to_star, solid_surface=solid_surface)
 
 
+def _balance_temperatures(balance: Balance, angles: tuple[float, ...]) -> tuple[float, ...]:
+    centres, temps = balance.geometry.centres_deg, balance.temperatures_k
+    return tuple(_interpolate(centres, temps, a) for a in angles)
+
+
+def _liquid_area(angles: tuple[float, ...], temps: tuple[float, ...], boil: float, locked: bool) -> float:
+    return max(0.0, _fraction_below(angles, temps, boil, locked)
+               - _fraction_below(angles, temps, WATER_FREEZE_K, locked))
+
+
+def ocean_fraction_from_balance(balance: Balance, water_cover: float, pressure_bar: float) -> float:
+    """The same liquid area reported by the final climate; the sea-ice albedo ramp is not a phase rule."""
+    if water_cover <= TRACE_FRACTION or (boil := water_boiling_point_k(pressure_bar)) is None:
+        return 0.0
+    locked = balance.geometry.locked
+    angles = _profile_angles(locked, PROFILE_STEP_DEG)
+    return water_cover * _liquid_area(angles, _balance_temperatures(balance, angles), boil, locked)
+
+
 def climate_from_balance(
     balance: Balance, atmosphere: Atmosphere, composition: Composition, *, axial_tilt_deg: float,
 ) -> Climate:
@@ -241,19 +264,18 @@ def climate_from_balance(
     exported profile grid. The balance is annual-mean only, so the coldest season keeps the analytic
     profiles' seasonal swing below the annual mean."""
     locked = balance.geometry.locked
-    centres, temps = balance.geometry.centres_deg, balance.temperatures_k
     mean = balance.mean_k
     redistribution = heat_redistribution(atmosphere.surface_pressure_bar)
     angles, analytic_annual, analytic_coldest, _ = temperature_profiles(
         mean, redistribution, locked, axial_tilt_deg, PROFILE_STEP_DEG)
-    annual = tuple(_interpolate(centres, temps, a) for a in angles)
+    annual = _balance_temperatures(balance, angles)
     coldest = annual if locked else tuple(
         max(NIGHT_FLOOR_K, t - (a - c)) for t, a, c in zip(annual, analytic_annual, analytic_coldest))
     absorbed_k = (balance.absorbed_w_m2 / 4 / 5.670374419e-8) ** 0.25 if balance.absorbed_w_m2 > 0 else 0.0
     tau = (4 / 3) * ((mean / absorbed_k) ** 4 - 1) if absorbed_k > 0 else 0.0
     return replace(_surface_climate(max(0.0, tau), mean, redistribution, angles, annual, coldest, atmosphere,
                                     composition, locked_to_star=locked, solid_surface=True),
-                   radiation_basis=balance.basis)
+                   radiation_basis=balance.basis, solver_converged=balance.converged)
 
 
 def _interpolate(xs: tuple[float, ...], ys: tuple[float, ...], x: float) -> float:
@@ -280,10 +302,8 @@ def _surface_climate(
     ice_line = None
     phase = "none"
     if solid_surface and water > TRACE_FRACTION:
-        liquid = (_fraction_below(angles, annual, boil, locked_to_star)
-                  - _fraction_below(angles, annual, WATER_FREEZE_K, locked_to_star)
-                  if boil is not None else 0.0)
-        ocean = water * max(0.0, liquid)
+        if boil is not None:
+            ocean = water * _liquid_area(angles, annual, boil, locked_to_star)
         if atmosphere.surface_pressure_bar >= WATER_TRIPLE_POINT_BAR:
             ice_threshold = WATER_FREEZE_K
         elif atmosphere.present:

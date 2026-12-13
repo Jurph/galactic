@@ -15,8 +15,8 @@ runner moves mass between reservoirs over coarse intervals and at dated impacts:
   in a planet's life leaves a different present.
 
 The climate at each interval comes from energy_balance, which in turn sets weathering, condensation and
-whether water is liquid. The result is the present ledger plus a short record of the events that changed
-it. Every reservoir is a mass in kg (model.Reservoirs states the bookkeeping).
+whether water is liquid. Evolution returns one present snapshot. Every reservoir is a mass in kg
+(model.Reservoirs states the bookkeeping).
 
 Not modelled yet: seafloor weathering (ocean worlds without land never draw CO2 down), stagnant-lid
 outgassing, declining interior heat (outgassing is a constant fraction of the stock per year), small
@@ -56,8 +56,9 @@ from . import radiation
 from . import stellar_history
 from .atmospheres import RUNAWAY_GREENHOUSE, habitable_flux
 from .bombardment import VARIETY_DENSITY, Impact
-from .model import Atmosphere, Composition, Reservoirs, Spin, VolatileEvent, Volatiles
-from .surface import admixture, cover_materials
+from .climate import ROCK_SOLIDUS_K, climate_from_balance, ocean_fraction_from_balance
+from .model import Atmosphere, Climate, Composition, Reservoirs, Spin, VolatileEvent, Volatiles
+from .surface import REWORKING_GYR, admixture, cover_materials
 from .procgen import SeededRandom
 
 G = 6.674e-11
@@ -122,11 +123,6 @@ ICE_DENSITY = 917.0  # kg/m³, ice Ih
 # Atmosphere classes for renderers and the finder, from the present gas mix.
 NO_AIR_BAR = 1e-5  # below this the air is an exosphere (the Moon, Mercury)
 THICK_CO2_BAR = 10.0
-
-
-def atmosphere_from(volatiles: Volatiles, planet: Planet, surface_temperature_k: float) -> Atmosphere:
-    """The Atmosphere record: total pressure, gas mix, mean molecular mass and scale height."""
-    return _air({s: volatiles.species(s) for s in SPECIES}, planet, surface_temperature_k)
 
 
 def _air(ledger: dict[str, Reservoirs], planet: Planet, surface_temperature_k: float) -> Atmosphere:
@@ -331,18 +327,11 @@ def climate_now(planet: Planet, ledger: dict[str, Reservoirs], flux: float, star
                     geometry_=geometry, diffusion=diffusion, start_k=start)
 
 
-def liquid_fraction(balance: eb.Balance, planet: Planet, ledger: dict[str, Reservoirs]) -> float:
-    """Area of open liquid water: ocean cover on belts above freezing and below boiling."""
-    from .climate import water_boiling_point_k
-    pressures = partial_pressures_bar(ledger, planet)
-    boil = water_boiling_point_k(sum(pressures.values()))
-    if boil is None:
-        return 0.0
+def _liquid_fraction(balance: eb.Balance, planet: Planet, ledger: dict[str, Reservoirs]) -> float:
     cover = planet.cover(ledger["H2O"].surface)
-    weights = balance.geometry.weights
-    total = sum(weights)
-    return sum(w * cover * (1 - eb.ice_fraction(t)) for w, t in zip(weights, balance.temperatures_k)
-               if t < boil) / total
+    if not cover:
+        return 0.0
+    return ocean_fraction_from_balance(balance, cover, sum(partial_pressures_bar(ledger, planet).values()))
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -427,7 +416,7 @@ def _carbon_step(ledger: dict[str, Reservoirs], planet: Planet, flux: float, was
         if key not in memo:
             s = state(atm)
             balance = climate_now(planet, s, flux, start)
-            if liquid_fraction(balance, planet, s) > LIQUID_TRACE:
+            if _liquid_fraction(balance, planet, s) > LIQUID_TRACE:
                 phase = 0
             else:
                 phase = -1 if balance.mean_k < eb.WATER_FREEZE_K else 1
@@ -626,6 +615,24 @@ def _mean_molecular_kg(ledger: dict[str, Reservoirs]) -> float:
 # ---------------------------------------------------------------------------------------------------------
 # The history
 # ---------------------------------------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class PlanetSnapshot:
+    """One observation of an evolved rocky planet; projections are made from its final solve and ledger."""
+
+    time_myr: float
+    volatiles: Volatiles
+    atmosphere: Atmosphere
+    composition: Composition
+    climate: Climate
+    spin: Spin
+    balance: eb.Balance  # native solver grid for radiative diagnostics
+    biosphere: bool
+
+    @property
+    def albedo(self) -> float:
+        return self.balance.planetary_albedo
+
+
 @dataclass(slots=True)
 class _Run:
     planet: Planet  # with the spin of the moment
@@ -633,7 +640,6 @@ class _Run:
     spin: Spin
     events: list[VolatileEvent] = field(default_factory=list)
     liquid_since: float | None = None
-    liquid: bool = False
     life: bool = False  # the biosphere layer: oxygenic photosynthesis has begun
     balance: eb.Balance | None = None
     spin_time_myr: float = 0.0
@@ -643,7 +649,7 @@ class _Run:
         """Advance the spin to ``time_myr`` under the present air and oceans, and let the planet turn with it."""
         if track is not None and time_myr > self.spin_time_myr:
             temperature = self.balance.mean_k if self.balance else 288.0
-            ocean = liquid_fraction(self.balance, self.planet, self.ledger) if self.balance else 0.0
+            ocean = _liquid_fraction(self.balance, self.planet, self.ledger) if self.balance else 0.0
             self.spin = track.advance(self.spin, (time_myr - self.spin_time_myr) * 1e6,
                                       _air(self.ledger, self.planet, temperature), ocean,
                                       flux_w_m2(self.planet, time_myr * 1e6))
@@ -680,9 +686,8 @@ def evolve(
     giant_impacts: tuple[Impact, ...] = (), ledger: dict[str, Reservoirs] | None = None,
     oxygenic_life: tuple[bool, float] = (False, math.inf), spin: Spin | None = None,
     spin_track: SpinTrack | None = None,
-) -> tuple[Volatiles, eb.Balance, Spin]:
-    """Run a rocky planet from shortly after formation to its present age; return the ledger, the present
-    climate and the present spin.
+) -> PlanetSnapshot:
+    """Run a rocky planet from formation to one completed observation at its present age.
 
     ``oxygenic_life`` is (life arises, delay in Gyr from continuous surface liquid to an oxygenated air):
     the biosphere layer, off unless the caller asks. With a ``spin_track`` the spin evolves under the air
@@ -719,7 +724,8 @@ def evolve(
         flux = flux_w_m2(here, edge * 1e6)
         _steam(run, previous, edge, escaping)
         if years > 0:
-            run.ledger, balance, threshold = _carbon_step(run.ledger, here, flux, run.liquid, years, escaping=escaping)
+            run.ledger, balance, threshold = _carbon_step(run.ledger, here, flux, run.liquid_since is not None,
+                                                          years, escaping=escaping)
             if threshold and not any(e.kind == "limit_cycle" for e in run.events):
                 run.events.append(VolatileEvent(edge, "limit_cycle", "CO2 builds until the ice melts, then weathering "
                                                 "draws it down and the planet refreezes (carbonate–silicate limit cycle)"))
@@ -737,17 +743,25 @@ def evolve(
         if here.cover(run.ledger["H2O"].surface) != water_cover:
             balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
             run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
-        _track_liquid(run, balance, edge)
-        from .climate import ROCK_SOLIDUS_K
-        run.planet = replace(run.planet, molten=balance.mean_k >= ROCK_SOLIDUS_K, liquid_water_gyr=(
-            run.planet.liquid_water_gyr + years / 1e9 if run.liquid else run.planet.liquid_water_gyr))
+        liquid = _liquid_fraction(balance, here, run.ledger) > LIQUID_TRACE
+        molten = balance.mean_k >= ROCK_SOLIDUS_K
+        wet_gyr = here.liquid_water_gyr + years / 1e9 if liquid else here.liquid_water_gyr
+        crust_changed = molten != here.molten or (
+            not molten and min(wet_gyr, REWORKING_GYR) != min(here.liquid_water_gyr, REWORKING_GYR))
+        run.planet = replace(run.planet, molten=molten, liquid_water_gyr=wet_gyr)
+        oxygen = run.ledger["O2"].atmosphere
         if years > 0:
-            _maybe_oxygenate(run, oxygenic_life, edge)
-            oxygen = run.ledger["O2"].atmosphere
-            _oxygen(run, years, escaping)
-            if run.ledger["O2"].atmosphere != oxygen:
-                balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
-                run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
+            if liquid:
+                since = run.liquid_since if run.liquid_since is not None else edge
+                _maybe_oxygenate(run, oxygenic_life, edge, since)
+            _oxygen(run, years, escaping, liquid)
+        if crust_changed or run.ledger["O2"].atmosphere != oxygen:
+            # Refresh derived climate from the committed crust and air. Do not run elapsed processes again.
+            here = replace(here, molten=molten, liquid_water_gyr=wet_gyr)
+            balance = climate_now(here, run.ledger, flux, balance.temperatures_k)
+            run.ledger, balance = _equilibrate_co2(run.ledger, here, flux, balance)
+            liquid = _liquid_fraction(balance, here, run.ledger) > LIQUID_TRACE
+        _track_liquid(run, liquid, edge)
         run.balance = balance
         previous = edge
 
@@ -789,10 +803,15 @@ def evolve(
         checkpoint(edge)
     final = run.balance
     assert final is not None  # at least one interval always runs
-    return Volatiles(co2=run.ledger["CO2"], n2=run.ledger["N2"], o2=run.ledger["O2"], h2o=run.ledger["H2O"],
-                     events=tuple(sorted(run.events, key=lambda event: event.time_myr)), retains_atmosphere=retains_atmosphere,
-                     liquid_since_myr=run.liquid_since, liquid_water_gyr=run.planet.liquid_water_gyr,
-                     climate_basis=final.basis), final, run.spin
+    record = Volatiles(co2=run.ledger["CO2"], n2=run.ledger["N2"], o2=run.ledger["O2"], h2o=run.ledger["H2O"],
+                       events=tuple(sorted(run.events, key=lambda event: event.time_myr)), retains_atmosphere=retains_atmosphere,
+                       liquid_since_myr=run.liquid_since, liquid_water_gyr=run.planet.liquid_water_gyr,
+                       climate_basis=final.basis)
+    atmosphere = _air(run.ledger, run.planet, final.mean_k)
+    composition = replace(planet.composition, water_coverage=planet.cover(record.h2o.surface))
+    climate = climate_from_balance(final, atmosphere, composition, axial_tilt_deg=run.spin.axial_tilt_deg)
+    return PlanetSnapshot(age_myr, record, atmosphere, composition, climate, run.spin, final,
+                          run.life and climate.ocean_fraction > LIQUID_TRACE)
 
 
 def _steam(run: _Run, start_myr: float, end_myr: float, escaping: bool) -> None:
@@ -885,31 +904,29 @@ def _photolysis_kg(planet: Planet, steam_kg: float, o2_kg: float, time_years: fl
     return lost, lost * 8 / 9 * (1 - eta)
 
 
-def _track_liquid(run: _Run, balance: eb.Balance, time_myr: float) -> None:
+def _track_liquid(run: _Run, liquid: bool, time_myr: float) -> None:
     """Note when surface water freezes over or thaws."""
-    liquid = liquid_fraction(balance, run.planet, run.ledger) > LIQUID_TRACE
-    if liquid and not run.liquid:
+    if liquid and run.liquid_since is None:
         run.liquid_since = time_myr
         if any(e.kind == "froze" for e in run.events):
             run.events.append(VolatileEvent(time_myr, "thawed", "surface water thawed"))
-    elif run.liquid and not liquid:
+    elif not liquid and run.liquid_since is not None:
         run.liquid_since = None
         run.events.append(VolatileEvent(time_myr, "froze", "the surface water froze over"))
-    run.liquid = liquid
 
 
-def _maybe_oxygenate(run: _Run, oxygenic_life: tuple[bool, float], time_myr: float) -> None:
+def _maybe_oxygenate(run: _Run, oxygenic_life: tuple[bool, float], time_myr: float, liquid_since: float) -> None:
     """The biosphere layer: oxygenic life appears once surface water has been liquid long enough."""
     arises, delay_gyr = oxygenic_life
-    if not arises or run.life or run.liquid_since is None:
+    if not arises or run.life:
         return
-    if (time_myr - run.liquid_since) / 1e3 < delay_gyr:
+    if (time_myr - liquid_since) / 1e3 < delay_gyr:
         return
     run.life = True
     run.events.append(VolatileEvent(time_myr, "oxygenated", "photosynthesis filled the air with oxygen"))
 
 
-def _oxygen(run: _Run, years: float, escaping: bool) -> None:
+def _oxygen(run: _Run, years: float, escaping: bool, liquid: bool) -> None:
     """O2 in the air: lost with everything else beyond the cosmic shoreline; otherwise oxidising the surface at
     Earth's sink rate scaled by outgassing; held at Earth's column while photosynthesis runs."""
     o2 = run.ledger["O2"]
@@ -920,7 +937,7 @@ def _oxygen(run: _Run, years: float, escaping: bool) -> None:
     stock = (co2.interior + co2.crust) / ((EARTH_MANTLE_CO2 + EARTH_SURFACE_CO2) * M_EARTH)
     sunk = min(o2.atmosphere, EARTH_O2_SINK_KG_YR * stock * years)
     o2 = replace(o2, atmosphere=o2.atmosphere - sunk, crust=o2.crust + sunk)
-    if run.life and run.liquid:
+    if run.life and liquid:
         target = EARTH_O2_COLUMN_KG_M2 * run.planet.area_m2
         made = max(0.0, target - o2.atmosphere)
         o2 = replace(o2, atmosphere=o2.atmosphere + made, produced=o2.produced + made)

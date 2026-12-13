@@ -7,7 +7,6 @@ import pytest
 
 from galactic import energy_balance as eb
 from galactic import radiation, stellar_history, volatiles
-from galactic.climate import climate_from_balance
 from galactic.surface import cover_materials
 from galactic.bombardment import Impact
 from galactic.procgen import SeededRandom
@@ -112,13 +111,13 @@ def test_air_below_the_tables_radiates_from_its_adiabat_and_scatters_more():
 
 def test_earth_history_ends_temperate_with_earth_like_co2():
     """Earth's own outgassing and weathering, run from a faint young Sun, end near present Earth."""
-    record, balance, _ = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True,
-                                       ledger=earth_ledger())
-    co2 = pressures(record)["CO2"]
-    assert 280 < balance.mean_k < 296
-    assert 1e-4 < co2 < 1e-3
-    assert volatiles.liquid_fraction(balance, EARTH, {s: record.species(s) for s in SPECIES}) > 0.3
-    assert any(e.kind == "limit_cycle" for e in record.events)  # the faint young Sun's snowball episodes
+    snapshot = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger())
+    assert 280 < snapshot.climate.surface_temperature_k < 296
+    assert 1e-4 < dict(snapshot.atmosphere.gases)["CO2"] < 1e-3
+    assert snapshot.climate.ocean_fraction > 0.3
+    assert snapshot.volatiles.liquid_since_myr is not None
+    assert snapshot.climate.solver_converged is True
+    assert any(e.kind == "limit_cycle" for e in snapshot.volatiles.events)  # faint young Sun snowballs
 
 
 def test_every_kilogram_is_accounted_for():
@@ -128,8 +127,8 @@ def test_every_kilogram_is_accounted_for():
     impacts = (giant_impact(300.0, 0.3), Impact(1000.0, 1e17, 50.0, "reservoir", "O", 0.5 * 1e17 * 2e4**2 / EARTH.mass_kg))
     for planet in (EARTH, VENUS):
         start = earth_ledger()
-        record, _, _ = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True, ledger=dict(start),
-                                        giant_impacts=impacts[:1], impacts=impacts[1:])
+        record = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True, ledger=start,
+                                  giant_impacts=impacts[:1], impacts=impacts[1:]).volatiles
         for species in SPECIES:
             before = start[species].bound
             after = record.species(species)
@@ -157,11 +156,9 @@ def test_dated_impact_adds_its_water_once_and_publishes_a_frozen_world():
     before = replace(planet, age_years=planet.age_years - 1)
     assert evolve(before, (impact,)) == evolve(before), "a future impact must not change the world"
 
-    record, balance, spin = evolve(planet, (impact,))
-    atmosphere = volatiles.atmosphere_from(record, planet, balance.mean_k)
-    cover = planet.cover(record.h2o.surface)
-    climate = climate_from_balance(balance, atmosphere, replace(dry, water_coverage=cover),
-                                   axial_tilt_deg=spin.axial_tilt_deg)
+    snapshot = evolve(planet, (impact,))
+    record, climate = snapshot.volatiles, snapshot.climate
+    assert snapshot.time_myr == arrival_myr
     assert climate.water_phase == "ice"
     assert record.liquid_since_myr is None
     # One payload covers about 9.52% of an Earth-sized surface at the model's present ocean depth.
@@ -191,9 +188,8 @@ def test_impact_water_cannot_photolyse_before_it_arrives():
     def water_history(arrival_myr):
         impact = Impact(arrival_myr, mass, 0.0, "reservoir", "O",
                         0.5 * mass * planet.escape_m_s**2 / planet.mass_kg)
-        record, _, _ = volatiles.evolve(SeededRandom(7, "late water"), planet, retains_atmosphere=True,
-                                       ledger=initial, impacts=(impact,))
-        return record.h2o
+        return volatiles.evolve(SeededRandom(7, "late water"), planet, retains_atmosphere=True,
+                                ledger=initial, impacts=(impact,)).volatiles.h2o
 
     at_observation = water_history(5.0)
     assert at_observation.atmosphere == pytest.approx(1.878e20, rel=0.002)  # steam, with no time to escape
@@ -204,8 +200,8 @@ def test_impact_water_cannot_photolyse_before_it_arrives():
 def test_the_same_impact_late_leaves_less_air_than_early():
     """An early loss has billions of years of outgassing to make up; a late one does not."""
     def nitrogen(time_myr: float) -> float:
-        record, _, _ = volatiles.evolve(SeededRandom(3, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
-                                     giant_impacts=(giant_impact(time_myr, 0.55),))
+        record = volatiles.evolve(SeededRandom(3, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
+                                  giant_impacts=(giant_impact(time_myr, 0.55),)).volatiles
         assert any(e.kind == "giant_impact" for e in record.events)
         return pressures(record)["N2"]
 
@@ -215,13 +211,14 @@ def test_the_same_impact_late_leaves_less_air_than_early():
 def test_venus_steams_its_oceans_away_and_keeps_its_carbon_in_the_air():
     """Inside the runaway limit the oceans are steam, the star's XUV splits them and hydrogen escapes; with
     no water there is no weathering, so outgassed CO2 builds up in the air."""
-    record, balance, _ = volatiles.evolve(SeededRandom(4, "test"), VENUS, retains_atmosphere=True)
+    snapshot = volatiles.evolve(SeededRandom(4, "test"), VENUS, retains_atmosphere=True)
+    record = snapshot.volatiles
     kinds = {e.kind for e in record.events}
     assert {"runaway", "desiccated"} <= kinds
     assert record.h2o.surface == 0 and record.h2o.atmosphere == 0
     assert record.co2.atmosphere > record.co2.crust
     assert volatiles.partial_pressures_bar({s: record.species(s) for s in SPECIES}, VENUS)["CO2"] > 30
-    assert balance.mean_k > 600
+    assert snapshot.climate.surface_temperature_k > 600
 
 
 def test_a_young_m_dwarf_strips_a_habitable_zone_planet_and_leaves_oxygen():
@@ -233,7 +230,7 @@ def test_a_young_m_dwarf_strips_a_habitable_zone_planet_and_leaves_oxygen():
     planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, teff, luminosity, math.sqrt(luminosity / 0.7), 0.0,
                               0.0, True, 5e9, 0.71, 0.15, volatiles.EARTH_COMPOSITION)
     assert volatiles.in_runaway(planet, 1e7) and not volatiles.in_runaway(planet, 5e9)
-    record, _, _ = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True)
+    record = volatiles.evolve(SeededRandom(2, "test"), planet, retains_atmosphere=True).volatiles
     assert record.events[0].kind == "runaway"
     assert record.h2o.consumed > 0.5 * volatiles.EARTH_OCEAN_KG
     assert record.o2.produced > 1e20
@@ -250,8 +247,7 @@ def test_a_locked_planet_freezes_its_water_onto_the_night_side():
     def run(locked: bool):
         planet = volatiles.Planet(volatiles.M_EARTH, 6371.0, 5514.0, 3300.0, 0.01, math.sqrt(0.01 / 0.25), 0.0, 0.0,
                                   locked, 5e9, 0.71, 0.3, volatiles.EARTH_COMPOSITION)
-        record, _, _ = volatiles.evolve(SeededRandom(3, "test"), planet, retains_atmosphere=True, ledger=earth_ledger())
-        return record
+        return volatiles.evolve(SeededRandom(3, "test"), planet, retains_atmosphere=True, ledger=earth_ledger()).volatiles
 
     locked = run(True)
     assert any(e.kind == "water_trapped" for e in locked.events)
@@ -259,16 +255,25 @@ def test_a_locked_planet_freezes_its_water_onto_the_night_side():
     assert run(False).h2o.cold_trap == 0
 
 
-def test_oxygen_appears_only_where_the_biosphere_layer_gives_life():
-    record, _, _ = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger())
-    alive, _, _ = volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
-                                   oxygenic_life=(True, 2.0))
-    assert pressures(record)["O2"] == 0
-    assert any(e.kind == "oxygenated" for e in alive.events)
-    assert 0.1 < pressures(alive)["O2"] < 0.3
+def test_oxygenation_requires_continuous_liquid_water_not_total_wet_time():
+    def history(delay: float):
+        return volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),
+                                oxygenic_life=(True, delay))
+
+    delayed = history(2.0)
+    assert delayed.volatiles.liquid_water_gyr > 2.0  # interrupted by a freeze
+    assert delayed.volatiles.liquid_since_myr is not None
+    assert delayed.time_myr - delayed.volatiles.liquid_since_myr < 2000.0
+    assert not any(e.kind == "oxygenated" for e in delayed.volatiles.events)
+    assert "O2" not in dict(delayed.atmosphere.gases)
+
+    alive = history(0.5)
+    assert alive.biosphere
+    assert any(e.kind == "oxygenated" for e in alive.volatiles.events)
+    assert 0.1 < dict(alive.atmosphere.gases)["O2"] < 0.3
 
 
 def test_an_escaping_planet_keeps_no_air():
-    record, _, _ = volatiles.evolve(SeededRandom(5, "test"), EARTH, retains_atmosphere=False, ledger=earth_ledger())
+    record = volatiles.evolve(SeededRandom(5, "test"), EARTH, retains_atmosphere=False, ledger=earth_ledger()).volatiles
     assert sum(pressures(record).values()) == 0
     assert record.n2.space > 0

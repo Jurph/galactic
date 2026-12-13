@@ -104,6 +104,7 @@ class Climate:
     co2_frost_fraction: float
     melt_fraction: float  # surface above rock solidus (lava)
     radiation_basis: str = "grey"  # grey optical depth, or the HEXTOR radiative-transfer table it came from
+    solver_converged: bool | None = None  # numerical solver status; None for analytic climates
 
 
 BasinFill = Literal["none", "water", "ice", "magma", "lava"]  # magma = solidified mare plains; lava = molten now

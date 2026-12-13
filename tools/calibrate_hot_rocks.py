@@ -69,10 +69,8 @@ def history(planet: volatiles.Planet, seed: int, name: str) -> tuple[float, floa
     insolation = planet.luminosity_solar / planet.distance_au**2
     escape = planet.escape_m_s / 1000
     retains = rng.uniform(0, 1) < retention_probability(insolation, escape, planet.luminosity_solar)
-    record, balance, _ = volatiles.evolve(rng, planet, retains_atmosphere=retains)
-    ledger = {s: record.species(s) for s in volatiles.SPECIES}
-    pressure = sum(volatiles.partial_pressures_bar(ledger, planet).values())
-    return dayside_temperature(balance), pressure, retains
+    snapshot = volatiles.evolve(rng, planet, retains_atmosphere=retains)
+    return dayside_temperature(snapshot.balance), snapshot.atmosphere.surface_pressure_bar, retains
 
 
 def main() -> None:
