@@ -181,6 +181,9 @@ class Planet:
     # surface is molten. Fresh basaltic crust at formation.
     liquid_water_gyr: float = 0.0
     molten: bool = False
+    # A white dwarf's planet lived first around its progenitor, on an orbit narrower by the mass the star
+    # later lost (stellar_history.RemnantHost); None around a main-sequence star.
+    host: stellar_history.RemnantHost | None = None
 
     def ground(self, ledger: dict[str, Reservoirs], ocean_fraction: float, water: bool) -> eb.Ground:
         """What the energy balance sees of the surface: the bare land's materials and the minerals mixed
@@ -242,19 +245,38 @@ def bar_to_kg(pressure_bar: float, species: str, planet: Planet, ledger: dict[st
 
 
 def luminosity_at(planet: Planet, time_years: float) -> float:
-    """The host's luminosity then: its present one times the BHAC15 track's ratio of then to now."""
+    """The host's luminosity then: its present one times the BHAC15 track's ratio of then to now; around a
+    white dwarf, its progenitor's and then its own (``RemnantHost.light``)."""
+    if (host := planet.host) is not None:
+        luminosity, _ = host.light(time_years)
+        return luminosity if host.on_main_sequence(time_years) else (
+            planet.luminosity_solar * luminosity / host.light(planet.age_years)[0])
     ratio, _ = stellar_history.evolution(planet.star_mass_msun, time_years, planet.age_years)
     return planet.luminosity_solar * ratio
 
 
 def star_temperature_at(planet: Planet, time_years: float) -> float:
+    if (host := planet.host) is not None:
+        _, temperature = host.light(time_years)
+        return temperature if host.on_main_sequence(time_years) else (
+            planet.star_temperature_k * temperature / host.light(planet.age_years)[1])
     _, ratio = stellar_history.evolution(planet.star_mass_msun, time_years, planet.age_years)
     return planet.star_temperature_k * ratio
 
 
+def distance_at(planet: Planet, time_years: float) -> float:
+    return planet.distance_au * (planet.host.distance_scale(time_years) if planet.host is not None else 1.0)
+
+
+def xuv_fraction_at(planet: Planet, time_years: float) -> float:
+    if planet.host is not None:
+        return planet.host.xuv_fraction(time_years)
+    return stellar_history.xuv_fraction(planet.star_mass_msun, time_years)
+
+
 def flux_w_m2(planet: Planet, time_years: float) -> float:
     eccentric = 1 / math.sqrt(1 - min(planet.eccentricity, 0.99) ** 2)  # orbit-averaged flux
-    return EARTH_IRRADIANCE_W_M2 * luminosity_at(planet, time_years) / planet.distance_au**2 * eccentric
+    return EARTH_IRRADIANCE_W_M2 * luminosity_at(planet, time_years) / distance_at(planet, time_years)**2 * eccentric
 
 
 def in_runaway(planet: Planet, time_years: float) -> bool:
@@ -662,6 +684,8 @@ def evolve(
         run.events.append(VolatileEvent(0.0, "escape", "stellar XUV strips whatever reaches the air"))
     start = min(FIRST_STEP_MYR, age_myr)
     edges = [start * (age_myr / start) ** (i / STEPS) for i in range(STEPS + 1)] if age_myr > start else [age_myr]
+    if planet.host is not None and start < planet.host.main_sequence_years / 1e6 < age_myr:
+        edges = sorted({*edges, planet.host.main_sequence_years / 1e6})  # the progenitor's light ends here
     dated = sorted([(i.time_myr, False, i) for i in impacts] + [(i.time_myr, True, i) for i in giant_impacts],
                    key=lambda item: item[0])
     cursor = 0
@@ -680,7 +704,9 @@ def evolve(
                 kind = "giant_impact" if giant else "impact_erosion"
                 run.events.append(VolatileEvent(time_myr, kind, f"an impact blew off {lost:.0%} of the air"))
         run.follow(spin_track, edge)
-        here = run.planet
+        # Around a white dwarf the light's colour changes with the host (energy_balance weights by it).
+        here = run.planet if run.planet.host is None else replace(
+            run.planet, star_temperature_k=star_temperature_at(run.planet, edge * 1e6))
         years = (edge - previous) * 1e6
         flux = flux_w_m2(here, edge * 1e6)
         _steam(run, previous, edge, escaping)
@@ -774,7 +800,7 @@ def _photolysis_kg(planet: Planet, steam_kg: float, o2_kg: float, time_years: fl
     Hydrogen escapes at the energy-limited rate, minus what it spends dragging oxygen (η), or at the
     diffusion limit through the oxygen already present, whichever is smaller; at the diffusion limit no
     oxygen escapes. Each kilogram of hydrogen lost destroys nine of water."""
-    f_xuv = stellar_history.xuv_fraction(planet.star_mass_msun, time_years) * flux_w_m2(planet, time_years)
+    f_xuv = xuv_fraction_at(planet, time_years) * flux_w_m2(planet, time_years)
     radius = planet.radius_km * 1000
     g = planet.gravity
     reference = XUV_EFFICIENCY * f_xuv * radius / (4 * G * planet.mass_kg * HYDROGEN_KG)  # H atoms m⁻² s⁻¹

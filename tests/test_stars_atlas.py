@@ -9,7 +9,7 @@ import pytest
 from galactic.atlas import PRESETS, Atlas, ensure_built, find, nearby_sectors
 from galactic.galaxy import MILKY_WAY, stellar_density, stellar_profile
 from galactic.procgen import SeededRandom, generate_planet_type
-from galactic.stars import RealStar, kroupa_mass, main_sequence_star, sector_of, sector_stars, sun_position_pc
+from galactic.stars import RealStar, kroupa_mass, lifetime_gyr, main_sequence_star, sector_of, sector_stars, sun_position_pc
 
 
 def test_sectors_are_the_same_every_time_and_hold_the_local_census():
@@ -56,9 +56,10 @@ def test_massive_old_stars_have_left_the_main_sequence():
     sector = sector_of((sun[0] + 40, sun[1], sun[2]))
     records = [r for r in sector_stars(sector) if not isinstance(r, RealStar)]
     assert records
-    assert all(r.remnant == (r.age_gyr > 10 * r.mass_solar / r.star().luminosity_solar) for r in records)
+    assert all(r.remnant == (r.age_gyr > lifetime_gyr(r.mass_solar)) for r in records)
+    assert all(r.star().spectral_class == "D" for r in records if r.remnant_kind == "white_dwarf")
     handed_out = [r for _, stars in nearby_sectors(sun_position_pc(), 20, MILKY_WAY) for _, r in stars]
-    assert handed_out and not any(r.remnant for r in handed_out)  # searches only see main-sequence stars
+    assert handed_out
 
 
 def test_metal_rich_stars_make_more_giants():

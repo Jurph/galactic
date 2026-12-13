@@ -29,8 +29,8 @@ from .generate import generate_system_for
 from .model import BELT_TYPES, Body, StarSystem
 from .population import GRID_DIR, GRID_FILES
 from .radiation import TABLE_DIR, TABLE_FILES
-from .stellar_history import TRACKS
-from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
+from .stellar_history import TRACKS, WHITE_DWARF_TRACKS
+from .stars import M_SUN_KG, StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 BASELINE_SYSTEMS = 300  # systems nearest the Sun that set how common each feature is
@@ -197,7 +197,7 @@ def model_inputs() -> list[Path]:
             "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py",
             "volatiles.py", "energy_balance.py", "radiation.py", "reflectance.py", "stellar_history.py")
     return ([package / name for name in code] + [GRID_DIR / name for name in GRID_FILES]
-            + [TABLE_DIR / name for name in TABLE_FILES] + [TRACKS]
+            + [TABLE_DIR / name for name in TABLE_FILES] + [TRACKS, WHITE_DWARF_TRACKS]
             + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv")])
 
 
@@ -413,7 +413,7 @@ def prepare(record: StarLike, bodies: list[BodySummary], system: object | None =
     payload = asdict(system) if system is not None and not isinstance(system, dict) else system
     model_blob = encode_model(payload) if payload is not None else None
     row = (record.code, record.x_pc, record.y_pc, record.z_pc, star.spectral_class, star.temperature_k,
-           record.mass_solar, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
+           star.mass_kg / M_SUN_KG, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
            model_blob, payload.get("name") if payload else None, payload.get("age_years") if payload else None,
            MODEL_VERSION if model_blob is not None else None)
     return Prepared(record.code, bodies, row, body_rows(payload, record.code) if payload is not None else [])
@@ -440,11 +440,10 @@ def ensure_built(atlas: Atlas, records: list[StarLike], pool: ProcessPoolExecuto
 
 def nearby_sectors(center: tuple[float, float, float], radius_pc: float,
                    spec: GalaxySpec) -> Iterable[tuple[float, list[tuple[float, StarLike]]]]:
-    """(sector's nearest distance, its main-sequence stars within radius_pc with their distances), nearest
-    sectors first."""
+    """Each sector's nearest distance and its stars within the search radius, nearest sectors first."""
     for sector_distance, sector in sectors_by_distance(center, radius_pc):
         stars = [(r.distance_pc(center), r) for r in sector_stars(sector, spec)]
-        yield sector_distance, [(d, r) for d, r in stars if d <= radius_pc and not r.remnant]
+        yield sector_distance, [(d, r) for d, r in stars if d <= radius_pc]
 
 
 def ensure_baseline(atlas: Atlas, pool: ProcessPoolExecutor | None = None) -> tuple[dict[str, int], int]:

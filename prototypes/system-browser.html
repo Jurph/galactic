@@ -137,7 +137,7 @@
 'use strict';
 const knobs = { ...DEFAULT_KNOBS };
 const STATE_KEY = 'galactic.system-browser', SIDE_KEY = 'galactic.system-browser.side';
-const STAR_CLASSES = ['O', 'B', 'A', 'F', 'G', 'K', 'M'];
+const STAR_CLASSES = ['O', 'B', 'A', 'F', 'G', 'K', 'M', 'D', 'NS', 'BH'];
 const RESULT_LIMIT = 250;
 const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -174,7 +174,7 @@ resizer.onkeydown = ev => {
 };
 
 // ---------------------------------------------------------------------------- library facts
-function starClass(s) { return (s.spectral_class || s.star?.spectral_class || '').slice(0, 1); }
+function starClass(s) { return s.spectral_class || s.star?.spectral_class || ''; }
 function catalogFacts(sys) {
   const all = sys.planets.flatMap(p => [p, ...p.moons]), counted = all.filter(b => !b.belt);
   const solid = counted.filter(b => !['GG', 'IG'].includes(b.type_code));
@@ -205,6 +205,9 @@ const filters = defaultFilters();
 function loadFilters() {
   try {
     const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+    if (saved.classes?.length === 7 && STAR_CLASSES.slice(0, 7).every(c => saved.classes.includes(c))) {
+      saved.classes = STAR_CLASSES;
+    }
     Object.assign(filters, saved, { classes: new Set(saved.classes || STAR_CLASSES), features: new Set(saved.features || []),
                                     sources: new Set(saved.sources || ['generated', 'catalog']) });
     Object.assign(finder, saved.finder || {});

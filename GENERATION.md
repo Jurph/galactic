@@ -158,9 +158,11 @@ K ≥ 3700, else M [7].
 
 2.4.5 Colour: Helland's blackbody-to-RGB fit [83], normalized so the brightest channel is 1.
 
-2.4.6 Main-sequence lifetime `10·m/L` Gyr [7]. A star older than its lifetime is a remnant;
-`generate_system_for` refuses it (`ValueError`), so remnants have no planets in the atlas. Remnant
-systems are `[TODO - find source for white-dwarf planetary-system survival and model them]`.
+2.4.6 At the end of the modeled main-sequence lifetime `10·m/L` Gyr [7], procedural stars
+transition directly to remnants. The mass-only split is white dwarfs below 9 M☉, neutron stars
+from 9 to 25 M☉, and black holes at 25 M☉ and above, a simplification of Heger et al. [186].
+Core-collapse remnants are star-only systems: second-generation planets and survivors from
+collapse are not drawn. Kerr et al. [188] constrain but do not rule out pulsar planets.
 
 2.5 **Real stars.** `data/real-stars.csv` contributes IAU-named stars, every known exoplanet host and
 the CNS5 census [88, 91, 92, 93]. Inside 25 pc only catalog stars are returned. Beyond 25 pc each
@@ -226,8 +228,8 @@ radii in semimajor axis; crowding can lower realized rates. That clearance is no
 test. The extra calibration is not applied to giants or systems with known planets. It makes no
 changes to how atmosphere, surface water, or climate is calculated.
 
-Other out-of-grid planets and remnant survivors remain unmodeled. An empty system means no modeled
-component drew a planet that fit, not that the surveys rule out planets around that star.
+Other out-of-grid planets remain unmodeled. An empty system means no modeled component drew a
+planet that fit, not that the surveys rule out planets around that star. See §4.13 for white dwarfs.
 
 3.3 **Inner edge.** F/G/K inner systems (3900 ≤ T_eff < 7300 K) with at least two planets start from
 the EPOS multi-planet fit [97], Eq. (3), Table 2: probability per `d ln P` proportional to
@@ -577,9 +579,9 @@ moment (§6.7.2, with the history's time under liquid water and its air's oxidat
 spectrum weighted by the host's blackbody (`reflectance.broadband`; held at its edge values outside
 0.35–2.5 µm). Clouds (water worlds only): albedo `−0.078 + 0.65z` [162], cover 0.3388 and longwave effect
 21.04 W m⁻² fitted to present Earth (288 K, Bond albedo 0.306 [81]), with Earth's land built by the same
-rules from its catalog composition and 4.4 Gyr of liquid water (Wilde et al. 2001 [175]): no land albedo is
-set for Earth by hand. The coldest-season profile keeps the analytic seasonal swing (§6.4.3)
-below the balance's annual mean.
+rules from its catalog composition and 4.4 Gyr of liquid water (Wilde et al. 2001 [175]). The longwave
+effect is capped at 10% of mean incident stellar power so it vanishes in the dark. The coldest-season
+profile keeps the analytic seasonal swing (§6.4.3) below the balance's annual mean.
 
 4.12.6 *Catalog planets.* Catalog TE and SE planets with neither a measured atmosphere nor a measured
 rotation run the same history around their catalogued host, and their atmosphere, albedo, rotation, tilt
@@ -617,6 +619,22 @@ metallic impactors, cometary water, H₂ and CH₄.
   darkens less here than Hapke's cross-section weighting would make it (the grains' sizes are unmeasured).
   The bulk sulfur, carbon, ice and haze fractions themselves are procedural draws without a source, and
   the crust rules' rework rate (one gigayear of liquid water) is a design choice.
+
+4.13 **White-dwarf planets.** Generate the initial system around the main-sequence progenitor.
+Remove orbits within the AGB engulfment reach: 1.5–2.8 AU for Earth-mass planets and 2.6–5 AU
+for Jupiter-mass planets across 1–5 M☉ (Mustill & Villaver [185] §VI). Birth mass stands in for
+AGB-entry mass; interpolate in log stellar and planet mass and hold endpoints outside the
+grid. Eccentricity effects are omitted. Remaining orbits and belts expand by `M_initial/M_final`
+([185] eq. 9). The model omits nonadiabatic losses and later scattering.
+
+White-dwarf mass follows the central initial–final relation [142], extended at the endpoints.
+Procedural white dwarfs cool on the thick-hydrogen tracks [187]. Catalogued stars keep their
+stellar properties and known planets. Generated planets require a single-star progenitor consistent
+with the catalog mass and system age. Rocky climate sees the progenitor at the original distance,
+then the cooling white dwarf at the expanded distance (normalized to the present catalog light).
+Giant-phase irradiation and white-dwarf XUV are omitted.
+MOA-2010-BLG-477 [190] shows a wider survivor. Close planets such as WD 1856+534 b [191] need
+another channel. Debris accretion [189] is not a planet occurrence measurement.
 
 ## 5. Encounter history (`history.roll_events`)
 

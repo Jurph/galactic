@@ -46,7 +46,7 @@ from .catalog import load_catalog
 from .find import star_by_code
 from .galaxy import MILKY_WAY, arm_paths, gas_portrait, stellar_density
 from .generate import generate_system_for
-from .stars import ReplacedStar, StarLike, sun_position_pc
+from .stars import M_SUN_KG, ReplacedStar, StarLike, sun_position_pc
 
 PROTOTYPES = Path(__file__).resolve().parents[2] / "prototypes"
 MAX_STAR_RADIUS_PC = 40.0
@@ -148,10 +148,7 @@ class GalaxyServer:
                 except (ValueError, IndexError, SystemExit):
                     atlas.mark_retired(code)
                     continue
-                if record.remnant:
-                    atlas.mark_retired(code)
-                else:
-                    records.append(record)
+                records.append(record)
             atlas.db.commit()
         pending = [(record.code, self.pool.submit(_build, record).result if self.pool else partial(_prepare_here, record))
                    for record in records]
@@ -193,7 +190,7 @@ class GalaxyServer:
                 star = r.star()
                 rows.append({"code": r.code, "name": r.display_name, "x": r.x_pc, "y": r.y_pc, "z": r.z_pc,
                              "class": star.spectral_class, "teff": round(star.temperature_k),
-                             "lum": star.luminosity_solar, "mass": r.mass_solar, "age": r.age_gyr,
+                             "lum": star.luminosity_solar, "mass": star.mass_kg / M_SUN_KG, "age": r.age_gyr,
                              "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
         with self._atlas() as atlas:
             given = atlas.star_names([row["code"] for row in rows])
@@ -372,7 +369,7 @@ class GalaxyServer:
             "code": record.code, "name": record.display_name,
             "x": record.x_pc, "y": record.y_pc, "z": record.z_pc,
             "distance_pc": distance, "class": star.spectral_class, "teff": round(star.temperature_k),
-            "age": record.age_gyr, "mass": record.mass_solar, "feh": record.metallicity_dex,
+            "age": record.age_gyr, "mass": star.mass_kg / M_SUN_KG, "feh": record.metallicity_dex,
             "explored": True, "bodies": [asdict(b) for b in bodies[:3]],
         }
 

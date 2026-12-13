@@ -46,6 +46,7 @@ from .orbits import (
     subsolar_latitude_deg, terminator_width_deg,
 )
 from .procgen import SeededRandom
+from .stellar_history import RemnantHost
 from .stars import (
     R_SUN_KM, KnownPlanet, RealStar, StarLike, kroupa_mass, lifetime_gyr, main_sequence_star, mass_for_temperature,
 )
@@ -73,6 +74,15 @@ VOLATILE_FROST_K = 60.0  # below this N2, CH4 and CO condense as bright surface 
 WATER_FREEZING_K = 273.15
 DISK_EDGE_AU = 50.0  # Sol's planetesimal disk ends near the Kuiper cliff; disk radii ∝ M★^0.7 (Andrews 2020)
 STELLAR_SURFACE_MARGIN = 1.2  # no orbit (or periapsis) within this many stellar radii
+# A white dwarf's planets are its progenitor's survivors. The asymptotic giant branch draws in planets on
+# circular orbits out to an initial radius growing with the star's and the planet's mass: Jovian planets
+# 2.6 AU around a 1 M☉ star to 5 AU around a 5 M☉ star, terrestrial ones 1.5 to 2.8 AU (Mustill & Villaver
+# 2012 [185], §VI). Between those masses the reach interpolates linearly in log star mass and log planet
+# mass (a design choice); outside them the nearest end holds. Eccentric orbits reach up to 0.6 AU further
+# (their §IV.2), which is left out.
+ENGULFMENT_STAR_MSUN = (1.0, 5.0)
+ENGULFMENT_PLANET_EARTH = (1.0, 318.0)
+ENGULFMENT_REACH_AU = ((1.5, 2.8), (2.6, 5.0))  # (terrestrial, Jovian) × (1 M☉, 5 M☉)
 # Adjacent planets: dimensionless spacing D = 2(a₂ − a₁)/(a₂ + a₁) is log-normal, log₁₀ D ~ N(−0.39, 0.18):
 # EPOS's fit to Kepler DR25 multis (Mulders et al. 2018 [97], Table 2), peaking at period ratio ~1.8.
 SPACING_LOG10_D, SPACING_SIGMA_DEX = -0.39, 0.18
@@ -382,14 +392,17 @@ def generate_planet(
     planet_type: str | None = None, known: dict[str, Any] | None = None, with_moons: bool = True,
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
     mass_prior_kg: float | None = None, system_eccentricity: bool = False, belt_supply: BeltSupply | None = None,
-    survey_prior: population.DrawnPlanet | None = None,
+    survey_prior: population.DrawnPlanet | None = None, host: RemnantHost | None = None,
 ) -> Body:
+    """``host``: around a white dwarf, the progenitor its planet lived with first (volatile history)."""
     inputs = _Inputs(known)
     d_eq = insolation_equivalent_au(star, distance_au)
     generation_class = generation_spectral_class(star)
     period = orbital_period_days(distance_au * AU_KM, star.mass_kg)
     if survey_prior is None:
-        survey, ptype = _draw_type(rng, inputs, star, distance_au, planet_type=planet_type,
+        formation_star = star if host is None else main_sequence_star(star.name, host.progenitor_mass_msun)
+        formation_au = distance_au if host is None else distance_au / host.orbit_expansion
+        survey, ptype = _draw_type(rng, inputs, formation_star, formation_au, planet_type=planet_type,
                                    mass_prior_kg=mass_prior_kg, metallicity_dex=metallicity_dex)
     else:
         survey, ptype = survey_prior, survey_prior.type_code
@@ -427,7 +440,7 @@ def generate_planet(
     # Rocky planets get their air, water, albedo, climate and spin from a volatile history (below), unless a
     # catalog states the air or a measured rotation.
     volatile = (ptype in VOLATILE_TYPES and inputs.known.get("atmosphere") is None
-                and inputs.known.get("rotation_period_hours") is None)
+                and inputs.known.get("rotation_period_hours") is None and (star.spectral_class != "D" or host is not None))
     atmosphere = NO_ATMOSPHERE if volatile else inputs.pick("atmosphere", draw_atmosphere)
 
     def draw_albedo() -> float:
@@ -465,7 +478,8 @@ def generate_planet(
             inputs.estimated.extend(("atmosphere", "albedo", "rotation_period_hours", "axial_tilt_deg", "tidal_lock"))
         present, biotic, impacts = _volatile_history(
             star, ptype=ptype, mass=mass, radius=radius, density=density, distance_au=distance_au, orbit=orbit,
-            spin=initial_spin, age_years=age_years, composition=composition, target=target, events=events)
+            spin=initial_spin, age_years=age_years, composition=composition, target=target, events=events,
+            host=host)
         atmosphere, composition, albedo, spin = present.atmosphere, present.composition, present.albedo, present.spin
     else:
         budget = _spin_budget(orbit, mass, radius, star, None, distance_au, albedo,
@@ -554,6 +568,7 @@ class _Present:
 def _volatile_history(
     star: Star, *, ptype: str, mass: float, radius: float, density: float, distance_au: float, orbit: Orbit,
     spin: Spin, age_years: float, composition: Composition, target: Target, events: tuple[Event, ...],
+    host: RemnantHost | None = None,
 ) -> tuple[_Present, _Present | None, tuple[Impact, ...]]:
     """Run a rocky planet's volatile history (volatiles.py) through its own impacts, with its spin. Returns
     the abiotic present; the present with oxygenic life, when the biosphere layer's draw gives it life and
@@ -566,10 +581,12 @@ def _volatile_history(
     embryos = tuple(embryo_impact(target, e.mass_kg, e.time_myr) for e in events if e.kind == "giant_impact")
     planet = volatiles.Planet(mass, radius, density, star.temperature_k, star.luminosity_solar, distance_au,
                               orbit.eccentricity, spin.axial_tilt_deg, False, age_years, composition.water_coverage,
-                              star.mass_kg / M_SUN, composition)
-    insolation = star.luminosity_solar / distance_au**2
+                              star.mass_kg / M_SUN, composition, host=host)
+    # Escape is decided by the starlight a planet formed under: its progenitor's, around a white dwarf.
+    luminosity = star.luminosity_solar if host is None else host.progenitor_luminosity_solar
+    formed_au = distance_au if host is None else distance_au / host.orbit_expansion
     retains = vrng.uniform(0, 1) < retention_probability(
-        insolation, pg.calculate_escape_velocity_km_s(mass, radius), star.luminosity_solar)
+        luminosity / formed_au**2, pg.calculate_escape_velocity_km_s(mass, radius), luminosity)
     life = vrng.uniform(0, 1) < OXYGENIC_LIFE_CHANCE
     low, high = OXYGENATION_DELAY_GYR
     delay = math.exp(vrng.uniform(math.log(low), math.log(high)))
@@ -894,13 +911,14 @@ def _slot_type(seed: int, name: str, slot: _Slot, star: Star, metallicity_dex: f
 
 def _build_planets(
     seed: int, name: str, star: Star, slots: list[_Slot], *, prefix: str, age_years: float,
-    galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply,
+    galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply, host: RemnantHost | None = None,
 ) -> list[Body]:
     return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), star, slot.distance_au,
                             f"{prefix} {PLANET_LETTERS[letter]}", age_years=age_years,
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
-                            system_eccentricity=slot.system_eccentricity, belt_supply=supply, survey_prior=slot.survey_prior)
+                            system_eccentricity=slot.system_eccentricity, belt_supply=supply,
+                            survey_prior=slot.survey_prior, host=host)
             for letter, slot in enumerate(sorted(slots, key=lambda slot: slot.distance_au))]
 
 
@@ -909,6 +927,60 @@ def plan_belts(rng: SeededRandom, star: Star, planets: list[tuple[float, str]]) 
     inner = inner_belt(planets, star.luminosity_solar)
     outer = outer_belt(rng, star.luminosity_solar)
     return (outer,) if inner is None else (inner, outer)
+
+
+def engulfment_au(initial_mass_solar: float, planet_mass_earth: float) -> float:
+    """The widest main-sequence orbit the star's giant phases draw in (ENGULFMENT_REACH_AU)."""
+    def along(value: float, ends: tuple[float, float]) -> float:
+        return min(1.0, max(0.0, math.log(value / ends[0]) / math.log(ends[1] / ends[0])))
+
+    s, p = along(initial_mass_solar, ENGULFMENT_STAR_MSUN), along(max(planet_mass_earth, 1e-9), ENGULFMENT_PLANET_EARTH)
+    (t1, t5), (j1, j5) = ENGULFMENT_REACH_AU
+    terrestrial, jovian = t1 + s * (t5 - t1), j1 + s * (j5 - j1)
+    return terrestrial + p * (jovian - terrestrial)
+
+
+def _white_dwarf_slots(
+    seed: int, name: str, host: RemnantHost, metallicity_dex: float, *, temperate: bool = True,
+) -> tuple[list[_Slot], list[tuple[float, str]], Star]:
+    """The progenitor's planets that outlive its giant phases, on their widened orbits; with the
+    progenitor's own architecture (au, type) for its belts, and the progenitor star. Each planet keeps the
+    type and survey draw it formed with."""
+    progenitor = main_sequence_star(name, host.progenitor_mass_msun)
+    survivors: list[_Slot] = []
+    architecture: list[tuple[float, str]] = []
+    for slot in _plan_orbits(seed, name, progenitor, temperate=temperate):
+        rng = SeededRandom(seed, f"{name}/{slot.index}")
+        survey = slot.survey_prior
+        if survey is None:
+            survey, ptype = _draw_type(rng, _Inputs(None), progenitor, slot.distance_au,
+                                       planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
+                                       metallicity_dex=metallicity_dex)
+        else:
+            ptype = survey.type_code
+        if survey is not None:
+            mass_earth = survey.mass_earth
+        elif slot.mass_prior_kg is not None:
+            mass_earth = slot.mass_prior_kg / M_EARTH
+        else:
+            # Same stream order as generate_planet: composition precedes the fallback mass.
+            pg.generate_composition(rng, ptype)
+            mass_earth = log_uniform(rng, *pg.PLANET_PROPERTIES_BY_TYPE[ptype]["mass_range_earth"])
+        architecture.append((slot.distance_au, ptype))
+        if slot.distance_au > engulfment_au(host.progenitor_mass_msun, mass_earth):
+            survivors.append(replace(slot, distance_au=slot.distance_au * host.orbit_expansion))
+    return survivors, architecture, progenitor
+
+
+def _white_dwarf_belts(seed: int, name: str, progenitor: Star, host: RemnantHost,
+                       architecture: list[tuple[float, str]]) -> tuple[Belt, ...]:
+    """The progenitor's belts, less what its giant phases drew in (the terrestrial reach), widened as the
+    planets' orbits are."""
+    reach = engulfment_au(host.progenitor_mass_msun, ENGULFMENT_PLANET_EARTH[0])
+    scale = host.orbit_expansion
+    return tuple(replace(belt, inner_au=max(belt.inner_au, reach) * scale, outer_au=belt.outer_au * scale)
+                 for belt in plan_belts(SeededRandom(seed, f"{name}/belts"), progenitor, architecture)
+                 if belt.outer_au > reach)
 
 
 def belt_bodies(
@@ -929,14 +1001,20 @@ def belt_bodies(
 
 def generate_system_around(
     seed: int, name: str, star: Star, *, age_years: float, galaxy: GalacticSetting, metallicity_dex: float = 0.0,
+    host: RemnantHost | None = None,
 ) -> StarSystem:
-    """Place the orbits, keep the belts that architecture allows, then build every body against them."""
-    slots = _plan_orbits(seed, name, star)
-    belts = plan_belts(SeededRandom(seed, f"{name}/belts"), star,
-                       [(slot.distance_au, _slot_type(seed, name, slot, star, metallicity_dex)) for slot in slots])
+    """Place the orbits, keep the belts that architecture allows, then build every body against them. Around
+    a white dwarf (``host``) the orbits are its progenitor's survivors (``_white_dwarf_slots``)."""
+    if host is None:
+        slots = _plan_orbits(seed, name, star)
+        belts = plan_belts(SeededRandom(seed, f"{name}/belts"), star,
+                           [(slot.distance_au, _slot_type(seed, name, slot, star, metallicity_dex)) for slot in slots])
+    else:
+        slots, architecture, progenitor = _white_dwarf_slots(seed, name, host, metallicity_dex)
+        belts = _white_dwarf_belts(seed, name, progenitor, host, architecture)
     supply = BeltSupply.of(belts)
     planets = _build_planets(seed, name, star, slots, prefix=name, age_years=age_years, galaxy=galaxy,
-                             metallicity_dex=metallicity_dex, supply=supply)
+                             metallicity_dex=metallicity_dex, supply=supply, host=host)
     planets += belt_bodies(belts, planets, {"inner": f"{name} Inner Belt", "outer": f"{name} Outer Belt"},
                            seed=seed, name=name, star=star, age_years=age_years,
                            stellar_density=galaxy.stellar_density, supply=supply)
@@ -1047,16 +1125,28 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
     star = record.star()
     age_years = record.age_gyr * 1e9
-    slots = _plan_orbits(record.seed, record.code, star, temperate=not (record.known_planets or record.giant))
-    # The belts follow the known planets and every generated slot; a fill-in later dropped for crowding a
-    # known planet sits next to that planet, so the giant-and-gap test barely changes.
-    architecture = [(k.distance_au, k.type_code) for k in (_known_inputs(record, p, star) for p in record.known_planets)]
-    architecture += [(slot.distance_au, _slot_type(record.seed, record.code, slot, star, record.metallicity_dex))
-                     for slot in slots]
-    belts = plan_belts(SeededRandom(record.seed, f"{record.code}/belts"), star, architecture)
+    host = record.remnant_host()
+    temperate = not (record.known_planets or record.giant)
+    known_architecture = [(k.distance_au, k.type_code)
+                          for k in (_known_inputs(record, p, star) for p in record.known_planets)]
+    if record.white_dwarf and host is None:
+        # Low-mass binary remnants and age-inconsistent single-star fits have no inferred architecture.
+        slots, belts = [], ()
+    elif host is None:
+        slots = _plan_orbits(record.seed, record.code, star, temperate=temperate)
+        # The belts follow the known planets and every generated slot; a fill-in later dropped for crowding a
+        # known planet sits next to that planet, so the giant-and-gap test barely changes.
+        architecture = known_architecture + [
+            (slot.distance_au, _slot_type(record.seed, record.code, slot, star, record.metallicity_dex))
+            for slot in slots]
+        belts = plan_belts(SeededRandom(record.seed, f"{record.code}/belts"), star, architecture)
+    else:
+        slots, architecture, progenitor = _white_dwarf_slots(record.seed, record.code, host, record.metallicity_dex,
+                                                             temperate=temperate)
+        belts = _white_dwarf_belts(record.seed, record.code, progenitor, host, architecture)
     supply = BeltSupply.of(belts)
     generated = _build_planets(record.seed, record.code, star, slots, prefix=record.display_name, age_years=age_years,
-                               galaxy=setting, metallicity_dex=record.metallicity_dex, supply=supply)
+                               galaxy=setting, metallicity_dex=record.metallicity_dex, supply=supply, host=host)
     known = [_known_planet(record, planet, setting, belt_supply=supply) for planet in record.known_planets]
     stellar_surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
     fill_ins = sorted((
@@ -1082,8 +1172,13 @@ def generate_system_for(record: StarLike, spec: GalaxySpec = MILKY_WAY) -> StarS
     """The planetary system of a star-layer record: its star, age and metallicity, its place's sky."""
     if isinstance(record, RealStar):
         return generate_real_system(record, spec)
-    if record.remnant:
-        raise ValueError(f"{record.code} has left the main sequence; remnant systems are not modelled yet")
     setting = setting_at(record.radius_kpc, record.azimuth_deg, record.z_pc, spec)
-    return generate_system_around(record.seed, record.code, record.star(), age_years=record.age_gyr * 1e9,
-                                  galaxy=setting, metallicity_dex=record.metallicity_dex)
+    star = record.star()
+    if star.spectral_class in {"NS", "BH"}:
+        # No core-collapse survivor or second-generation population is generated. This is a
+        # model limit, not an assertion that pulsar planets cannot exist.
+        return StarSystem(name=record.code, seed=record.seed, age_years=record.age_gyr * 1e9, star=star,
+                          planets=(), galaxy=setting, metallicity_dex=record.metallicity_dex)
+    return generate_system_around(record.seed, record.code, star, age_years=record.age_gyr * 1e9,
+                                  galaxy=setting, metallicity_dex=record.metallicity_dex,
+                                  host=record.remnant_host())

@@ -29,6 +29,7 @@ from pathlib import Path
 from .galaxy import MILKY_WAY, GalaxySpec, stellar_density
 from .model import Star
 from .procgen import SeededRandom
+from .stellar_history import RemnantHost, white_dwarf_state
 
 M_SUN_KG = 1.989e30
 R_SUN_KM = 695_700.0
@@ -187,6 +188,11 @@ class StarRecord:
         return self.age_gyr > lifetime_gyr(self.mass_solar)
 
     @property
+    def remnant_kind(self) -> str | None:
+        """None on the main sequence, else what the star left behind (``remnant_fate``)."""
+        return remnant_fate(self.mass_solar) if self.remnant else None
+
+    @property
     def display_name(self) -> str:
         return self.code
 
@@ -198,7 +204,22 @@ class StarRecord:
     def azimuth_deg(self) -> float:
         return math.degrees(math.atan2(self.y_pc, self.x_pc))
 
+    def remnant_host(self) -> RemnantHost | None:
+        """A white dwarf's progenitor, for its planets' histories; None for any other star."""
+        if self.remnant_kind != "white_dwarf":
+            return None
+        return progenitor_host(self.mass_solar)
+
     def star(self) -> Star:
+        host = self.remnant_host()
+        if host is not None:
+            return white_dwarf_star(self.code, host, self.age_gyr * 1e9)
+        # Dark in the stellar-light model: neither pulsar emission nor accretion is modeled.
+        kind = self.remnant_kind
+        if kind == "neutron_star":
+            return Star(self.code, "NS", 0.0, 1.4 * M_SUN_KG, 12.0, 0.0, (0.65, 0.75, 1.0))
+        if kind == "black_hole":
+            return Star(self.code, "BH", 0.0, 7.8 * M_SUN_KG, 2.953 * 7.8, 0.0, (0.5, 0.5, 0.5))
         return main_sequence_star(self.code, self.mass_solar)
 
     def distance_pc(self, point: tuple[float, float, float]) -> float:
@@ -238,7 +259,16 @@ class RealStar(StarRecord):
 
     @property
     def remnant(self) -> bool:
+        """Catalogue stars carry their measured state; a white dwarf's history comes from ``remnant_host``."""
         return False
+
+    def remnant_host(self) -> RemnantHost | None:
+        """Infer a single-star progenitor only where its fitted mass and lifetime permit one."""
+        low, _, slope, intercept = IFMR[0]
+        if not self.white_dwarf or self.mass_solar < slope * low + intercept:
+            return None
+        host = progenitor_host(initial_mass_for_white_dwarf(self.mass_solar), self.mass_solar)
+        return host if host.main_sequence_years < self.age_gyr * 1e9 else None
 
     @property
     def display_name(self) -> str:
@@ -404,6 +434,55 @@ def _estimated_star_values(row: dict[str, str], spec: GalaxySpec, radius_kpc: fl
 # M_final = slope · M_initial + intercept over each initial-mass range (M☉), with 0.06 M☉ scatter.
 IFMR = ((0.83, 2.85, 0.080, 0.489), (2.85, 3.60, 0.187, 0.184), (3.60, 7.20, 0.107, 0.471))
 IFMR_SCATTER = 0.06
+# Heger et al. (2003), fig. 1 and §§II.1, III, IV.1. These are single-star model boundaries,
+# simplified to mass alone; the actual outcome also depends on metallicity and mass loss.
+WHITE_DWARF_MAX_INITIAL_MSUN = 9.0
+BLACK_HOLE_MIN_INITIAL_MSUN = 25.0
+WHITE_DWARF_MAX_MSUN = 1.3  # the heaviest Bédard et al. (2020) cooling sequence
+
+
+def remnant_fate(initial_mass_solar: float) -> str:
+    """What a single star leaves when its lifetime ends: white_dwarf, neutron_star or black_hole."""
+    if initial_mass_solar < WHITE_DWARF_MAX_INITIAL_MSUN:
+        return "white_dwarf"
+    return "neutron_star" if initial_mass_solar < BLACK_HOLE_MIN_INITIAL_MSUN else "black_hole"
+
+
+def white_dwarf_mass(initial_mass_solar: float) -> float:
+    """The white dwarf a star of this initial mass leaves (Cummings et al. [142], central relation). Below
+    and above the fitted 0.83–7.2 M☉ the end segments extend, capped at the heaviest cooling sequence."""
+    for _, high, slope, intercept in IFMR:
+        if initial_mass_solar < high or high == IFMR[-1][1]:
+            return min(WHITE_DWARF_MAX_MSUN, slope * initial_mass_solar + intercept)
+    raise AssertionError("unreachable")
+
+
+def initial_mass_for_white_dwarf(white_dwarf_mass_solar: float) -> float:
+    """Invert the central relation, using the nearest endpoint in a gap between its segments."""
+    if white_dwarf_mass_solar > IFMR[-1][2] * IFMR[-1][1] + IFMR[-1][3]:
+        _, _, slope, intercept = IFMR[-1]
+        return min(WHITE_DWARF_MAX_INITIAL_MSUN, (white_dwarf_mass_solar - intercept) / slope)
+    candidates = []
+    for low, high, slope, intercept in IFMR:
+        mass = min(high, max(low, (white_dwarf_mass_solar - intercept) / slope))
+        candidates.append((abs(slope * mass + intercept - white_dwarf_mass_solar), mass))
+    return min(candidates)[1]
+
+
+def progenitor_host(initial_mass_solar: float, white_dwarf_mass_solar: float | None = None) -> RemnantHost:
+    """A white dwarf's main-sequence past: its progenitor's light and lifetime, and its own mass."""
+    progenitor = main_sequence_star("progenitor", initial_mass_solar)
+    final = white_dwarf_mass(initial_mass_solar) if white_dwarf_mass_solar is None else white_dwarf_mass_solar
+    return RemnantHost(initial_mass_solar, progenitor.luminosity_solar, progenitor.temperature_k,
+                       lifetime_gyr(initial_mass_solar) * 1e9, final)
+
+
+def white_dwarf_star(name: str, host: RemnantHost, age_years: float) -> Star:
+    """The white dwarf ``host`` leaves, cooled for the time since its progenitor's lifetime ended
+    (Bédard et al. 2020 sequences, stellar_history.white_dwarf_state)."""
+    log_l, temperature, radius = white_dwarf_state(host.remnant_mass_msun, age_years - host.main_sequence_years)
+    return Star(name, "D", temperature, host.remnant_mass_msun * M_SUN_KG, radius * R_SUN_KM, 10**log_l,
+                blackbody_rgb(temperature))
 
 
 def progenitor_lifetime_gyr(white_dwarf_mass: float) -> float | None:

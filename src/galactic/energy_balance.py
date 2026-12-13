@@ -40,7 +40,8 @@ GAS_MOLECULAR_MASS = {"N2": 28.0, "CO2": 44.0, "O2": 32.0, "H2O": 18.0}
 # longwave cloud effect are fitted to present Earth, 288 K and Bond albedo 0.306 (NASA Earth fact sheet),
 # with Earth's land as surface.cover_materials builds it from Earth's composition and 4.4 Gyr of liquid
 # water (volatiles.EARTH_COMPOSITION); tests/test_volatiles.py holds the fit. Only bodies with surface water
-# get water clouds.
+# get water clouds. Cap the longwave correction at 10% of mean incident power: the Earth calibration
+# must not act as a fixed heat source on nearly unilluminated worlds.
 CLOUD_ALBEDO_INTERCEPT, CLOUD_ALBEDO_SLOPE = -0.078, 0.65
 CLOUD_COVER = 0.3388
 CLOUD_IR_W_M2 = 21.04
@@ -237,7 +238,7 @@ def solve(
     n = len(g.centres_deg)
     temps = list(start_k) if isinstance(start_k, tuple) else [float(start_k)] * n
     surface = Surface.under(ground, star_temperature_k, cloud_cover=cloud_cover)
-    cloud_ir = cloud_ir_w_m2 if surface.clouds > 0 else 0.0
+    cloud_ir = min(cloud_ir_w_m2, 0.025 * flux_w_m2) if surface.clouds > 0 else 0.0
     edges, centres = g.x_edges, g.x_centres
     widths = [abs(b - a) for a, b in zip(edges, edges[1:])]
     # Conductance between belts k and k+1 per unit x-width of each: D (1 − x²) / Δx at the shared edge.

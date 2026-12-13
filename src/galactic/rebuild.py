@@ -27,10 +27,7 @@ def _records(path: Path):
     for code in _read_atlas(path):
         try:
             record = star_by_code(code)
-            if record.remnant:
-                retired.append(code)
-            else:
-                records.append(record)
+            records.append(record)
         except ReplacedStar as exc:
             replacements.append((code, exc.replacement.code))
         except (SystemExit, ValueError, IndexError) as exc:

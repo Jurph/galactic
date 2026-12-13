@@ -563,3 +563,25 @@ otherwise title and venue.
   of NIMS hyperspectral images. *Planetary and Space Science* 49, 1135–1154.
   [DOI](https://doi.org/10.1016/S0032-0633(00)00133-4). Used in: `surface.py` (sulfur and SO₂ frost on Io's
   surface).
+
+## Stellar remnants
+
+- **[185] Mustill & Villaver (2012).** Foretellings of Ragnarök. *ApJ* 761, 121.
+  [DOI](https://doi.org/10.1088/0004-637X/761/2/121). §VI and eq. 9: engulfment and expansion.
+- **[186] Heger et al. (2003).** How Massive Single Stars End Their Life. *ApJ* 591, 288.
+  [DOI](https://doi.org/10.1086/375341). Fig. 1 and §§II.1, III and IV.1: remnant regimes.
+- **[187] Bédard et al. (2020).** On the Spectral Evolution of Hot White Dwarf Stars. I. *ApJ* 901, 93.
+  [DOI](https://doi.org/10.3847/1538-4357/abafbe).
+  [Montréal evolutionary sequences](https://www.astro.umontreal.ca/~bergeron/CoolingModels/).
+- **[188] Kerr et al. (2015).** Limits on Planet Formation around Young Pulsars and Implications
+  for Supernova Fallback Disks. *ApJL* 809, L11. [DOI](https://doi.org/10.1088/2041-8205/809/1/L11). §3.
+- **[189] Koester, Gänsicke & Farihi (2014).** The frequency of planetary debris around young
+  white dwarfs. *A&A* 566, A34. [DOI](https://doi.org/10.1051/0004-6361/201423691). Abstract, Conclusions.
+- **[190] Blackman et al. (2021).** A Jovian analogue orbiting a white dwarf star. *Nature* 598, 272–275.
+  [DOI](https://doi.org/10.1038/s41586-021-03869-6).
+- **[191] Vanderburg et al. (2020).** A giant planet candidate transiting a white dwarf. *Nature* 585, 363–367.
+  [DOI](https://doi.org/10.1038/s41586-020-2713-y).
+- **[192] Özel & Freire (2016).** Masses, Radii, and the Equation of State of Neutron Stars.
+  *ARA&A* 54, 401–440. [DOI](https://doi.org/10.1146/annurev-astro-081915-023322).
+- **[193] Özel et al. (2010).** The Black Hole Mass Distribution in the Galaxy. *ApJ* 725, 1918.
+  [DOI](https://doi.org/10.1088/0004-637X/725/2/1918). §IV: 7.8 M☉ fit to transient low-mass X-ray binaries.

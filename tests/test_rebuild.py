@@ -156,15 +156,15 @@ def test_rebuild_retires_replaced_codes_without_deleting_their_names(tmp_path):
         assert atlas.summary(original.code) == []
 
 
-def test_rebuild_retires_remnant_systems_instead_of_trying_to_generate_them(tmp_path):
+def test_rebuild_keeps_white_dwarf_systems(tmp_path):
     path = tmp_path / "remnant.sqlite"
     sun = sun_position_pc()
     sector = sector_of((sun[0] + 40, sun[1], sun[2]))
-    remnant = next(star for star in sector_stars(sector) if star.remnant)
+    remnant = next(star for star in sector_stars(sector) if star.remnant_kind == "white_dwarf")
     with Atlas(path) as atlas:
         atlas.store(remnant, [])
         atlas.db.commit()
-    assert rebuild(path, workers=1) == (0, 1)
+    assert rebuild(path, workers=1) == (1, 0)
     with Atlas(path) as atlas:
-        assert atlas.model(remnant.code) is None
+        assert atlas.model(remnant.code)["star"]["spectral_class"] == "D"
         assert not atlas.is_stale(remnant.code)

@@ -27,8 +27,8 @@ Solar System anchor; record which it is when citing.
 - We generate star ages uniformly over 10 Gyr, which assumes a constant star-formation rate. We need to
   know *What is the true observed ratio of disk stars by age bin (the Milky Way's star-formation
   history)?* [2.3.4]
-- We generate no planets around stellar remnants. We need to know *What is the true observed ratio of
-  white dwarfs with surviving planets to white dwarfs overall?* [2.4.6]
+- White-dwarf survivors are modeled by engulfment and expansion. What is their observed
+  occurrence by mass and orbit, separate from debris accretion and close-in migration? [2.4.6; 4.13]
 
 ## System architecture (§3)
 

@@ -18,10 +18,9 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
 ## Critical
 
 - **WDs with surviving planets [2.4.6]** → `system.planet_count` (132 downstream)
-  - **Status (2026-12-13):** open — white-dwarf systems still get no planets (`generate.py`); no survival prior or debris channel.
-  - partial: «do not use zero. Population prior 1–10% (nominal 3%), while detectable close transiting giants ≪1%» (1.9, best Robert et al. 2024)
-  - supported: «debris is a separate channel» (2.5, best Robert et al. 2024)
-  - unscored: now: «generate_system_for(record) raises ValueError and refuses to generate any system for a remnant (white-dwarf) host; such hosts have zero planets in the atlas by construction, not by a modeled survival probability» (no scorable source: none cited)
+  - **Status:** partial — progenitor planets now undergo engulfment and orbital expansion
+    (GENERATION §4.13). Validate occurrence by mass and orbital distance; close-in migration and
+    debris delivery are separate channels.
 
 - **Planet count beyond calibrated host/planet domains [3.2]** → `system.planet_count` (132 downstream)
   - **Status (2026-12-13):** partial — Yang, Fulton, Mignon and Bryson calibrate most hosts; out-of-domain hosts keep the uniform fallback.
