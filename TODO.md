@@ -79,6 +79,10 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
 ## Bombardment follow-ups
 
+- **Late bombardment should be able to remove moons.** A later giant impact on an ice giant
+  currently preserves every captured moon. Evaluate whether an impact can eject or destabilize
+  each existing moon from the impact impulse and the moon's orbit at that time. Record any loss
+  in the event history and distinguish moons ever captured from those that survive to the present.
 - Mercury's smooth and intercrater plains aren't modelled, so it keeps oversized early basins
   (single draws up to ~0.8 D; Caloris is 0.32). It still passes the exam, on a wide spread.
 - Callisto's Valhalla: the model makes a palimpsest *or* a ringed basin. The real thing is both, a
