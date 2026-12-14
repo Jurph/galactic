@@ -8,7 +8,9 @@ import pytest
 from galactic.belts import (
     GIANT_IMPACT_EJECTA_KG, KUIPER_BELT_LUMINOSITY, SOL_BELTS, BeltSupply, impact_debris, inner_belt, outer_belt,
 )
+from galactic import bombardment
 from galactic.catalog import find_body, load_catalog
+from galactic.find import star_by_code
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import belt_bodies, generate_system_around, generate_system_for
 from galactic.model import Event
@@ -58,6 +60,20 @@ def test_recent_giant_impacts_leave_one_ring_per_planet():
                            stellar_density=0.1, supply=BeltSupply())
     assert debris.belt == ring
     assert debris.composition == earth.composition
+
+
+def test_massive_belt_remains_a_reservoir_not_a_moon_capture_target(monkeypatch):
+    poisson = bombardment._poisson
+
+    def reject_runaway_encounters(rng, mean):
+        assert mean < 1_000_000, "attempting to allocate a planet-sized encounter history for a belt"
+        return poisson(rng, mean)
+
+    monkeypatch.setattr(bombardment, "_poisson", reject_runaway_encounters)
+    system = generate_system_for(star_by_code("GX 829+1+2-27"))
+    [outer] = [body for body in system.planets if body.type_code == "KB"]
+    assert outer.belt is not None and outer.belt.outer_au > 70
+    assert outer.history == () and outer.moons == ()
 
 
 def test_every_system_has_one_outer_belt_and_belts_take_no_planet_letters():

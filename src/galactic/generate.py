@@ -470,7 +470,7 @@ def generate_planet(
     target = vagrant_target(star, mass_kg=mass, radius_km=radius, density_kg_m3=density,
                             heliocentric_distance_au=distance_au, age_years=age_years,
                             stellar_density=stellar_density, icy=composition.ice >= 0.3, supply=belt_supply)
-    if not inputs.is_catalog:
+    if not inputs.is_catalog and ptype != "AB":
         events = roll_events(rng, planet_type=ptype, target=target, hill_radius_km=hill)
     impacts = present = biotic = None
     spin = initial_spin
@@ -1004,7 +1004,7 @@ def belt_bodies(
         made = generate_planet(SeededRandom(seed, f"{name}/belt/{stream}"), star, (belt.inner_au + belt.outer_au) / 2,
                                body_name, age_years=age_years, planet_type="AB", mass_prior_kg=belt.mass_kg,
                                with_moons=False, stellar_density=stellar_density, belt_supply=supply)
-        return replace(made, type_code=BELT_TYPE[belt.origin], belt=belt, history=(), source=source,
+        return replace(made, type_code=BELT_TYPE[belt.origin], belt=belt, source=source,
                        composition=progenitor.composition if progenitor is not None else made.composition)
     bodies = [body(belt.origin, belt, names[belt.origin]) for belt in belts]
     bodies += [body(planet.name, ring, f"{planet.name} Debris Ring", planet)
