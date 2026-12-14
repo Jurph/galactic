@@ -10,7 +10,7 @@ from galactic.belts import (
 )
 from galactic.catalog import find_body, load_catalog
 from galactic.galaxy import MILKY_WAY, setting_at
-from galactic.generate import PLANET_LETTERS, belt_bodies, generate_system_around
+from galactic.generate import belt_bodies, generate_system_around, generate_system_for
 from galactic.model import Event
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
@@ -67,5 +67,5 @@ def test_every_system_has_one_outer_belt_and_belts_take_no_planet_letters():
         system = generate_system_around(seed, "Survey", star, age_years=4e9, galaxy=setting)
         assert [b.name for b in system.planets if b.type_code == "KB"] == ["Survey Outer Belt"]
         worlds = [b.name for b in system.planets if b.belt is None]
-        assert sorted(worlds) == [f"Survey {letter}" for letter in PLANET_LETTERS[:len(worlds)]]
+        assert worlds == [f"Survey {chr(ord('b') + i)}" for i in range(len(worlds))]
         assert list(system.planets) == sorted(system.planets, key=lambda b: b.heliocentric_distance_au)

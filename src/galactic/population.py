@@ -28,6 +28,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .atmospheres import MAXIMUM_GREENHOUSE, habitable_flux
+from .history import poisson
 from .procgen import SeededRandom
 
 GRID_DIR = Path(__file__).with_name("occurrence")
@@ -51,7 +52,6 @@ _KEPLER_RUNAWAY = (1.107, 1.332e-4, 1.58e-8, -8.308e-12, -1.931e-15)
 _KEPLER_MAXIMUM = (0.356, 6.171e-5, 1.698e-9, -3.198e-12, -5.575e-16)
 
 # Yang, Xie & Zhou (2020), §III.2.1 and Eqs. 15–16.
-INNER_MAX_COUNT = 10
 # Fulton et al. (2021), §IV.2: planets/star integrated over two cold RV bands.
 COLD_RV_BANDS = ((2.0, 8.0, 0.141), (8.0, 32.0, 0.089))
 # Relative slopes from the marginal fits to Fulton Figures 7–8 (tools/fit_cold_occurrence.py).
@@ -75,15 +75,6 @@ _M_DWARF_RV_HIGH = ((100.0, 1000.0, 3.2, 100.0, 0.20),
                     (1000.0, 10000.0, 100.0, 3162.0, 0.06))
 
 
-def _multiplicity_weights(mean: float) -> tuple[float, ...]:
-    # exp(-λ) cancels when conditioning on 1 ≤ k ≤ 10.
-    return tuple(mean**k / math.factorial(k) for k in range(1, INNER_MAX_COUNT + 1))
-
-
-_COOL_MULTIPLICITY = _multiplicity_weights(2.6)
-_HOT_MULTIPLICITY = _multiplicity_weights(1.9)
-
-
 def inner_planet_count(rng: SeededRandom, temperature_k: float) -> int | None:
     """Kepler-like multiplicity, or None outside the fitted host temperature range."""
     if not 3000 <= temperature_k <= 7500:
@@ -91,13 +82,10 @@ def inner_planet_count(rng: SeededRandom, temperature_k: float) -> int | None:
     incidence = 0.30 + 0.43 / (1 + math.exp((temperature_k - 6061) / 161))
     if rng.uniform(0, 1) >= incidence:
         return 0
-    weights = _COOL_MULTIPLICITY if temperature_k <= 6000 else _HOT_MULTIPLICITY
-    pick = rng.uniform(0, sum(weights))
-    for count, weight in enumerate(weights, 1):
-        pick -= weight
-        if pick < 0:
-            return count
-    return INNER_MAX_COUNT
+    mean = 2.6 if temperature_k <= 6000 else 1.9
+    while not (count := poisson(rng, mean)):  # condition on a host with at least one planet
+        pass
+    return count
 
 
 def extrapolated_inner_count(rng: SeededRandom, temperature_k: float) -> int:
@@ -117,30 +105,30 @@ def a_star_short_planets(rng: SeededRandom) -> Iterator[tuple[float, float]]:
     """
     low_period, high_period = A_SHORT_PERIOD_DAYS
     for low_radius, high_radius, rate in _A_SHORT_RATES:
-        if rng.uniform(0, 1) < rate:
+        # Preserve the inferred fraction of hosts with at least one planet.
+        for _ in range(poisson(rng, -math.log1p(-rate))):
             yield (math.exp(rng.uniform(math.log(low_period), math.log(high_period))),
                    math.exp(rng.uniform(math.log(low_radius), math.log(high_radius))))
 
 
 def cold_giants(rng: SeededRandom, temperature_k: float, mass_solar: float,
                 metallicity_dex: float) -> Iterator[tuple[float, float]]:
-    """Draw (AU, Earth masses), at most one giant per RV band or one in the imaging domain."""
+    """Draw (AU, Earth masses) from the RV or imaging occurrence densities."""
     if 3900 <= temperature_k < 7300 and 0.3 <= mass_solar <= 1.5:
         mass = max(0.4, min(1.4, mass_solar))
         feh = max(-0.425, min(0.325, metallicity_dex))
         relative = mass**COLD_HOST_MASS_INDEX * 10**(COLD_HOST_FEH_INDEX * feh)
         for i, (low, high, rate) in enumerate(COLD_RV_BANDS):
-            # Transfer the 1–5 AU trend only to the overlapping 2–8 AU band, scaling the
-            # Bernoulli hazard to preserve the solar reference and keep probabilities bounded.
-            probability = -math.expm1(math.log1p(-rate) * relative) if i == 0 else rate
-            if rng.uniform(0, 1) < probability:
+            # Transfer the 1–5 AU trend only to the overlapping 2–8 AU band.
+            mean = rate * relative if i == 0 else rate
+            for _ in range(poisson(rng, mean)):
                 yield (math.exp(rng.uniform(math.log(low), math.log(high))),
                        math.exp(rng.uniform(math.log(30), math.log(6000))))
     elif WIDE_GIANT_HOST_RANGE[0] < mass_solar <= WIDE_GIANT_HOST_RANGE[1]:
         # The same survey saw no hosts above 1.8 M☉ and cautions that the rise may turn over.
         # Hold that edge rather than steeply extrapolating the all-sample slope.
         rate = 0.035 * (min(mass_solar, 1.8) / 1.75)**2.03
-        if rng.uniform(0, 1) < rate:
+        for _ in range(poisson(rng, rate)):
             yield (_power_draw(rng, WIDE_GIANT_AXIS_AU, -1.68),
                    M_JUPITER_EARTH * _power_draw(rng, WIDE_GIANT_MASS_MJ, -2.277))
 
@@ -160,7 +148,10 @@ def cold_m_dwarfs(rng: SeededRandom, mass_solar: float, period_floor_days: float
     worlds = []
     for first, last, low_mass, high_mass, rate in bins:
         low = max(period_floor_days, first)
-        if low < last and rng.uniform(0, 1) < rate * math.log(last / low) / math.log(last / first):
+        if low >= last:
+            continue
+        mean = rate * math.log(last / low) / math.log(last / first)
+        for _ in range(poisson(rng, mean)):
             period = math.exp(rng.uniform(math.log(low), math.log(last)))
             mass = math.exp(rng.uniform(math.log(low_mass), math.log(high_mass)))
             worlds.append(((period / period_at_au_days)**(2 / 3), mass))

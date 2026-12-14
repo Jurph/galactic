@@ -1,13 +1,15 @@
 import math
+from collections import Counter
+from itertools import islice
 
 import pytest
 
 from galactic.galaxy import MILKY_WAY, setting_at
 from galactic.generate import (
-    AU_KM, M_EARTH, PLANET_LETTERS, R_EARTH_KM, _plan_orbits, generate_planet, generate_system_around,
+    AU_KM, M_EARTH, R_EARTH_KM, _plan_orbits, _planet_designations, generate_planet, generate_system_around,
 )
 from galactic.population import (
-    cold_giants, cold_m_dwarfs, draw, epos_first_period, extrapolated_inner_count, inner_planet_count,
+    a_star_short_planets, cold_giants, cold_m_dwarfs, draw, epos_first_period, extrapolated_inner_count, inner_planet_count,
     kepler_eccentricity, rv_eccentricity, temperate_survey,
 )
 from galactic.orbits import orbital_period_days
@@ -56,12 +58,42 @@ def test_incidence_and_positive_multiplicity_decline_for_hot_hosts():
     for temperature, incidence, mean in ((4000, 0.73, 2.81), (7000, 0.30, 2.23)):
         rng = SeededRandom(3, 'incidence')
         counts = [inner_planet_count(rng, temperature) for _ in range(4096)]
-        assert all(count is not None and 0 <= count <= 10 for count in counts)
+        assert all(count is not None and count >= 0 for count in counts)
         hosts = [count for count in counts if count]
         assert len(hosts) / len(counts) == pytest.approx(incidence, abs=0.03)
         assert sum(hosts) / len(hosts) == pytest.approx(mean, abs=0.12)
     for temperature in (2999, 7501):
         assert inner_planet_count(SeededRandom(3), temperature) is None
+
+
+def test_inner_multiplicity_has_a_tail_above_ten():
+    rng = SeededRandom(911, "inner tail")
+    assert any(inner_planet_count(rng, 4000) > 10 for _ in range(40_000))
+
+
+@pytest.mark.parametrize(("draw_worlds", "band"), [
+    (lambda rng: cold_giants(rng, 5772, 1, 0), lambda world: world[0] < 8),
+    (lambda rng: cold_giants(rng, 8500, 1.75, 0), lambda world: 0),
+    (lambda rng: cold_m_dwarfs(rng, 0.45, 256, 500), lambda world: (world[0] >= 2**(2/3), world[1] >= 100)),
+    (a_star_short_planets, lambda world: world[1] < 2),
+])
+def test_survey_bands_can_draw_multiple_planets(draw_worlds, band):
+    rng = SeededRandom(84, "survey multiplicity")
+    for _ in range(20_000):
+        if any(n > 1 for n in Counter(map(band, draw_worlds(rng))).values()):
+            break
+    else:
+        pytest.fail("no systems drew multiple planets in the same survey band")
+
+
+def test_planet_designations_continue_past_z_and_skip_known_suffixes():
+    names = list(islice(_planet_designations(), 702))
+    assert names[:2] == ["b", "c"]
+    assert names[24:27] == ["z", "aa", "ab"]
+    assert names[50:52] == ["az", "ba"]
+    assert names[-2:] == ["zz", "aaa"]
+    assert len(set(names)) == len(names)
+    assert list(islice(_planet_designations({"b", "z", "aa"}), 24))[-2:] == ["y", "ab"]
 
 
 @pytest.mark.parametrize(("edge", "neighbour"), [(3000, 2600), (7500, 8500)])
@@ -174,7 +206,7 @@ def test_temperate_population_rate_and_orbit_clearance(mass_solar, min_radius, l
     for seed in range(240):
         system = generate_system_around(seed, "Survey", star, age_years=1e9, galaxy=setting)
         bodies = [p for p in system.planets if p.belt is None]
-        assert [p.name for p in bodies] == [f"Survey {letter}" for letter in PLANET_LETTERS[:len(bodies)]]
+        assert [p.name for p in bodies] == [f"Survey {chr(ord('b') + i)}" for i in range(len(bodies))]
         temperate = [p for p in bodies if min_radius <= p.radius_km / R_EARTH_KM < 1.5
                      and survey.outer_flux <= star.luminosity_solar / p.heliocentric_distance_au**2 <= survey.inner_flux]
         total += len(temperate)

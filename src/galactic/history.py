@@ -38,7 +38,6 @@ from .procgen import SeededRandom
 
 JUPITER_MASS_KG = 1.898e27
 MIN_MAJOR_MOON_KG = 6e19  # ~200 km radius at icy-moon density
-MAX_MOONS = 10
 SATELLITE_MASS_RATIO = (5e-5, 3e-4)  # native regular satellites / giant mass (Canup & Ward 2006)
 IMPACT_DISK_MASS_RATIO = (3e-5, 1.5e-4)  # moons re-formed from an ice giant's impact vapor disk (Uranus 1.0e-4)
 
@@ -365,4 +364,4 @@ def plan_satellites(
     moons = [m for m in moons if m.semi_major_axis_planet_radii < 0.4 * hill_planet_radii]
     moons.sort(key=lambda m: m.semi_major_axis_planet_radii)
     visible = max(rings, key=lambda r: r.optical_depth * r.albedo, default=None)
-    return SatellitePlan(moons=tuple(moons[:MAX_MOONS]), rings=visible, events=tuple(final_events))
+    return SatellitePlan(moons=tuple(moons), rings=visible, events=tuple(final_events))

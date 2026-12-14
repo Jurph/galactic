@@ -18,8 +18,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, replace
+from itertools import count
 from typing import Any
 
 from . import population, volatiles
@@ -40,6 +41,7 @@ from .model import (
     BELT_TYPE, Atmosphere, Belt, Body, Climate, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star,
     StarSystem,
 )
+from .names import letters, roman
 from .orbits import (
     AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin, irradiance_w_m2,
     orbital_period_days, planetshine_ratio, rayleigh, star_angular_diameter_deg,
@@ -64,9 +66,7 @@ COMPRESSED_SOLID_TYPES = frozenset({"SI", "TE", "SE", "CT"})
 VOLATILE_TYPES = frozenset({"TE", "SE"})
 MOON_ATMOSPHERE_CHANCE = {"O": 0.5, "T": 0.3}  # from solar's generate_moon_properties
 NO_ATMOSPHERE = Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
-PLANET_LETTERS = "bcdefghijklmnopqrstuvwxyz"
 MUTUAL_HILL_SPACING = 10  # same conservative clearance used for fill-ins around known planets
-ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 # Bond albedo of global cloud decks: Venus 0.76 (sulfuric acid), Titan 0.22–0.27 (organic haze).
 CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
 SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Mercury 0.09)
@@ -710,7 +710,7 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
         moon_rng = SeededRandom(rng.randint(0, 2**31 - 1), f"{planet.name}/moon{index}")
         moons.append(generate_moon(
             moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
-            f"{planet.name} {ROMAN[index]}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
+            f"{planet.name} {roman(index + 1)}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
             stellar_density=stellar_density, origin=spec.origin, inclination_deg=spec.inclination_deg,
             tidal_melt_myr=spec.tidal_melt_myr, formation_myr=spec.formation_myr, belt_supply=belt_supply))
     return tuple(moons)
@@ -843,7 +843,7 @@ def _place_temperate(
     other: list[_Slot] = []
     occupied: list[tuple[float, float]] = []
     rng = SeededRandom(seed, f"{name}/temperate")
-    count = min(poisson(rng, survey.rate), len(PLANET_LETTERS) - next_index)
+    count = poisson(rng, survey.rate)
     for slot in slots:
         a = slot.distance_au
         in_zone = inner <= a <= outer
@@ -909,17 +909,25 @@ def _slot_type(seed: int, name: str, slot: _Slot, star: Star, metallicity_dex: f
                       planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg, metallicity_dex=metallicity_dex)[1]
 
 
+def _planet_designations(reserved: Collection[str] = ()) -> Iterator[str]:
+    """Yield b through z, then aa onward, skipping catalogued designations."""
+    for index in count(2):  # 'a' is reserved for the star
+        designation = letters(index)
+        if designation not in reserved:
+            yield designation
+
+
 def _build_planets(
     seed: int, name: str, star: Star, slots: list[_Slot], *, prefix: str, age_years: float,
     galaxy: GalacticSetting, metallicity_dex: float, supply: BeltSupply, host: RemnantHost | None = None,
 ) -> list[Body]:
     return [generate_planet(SeededRandom(seed, f"{name}/{slot.index}"), star, slot.distance_au,
-                            f"{prefix} {PLANET_LETTERS[letter]}", age_years=age_years,
+                            f"{prefix} {designation}", age_years=age_years,
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
                             system_eccentricity=slot.system_eccentricity, belt_supply=supply,
                             survey_prior=slot.survey_prior, host=host)
-            for letter, slot in enumerate(sorted(slots, key=lambda slot: slot.distance_au))]
+            for slot, designation in zip(sorted(slots, key=lambda slot: slot.distance_au), _planet_designations())]
 
 
 def plan_belts(rng: SeededRandom, star: Star, planets: list[tuple[float, str]]) -> tuple[Belt, ...]:
@@ -1117,8 +1125,8 @@ def _clear_of_known(fill_in: Body, known: list[Body], star: Star) -> bool:
 
 
 def _rename_generated_planet(planet: Body, name: str) -> Body:
-    moons = tuple(replace(moon, name=f"{name} {ROMAN[index]}", parent=name)
-                  for index, moon in enumerate(planet.moons))
+    moons = tuple(replace(moon, name=f"{name} {roman(index)}", parent=name)
+                  for index, moon in enumerate(planet.moons, start=1))
     living = planet.with_life and replace(planet.with_life, name=name)
     return replace(planet, name=name, moons=moons, with_life=living)
 
@@ -1157,7 +1165,7 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
         and _clear_of_known(planet, known, star)
     ), key=lambda planet: planet.heliocentric_distance_au)
     known_letters = {planet.name.rpartition(" ")[2] for planet in known}
-    available_letters = (letter for letter in PLANET_LETTERS if letter not in known_letters)
+    available_letters = _planet_designations(known_letters)
     fill_ins = [_rename_generated_planet(planet, f"{record.display_name} {next(available_letters)}")
                 for planet in fill_ins]
     planets = [*known, *fill_ins]
