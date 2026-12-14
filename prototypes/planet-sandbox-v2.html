@@ -12,7 +12,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PROTOTYPE v2 · galactic planet sandbox</title>
+<title>🎨 galactic · Rendering Sandbox</title>
 <style>
   :root { --bg:#07080c; --panel:#10131b; --line:#232838; --fg:#c9d1e4; --dim:#7c859c; --acc:#6fd3ff; }
   * { box-sizing: border-box; }
@@ -61,7 +61,7 @@
 </head>
 <body>
 <aside>
-  <h1>GALACTIC · PLANET SANDBOX v2</h1>
+  <h1>GALACTIC · RENDERING SANDBOX</h1>
   <div class="banner">PROTOTYPE v2: physics comes from the galactic data model. Knobs = art direction + camera.</div>
   <div class="row"><label for="systemSel">System library</label><select id="systemSel" aria-label="Choose a planet system"></select><output></output></div>
   <div id="libraryInfo" role="status"></div>
@@ -406,7 +406,7 @@ document.getElementById('resetKnobs').onclick = () => { knobs = { ...DEFAULT_KNO
 if (!systems.length) errBox.textContent = 'bodies.js is missing or empty: from galactic/, run  uv run python -m galactic.export prototypes/bodies.js';
 loadHash();
 buildKnobs();
-document.getElementById('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
+document.getElementById('status').textContent = 'Compiling shaders…';
 
 async function loadHttpLibrary() {
   if (!isHttpMode()) return;

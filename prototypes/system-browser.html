@@ -6,7 +6,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>galactic · System Browser</title>
+<title>🔎 galactic · System Browser</title>
 <style>
   :root { --bg:#07080c; --panel:#10131b; --line:#232838; --fg:#c9d1e4; --dim:#7c859c; --acc:#6fd3ff; --side:360px; }
   .tabs { display:flex; gap:4px; margin-bottom:8px; } .tabs button[aria-selected="true"] { border-color:var(--acc); color:var(--acc); }
@@ -159,7 +159,10 @@ let gifSize = 0, gifJob = null;
 $('gifSize').innerHTML = GIF_EXPORT_SIZES.map((size, index) => `<option value="${index}">${size.label}</option>`).join('');
 $('gifSize').onchange = event => { gifSize = +event.target.value; };
 // The speculative biosphere layer, off unless the viewer turns it on: redraw the open system when it flips.
-document.querySelector('aside h1').after(biosphereToggle(() => { if (current) openSystem(current, bodies[selected]?.name); }));
+document.querySelector('aside h1').after(biosphereToggle(() => {
+  if (current) openSystem(current, bodies[selected]?.name);
+  else if (mode === 'finder') renderFinder();
+}));
 $('exportGif').onclick = () => { if (gifJob) gifJob.cancelled = true; else exportSelectedGif(); };
 
 // ---------------------------------------------------------------------------- resizable panel
@@ -257,6 +260,8 @@ function compare(a, b) {
 }
 function renderFinder() {
   const params = new URLSearchParams();
+  const living = biosphereOn;
+  if (living) params.set('biosphere', 'on');
   if (finder.gravity) { params.set('gravity_g', finder.value); params.set('tolerance', finder.tolerance / 100); }
   if (finder.atmosphere) params.set('atmosphere', finder.atmosphere);
   if (finder.water) params.set('water', finder.water);
@@ -264,7 +269,7 @@ function renderFinder() {
   if (finder.minTemp !== '') params.set('min_temp_c', finder.minTemp);
   if (finder.maxTemp !== '') params.set('max_temp_c', finder.maxTemp);
   const serial = ++finderSerial;
-  const currentRequest = () => mode === 'finder' && serial === finderSerial;
+  const currentRequest = () => mode === 'finder' && serial === finderSerial && living === biosphereOn;
   const fail = message => {
     if (!currentRequest()) return;
     $('results').replaceChildren();
@@ -283,13 +288,14 @@ function renderFinder() {
   const done = rows => {
     if (!currentRequest()) return;
     const list = $('results'); list.replaceChildren();
-    $('resultInfo').textContent = `${rows.total} matching bodies${rows.total > RESULT_LIMIT ? ` · showing the nearest ${RESULT_LIMIT}` : ''}`;
+    $('resultInfo').textContent = `${rows.total} matching bodies${rows.total > RESULT_LIMIT ? ` · showing the nearest ${RESULT_LIMIT}` : ''}${living ? ' · speculative biospheres included' : ''}`;
     rows.bodies.slice(0, RESULT_LIMIT).forEach(b => {
       const item = document.createElement('li'), button = document.createElement('button');
       const water = b.ocean_fraction > .01 ? (b.ice_fraction > .01 ? 'liquid water + ice' : 'liquid water') : b.ice_fraction > .01 ? 'ice' : 'dry';
       const where = b.distance_pc != null ? ` · ${b.distance_pc.toFixed(1)} pc` : '';
       const rings = b.has_rings ? ' · rings' : '';
-      button.innerHTML = `${briefEscape(b.display_name || b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${rings}${where}`)}</span>`;
+      const biosphere = living && b.biosphere ? ' · speculative biosphere' : '';
+      button.innerHTML = `${briefEscape(b.display_name || b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${rings}${biosphere}${where}`)}</span>`;
       const entry = library.find(s => key(s) === b.system_code || s.name === b.system_name) || { code: b.system_code, name: b.system_name, source: 'generated' };
       button.onclick = () => openSystem(entry, b.name);
       item.appendChild(button); list.appendChild(item);
@@ -309,7 +315,8 @@ function renderFinder() {
       if (temperature < minK || temperature > maxK || (finder.rings && hasRings !== (finder.rings === 'yes'))) return;
       out.push({ system_code: b.system, system_name: b.system, name: b.name, kind: b.kind, type_code: b.type_code, gravity_g: g,
         temperature_k: temperature, atmosphere: b.atmosphere.kind, ocean_fraction: b.climate.ocean_fraction,
-        ice_fraction: b.climate.ice_cover_fraction, has_rings: hasRings, distance_pc: b.system === 'Sol System' ? 0 : null });
+        ice_fraction: b.climate.ice_cover_fraction, has_rings: hasRings, biosphere: b.surface?.biosphere,
+        distance_pc: b.system === 'Sol System' ? 0 : null });
     });
     done({ total: out.length, bodies: out });
   }
@@ -576,7 +583,7 @@ async function loadLibrary() {
   library.push(...data.systems.map(s => ({ ...s, source: 'generated' })));
 }
 loadFilters(); bindFilters();
-$('status').textContent = 'Compiling shaders… (first load on this machine; the browser caches the result)';
+$('status').textContent = 'Compiling shaders…';
 whenProgramReady(async () => {
   try {
     await loadLibrary();

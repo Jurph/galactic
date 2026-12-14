@@ -227,7 +227,7 @@ class GalaxyServer:
             return atlas.model(code)
 
     def bodies(self, gravity_g=None, tolerance=0.15, atmosphere=None, water=None, *, rings=None,
-               min_temp_c=None, max_temp_c=None):
+               min_temp_c=None, max_temp_c=None, biosphere=False):
         if gravity_g is not None:
             gravity_g = float(gravity_g)
             tolerance = float(tolerance)
@@ -269,14 +269,22 @@ class GalaxyServer:
             clauses.append("b.temperature_k <= ?")
             args.append(high + 273.15)
         where = " AND ".join(clauses) or "1"
+        source = "bodies"
+        if biosphere:
+            # Choose the variant before filtering and limit only the final result. Each planet appears once.
+            source = """(SELECT * FROM biosphere_bodies
+                         UNION ALL
+                         SELECT base.* FROM bodies base WHERE NOT EXISTS (
+                             SELECT 1 FROM biosphere_bodies alt
+                             WHERE alt.system_code=base.system_code AND alt.name=base.name))"""
         with self._atlas() as atlas:
-            total = atlas.db.execute(f"SELECT COUNT(*) FROM bodies b WHERE {where}", args).fetchone()[0]
+            total = atlas.db.execute(f"SELECT COUNT(*) FROM {source} b WHERE {where}", args).fetchone()[0]
             sun = sun_position_pc(MILKY_WAY)
             rows = atlas.db.execute(
                 f"""SELECT b.system_code,b.name,b.kind,b.parent,b.type_code,b.atmosphere,b.gravity_g,
                            b.temperature_k,b.ocean_fraction,b.ice_fraction,b.biosphere,
                            s.name,s.x,s.y,s.z,b.has_rings
-                    FROM bodies b JOIN systems s ON s.code=b.system_code
+                    FROM {source} b JOIN systems s ON s.code=b.system_code
                     WHERE {where}
                     ORDER BY (s.x-?)*(s.x-?)+(s.y-?)*(s.y-?)+(s.z-?)*(s.z-?), b.system_code, b.name
                     LIMIT 250""", [*args, sun[0], sun[0], sun[1], sun[1], sun[2], sun[2]]).fetchall()
@@ -302,6 +310,11 @@ class GalaxyServer:
     def _named_system(self, key):
         """Canonical names key and model payload for catalog systems and star aliases."""
         key = "Sol System" if key == "Sol" else key
+        # Finder links already carry the atlas key. Use its saved model instead of
+        # generating the whole bundled catalog just to resolve that key.
+        with self._atlas() as atlas:
+            if not atlas.is_stale(key) and (cached := atlas.model(key)) is not None:
+                return key, cached
         catalog = _catalog()
         if key in catalog:
             return key, deepcopy(catalog[key])
@@ -607,8 +620,12 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
                     gravity = q.get("gravity_g")
                     if gravity is None and "tolerance" in q:
                         raise ValueError("tolerance requires gravity_g")
+                    biosphere = q.get("biosphere", "off")
+                    if biosphere not in ("on", "off"):
+                        raise ValueError("biosphere must be on or off")
                     body = server.bodies(gravity, q.get("tolerance", 0.15), q.get("atmosphere"), q.get("water"),
-                                         rings=q.get("rings"), min_temp_c=q.get("min_temp_c"), max_temp_c=q.get("max_temp_c"))
+                                         rings=q.get("rings"), min_temp_c=q.get("min_temp_c"), max_temp_c=q.get("max_temp_c"),
+                                         biosphere=biosphere == "on")
                 elif url.path.startswith("/api/jobs/"):
                     body = server.job(unquote(url.path[len("/api/jobs/"):]))
                     if body is None:
