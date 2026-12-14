@@ -667,9 +667,27 @@ SI 1.0, TE 1.5, SE 1.5, CT 0.5, IG 1.0, GG 0.3, AB 0; impactor/planet mass ratio
 0.005–0.3, IG 0.005–0.2, GG 0.001–0.03; time `logU(5, 150)` Myr [58, 66]. Rates and ratio ranges are
 `[TODO - find source for giant-impact counts per planet type and impactor mass ratios]`.
 
-5.3 **Captures** in the Hill sphere: encounters sampled from the reservoir (§6.4.3) with
-`6×10¹⁹ kg ≤ m ≤` 3×10²² kg (giants) or 2×10²¹ kg (rocky), each kept with efficiency
-`1.86×10⁻⁹·(2.4 km s⁻¹/v∞)²`, calibrated to one Triton-class capture at Neptune [63].
+5.3 **Whole captures** (`bombardment.sample_binary_captures`): sample the non-colliding annulus
+between the component's Roche/surface limit and its binary breakup distance, inside `0.4 r_H`.
+Draw speed from a Maxwell distribution weighted by encounter flux and gravitational focusing.
+An isotropic exchange impulse can bind one component only if the resulting periapsis clears the
+inner limit and the apoapsis fits inside `0.4 r_H`. Store the resulting semimajor axis and
+eccentricity before any disruptive circularization (§7.2.3). Ordinary irregulars use the
+background flyby reservoir and span `6×10¹⁹ kg` to below `10²² kg` (rocky hosts stop at `2×10²¹ kg`).
+The `1.86×10⁻⁹` encounter scale remains an uncalibrated prior, not a Triton occurrence rate.
+
+The massive channel instead models `10²²–3×10²² kg` incoming components at an ice giant
+beyond the snow line and inside the disk during its first 100 Myr. The reference population is
+the 12.4 Earth-mass disk of [Vokrouhlický et al. 2008](https://doi.org/10.1088/0004-6256/136/4/1463),
+§2.3, with a 50 km break and differential diameter exponents 4.5 and 2.8. Count systems by the
+total mass of both members, apply the [HST observed system binary fraction](https://doi.org/10.3847/PSJ/ad3f19)
+of 42/198, then apply run 1's 615,985 Neptune Hill-sphere entries per 3,583 simulated starting
+objects. Those are repeatable entries, not unique visitors; the run is post-planet-crossing and is
+used as a proxy for cold-disk exposure, not a direct measurement of it. The same reference supply
+applies to all eligible ice giants. Thin Hill entries by the velocity-weighted ratio of breakup
+annulus to Hill cross section before drawing exchanges. The cold mean speed is still `0.05` times
+the local orbital speed, and both channels use a representative 3:1 companion and separation of
+five incoming-component diameters [63]. See the [capture-rate audit](docs/research/capture-rate-audit.md).
 
 5.4 **Partial captures** (rocky only) inside the Roche limit `2.44·(ρ_planet/ρ_sat)^⅓·R` [53]:
 masses 10¹⁶–10¹⁹ kg, efficiency `7.6×10⁻⁵·(10.8 km s⁻¹/v∞)²`, calibrated to Mars (~0.3 events) [67].
@@ -915,10 +933,12 @@ These are Solar System benchmarks, not a universal spacing prior.
 7.2.2 Ice-giant giant impact: the native moons are replaced by 3–5 moons from an impact disk of
 `M·logU(3×10⁻⁵, 1.5×10⁻⁴)` at 5–8 radii, spacing × `U(1.4, 1.9)` [62, 66]; 50% chance of a dust ring.
 
-7.2.3 Capture: on a giant, a captured body ≥ half the native mass is disruptive 70% of the time (it
-circularizes inward retrograde at 10–20 radii, inclination 140–170°, wrecking the native moons; 1–4
-re-accreted moonlets at 2.2–5 radii and a dust ring follow; tidal melting ends `logU(100, 1000)` Myr
-later [63, 69, 70]); otherwise the capture sits at `U(0.1, 0.4)·r_H`, 40% retrograde [64].
+7.2.3 A primordial exchange that brings in a body ≥ half the native moon mass is disruptive 70%
+of the time. It circularizes inward retrograde at 10–20 radii, inclination 140–170°, wrecking the
+native moons but retaining prior captures. One to four re-accreted moonlets at 2.2–5 radii and a
+dust ring follow; tidal melting ends `logU(100, 1000)` Myr later [63, 69, 70]. A non-disruptive
+capture retains its calculated semimajor axis and eccentricity; the orientation prior remains
+40% retrograde [64]. Ordinary irregular captures do not invoke this disruption model.
 
 7.2.4 Partial capture: 1–2 debris moons at 2–7 radii, replacing older debris [67].
 

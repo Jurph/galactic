@@ -119,11 +119,11 @@ Candidate priors in [SCIENCE-CANDIDATES.md](docs/research/SCIENCE-CANDIDATES.md)
   - unsupported: now: «Density scatter is still a single fixed uniform range per coarse planet-type bucket (±8-15%), not conditioned on asteroid family (compact/porous/differentiated/icy) as Carry 2012 reports» (1.1, best Carry 2012)
 
 - **Capture efficiency vs mass [5.3]** → `history.capture` (26 downstream)
-  - **Status (2026-12-13):** partial — mechanism cited (Agnor & Hamilton 2006, Kegerreis 2025); no capture-efficiency curve by mass ratio.
+  - **Status:** partial — ordinary irregulars and cold primordial exchanges now use separate reservoirs. Both require a bound orbit after binary breakup. The binary population, encounter normalizations, and planet–planet capture channel remain unconstrained.
   - supported: «Two-body capture impossible without dissipation» (3.0, best Astakhov et al. 2003)
   - unsupported: «binary exchange candidate .1-10% among suitable slow encounters, massive/small ratio unresolved (sensitivity 0.3-3)» (1.4, best Vokrouhlický, Nesvorný & Levison 2008)
   - unsupported: «Triton-like outcomes percent-level» (1.4, best Vokrouhlický, Nesvorný & Levison 2008)
-  - unsupported: now: «Code calibrates whole-body capture efficiency (1.86e-9 per Hill-sphere pass at 2.4 km/s reference) to reproduce exactly one Triton-class capture at Neptune (plus 0.12 at Jupiter, 0.23 at Saturn, 0.30 at Uranus), and partial-capture efficiency (7.6e-5 at 10.8 km/s) to reproduce ~0.3 shreddings at Mars, scaling both by (v_ref/v∞)^2 for other bodies.» (1.0, best Agnor & Hamilton 2006)
+  - unscored: now: «A surviving Triton-mass moon appears in 92 of 4,096 Neptune histories and 96 of 4,096 Uranus histories. The former worst wide giant had 18 ordinary captures across 4,096 histories and no primordial ones.» See [capture-rate audit](docs/research/capture-rate-audit.md).
 
 - **Primordial moon loss [5.5.1]** → `history.moon_loss` (26 downstream)
   - **Status (2026-12-13):** open (design choice against its source) — the code uses the naive 1 − M/M_J form this item calls wrong.

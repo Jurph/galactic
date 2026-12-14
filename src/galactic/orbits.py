@@ -24,6 +24,11 @@ REFERENCE_SPIN = math.tau / 86400
 ROCKY_TRIAXIALITY = 1e-4  # (B−A)/C of the permanent equatorial figure.
 MAX_RESONANT_OBLIQUITY_DEG = 30  # restrict the planar capture approximation to modest starting tilts
 MAX_RESONANT_HARMONIC = 8  # k = 2ω/n; include 3:2, 2:1, 5:2, 3:1, 7:2, 4:1
+SATELLITE_HILL_FRACTION = 0.4
+
+
+def roche_limit_planet_radii(planet_density_kg_m3: float, satellite_density_kg_m3: float) -> float:
+    return 2.44 * (planet_density_kg_m3 / satellite_density_kg_m3) ** (1 / 3)
 
 
 def orbital_period_days(semi_major_axis_km: float, primary_mass_kg: float) -> float:

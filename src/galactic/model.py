@@ -215,6 +215,12 @@ MoonOrigin = Literal["native", "impact_debris", "captured", "disruption_debris",
 
 
 @dataclass(frozen=True, slots=True)
+class CaptureOrbit:
+    semi_major_axis_km: float
+    eccentricity: float
+
+
+@dataclass(frozen=True, slots=True)
 class Event:
     kind: EventKind
     time_myr: float  # after the system formed
@@ -222,6 +228,8 @@ class Event:
     mass_kg: float  # vagrant (or lost moon) mass; 0 when not meaningful
     variety: str  # the vagrant's composition class (moon variety code), "" when not meaningful
     note: str
+    capture_orbit: CaptureOrbit | None = None
+    primordial_exchange: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -31,9 +31,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from .bombardment import VARIETY_DENSITY, Target, flyby_mean, sample_encounters
+from .bombardment import (
+    MASSIVE_CAPTURE_MIN_KG, VARIETY_DENSITY, Target, flyby_mean, sample_binary_captures, sample_encounters,
+    sample_primordial_exchanges,
+)
 from .model import Event, Rings, Spin
-from .orbits import G, MOMENT_OF_INERTIA_FACTOR
+from .orbits import G, MOMENT_OF_INERTIA_FACTOR, SATELLITE_HILL_FRACTION, roche_limit_planet_radii
 from .procgen import SeededRandom
 
 JUPITER_MASS_KG = 1.898e27
@@ -47,20 +50,13 @@ GIANT_IMPACT_RATE = {"SI": 1.0, "TE": 1.5, "SE": 1.5, "CT": 0.5, "IG": 1.0, "GG"
 IMPACTOR_MASS_RATIO = {"rocky": (0.005, 0.3), "IG": (0.005, 0.2), "GG": (0.001, 0.03)}
 MOON_FORMING_IMPACT_RATIO = 0.02  # smaller impactors don't loft a moon-forming disk
 DESTABILIZATION_RATE = 0.1  # giants with ≥3 moons: a mid-sized moon torn apart (Chrysalis)
-# Everything else comes from the vagrant reservoir (bombardment.sources), so captures, shreddings and
-# impacts share one flux, one size law and one clock. Keeping a vagrant means shedding its v∞² (gas
-# drag, binary exchange, collisions, tidal shredding), so both kinds of capture weigh each pass by
-# (v_ref/v∞)². Whole captures happen in the Hill sphere, where the captured orbit has to fit (binary
-# exchange; Agnor & Hamilton 2006); shredding needs the Roche limit. Calibrated on Sol: one major capture
-# at Neptune (Jupiter then gets 0.12, Saturn 0.23, Uranus 0.30); Mars ≈0.3 shreddings (Kegerreis 2025).
-CAPTURE_EFFICIENCY = 1.86e-9  # per Hill-sphere pass at the reference speed
-CAPTURE_REFERENCE_VINF_KM_S = 2.4  # Neptune's disk vagrants
+# Rocky partial captures remain a separate Roche-shredding channel (Kegerreis 2025).
 PARTIAL_CAPTURE_EFFICIENCY = 7.6e-5  # per Roche-limit pass of a 1e16–1e19 kg body at the reference speed
 PARTIAL_REFERENCE_VINF_KM_S = 10.8  # Mars's disk vagrants
 PARTIAL_CAPTURE_MASS_KG = (1e16, 1e19)
 MOON_STRIPPING_HILL_FRACTION = 0.3  # a massive wanderer this deep in the Hill sphere strips distant moons
 DISRUPTIVE_CAPTURE_CHANCE = 0.7  # a capture outweighing the native moons spirals in and wrecks them
-CAPTURED_MASS_CAP_KG = {"giant": 3e22, "rocky": 2e21}  # Triton 2.1e22; rocky planets' Hill spheres are small
+ROCKY_CAPTURE_MAX_KG = 2e21
 SOURCE_NOTES = {"native": "a leftover planetesimal", "reservoir": "from the local belt",
                 "comet": "a comet from the outer reservoir", "interstellar": "an interstellar wanderer"}
 
@@ -76,6 +72,7 @@ class MoonPlan:
     inclination_deg: float | None = None  # > 90 is retrograde
     tidal_melt_myr: float | None = None  # when circularization tides stopped melting it (Triton)
     formation_myr: float = 0.0  # when this moon formed or was captured by the current parent
+    eccentricity: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,16 +119,16 @@ def roll_events(rng: SeededRandom, *, planet_type: str, target: Target, hill_rad
             events.append(Event("giant_impact", time_myr, "native", ratio * mass_kg, "R",
                                 f"impactor {ratio:.3f} planet masses"))
 
-    # Captures: Hill-sphere passes by major bodies (the captured orbit has to fit inside it), kept with an
-    # efficiency that favors slow ones.
-    cap = CAPTURED_MASS_CAP_KG["rocky" if family == "rocky" else "giant"]
-    capture_km = hill_radius_km
-    for e in sample_encounters(
-        rng, target, pass_radius_km=capture_km, smallest_m=_diameter_m(MIN_MAJOR_MOON_KG, max(VARIETY_DENSITY.values())),
-        efficiency=lambda v_inf: CAPTURE_EFFICIENCY * (CAPTURE_REFERENCE_VINF_KM_S / v_inf) ** 2,
+    cap = ROCKY_CAPTURE_MAX_KG if family == "rocky" else MASSIVE_CAPTURE_MIN_KG
+    for encounter, orbit in sample_binary_captures(
+        rng, target, hill_radius_km=hill_radius_km, min_mass_kg=MIN_MAJOR_MOON_KG, max_mass_kg=cap,
     ):
-        if MIN_MAJOR_MOON_KG <= e.mass_kg <= cap:
-            events.append(Event("capture", e.time_myr, e.source, e.mass_kg, e.variety, SOURCE_NOTES[e.source]))
+        events.append(Event("capture", encounter.time_myr, encounter.source, encounter.mass_kg,
+                            encounter.variety, SOURCE_NOTES[encounter.source], capture_orbit=orbit))
+    if planet_type == "IG":
+        for encounter, orbit in sample_primordial_exchanges(rng, target, hill_radius_km=hill_radius_km):
+            events.append(Event("capture", encounter.time_myr, encounter.source, encounter.mass_kg, encounter.variety,
+                                "cold primordial binary exchange", capture_orbit=orbit, primordial_exchange=True))
 
     if family == "rocky":  # shredded inside the Roche limit, some debris kept
         low, high = PARTIAL_CAPTURE_MASS_KG
@@ -204,10 +201,6 @@ def _cross(a: list[float], b: list[float]) -> list[float]:
 def _normalize(v: list[float]) -> list[float]:
     length = math.sqrt(sum(x * x for x in v)) or 1.0
     return [x / length for x in v]
-
-
-def roche_limit_planet_radii(planet_density_kg_m3: float, satellite_density_kg_m3: float) -> float:
-    return 2.44 * (planet_density_kg_m3 / satellite_density_kg_m3) ** (1 / 3)
 
 
 RING_DENSITY = {"ice": 920.0, "rock": 2500.0, "dust": 1500.0}
@@ -315,15 +308,17 @@ def plan_satellites(
             final_events.append(event)
         elif event.kind == "capture":
             native_mass = sum(m.mass_kg or 0.0 for m in moons if m.origin in ("native", "impact_debris", "ring_spawned"))
-            if family != "rocky" and native_mass and event.mass_kg >= 0.5 * native_mass \
+            if event.primordial_exchange and native_mass and event.mass_kg >= 0.5 * native_mass \
                     and rng.uniform(0, 1) < DISRUPTIVE_CAPTURE_CHANCE:
                 # Triton: the capture circularizes inward on a retrograde orbit and wrecks the native moons;
                 # their debris re-accretes into small inner moons and dusty rings.
                 # Circularizing takes 10^8–10^9 yr of tides that melt the moon (Ross & Schubert 1990; Correia
                 # 2009): its surface clock starts when that ends.
                 melted = event.time_myr + log_uniform(rng, 100, 1000)
-                moons = [MoonPlan(rng.uniform(10, 20), "captured", event.mass_kg, event.variety, rng.uniform(140, 170),
-                                  tidal_melt_myr=min(melted, age_myr), formation_myr=event.time_myr)]
+                moons = [m for m in moons if m.origin == "captured"]
+                moons.append(MoonPlan(rng.uniform(10, 20), "captured", event.mass_kg, event.variety,
+                                      rng.uniform(140, 170), tidal_melt_myr=min(melted, age_myr),
+                                      formation_myr=event.time_myr))
                 for _ in range(rng.randint(1, 4)):
                     moons.append(MoonPlan(rng.uniform(2.2, 5), "reaccreted", log_uniform(rng, 1e17, 5e19),
                                           formation_myr=event.time_myr))
@@ -332,9 +327,12 @@ def plan_satellites(
                                             note=event.note + "; native moons destroyed, debris re-accreted"))
             else:
                 retrograde = rng.uniform(0, 1) < 0.4
-                moons.append(MoonPlan(hill_planet_radii * rng.uniform(0.1, 0.4), "captured", event.mass_kg,
-                                      event.variety, rng.uniform(100, 170) if retrograde else rng.uniform(5, 60),
-                                      formation_myr=event.time_myr))
+                orbit = event.capture_orbit
+                distance = (orbit.semi_major_axis_km / radius_km if orbit
+                            else hill_planet_radii * rng.uniform(0.1, SATELLITE_HILL_FRACTION))
+                moons.append(MoonPlan(distance, "captured", event.mass_kg, event.variety,
+                                      rng.uniform(100, 170) if retrograde else rng.uniform(5, 60),
+                                      formation_myr=event.time_myr, eccentricity=orbit.eccentricity if orbit else None))
                 final_events.append(event)
         elif event.kind == "partial_capture":
             # A new debris disk sweeps the same low orbits: older moonlets are ground up or absorbed.
@@ -361,7 +359,7 @@ def plan_satellites(
         else:
             final_events.append(event)
 
-    moons = [m for m in moons if m.semi_major_axis_planet_radii < 0.4 * hill_planet_radii]
+    moons = [m for m in moons if m.semi_major_axis_planet_radii < SATELLITE_HILL_FRACTION * hill_planet_radii]
     moons.sort(key=lambda m: m.semi_major_axis_planet_radii)
     visible = max(rings, key=lambda r: r.optical_depth * r.albedo, default=None)
     return SatellitePlan(moons=tuple(moons), rings=visible, events=tuple(final_events))

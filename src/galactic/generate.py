@@ -616,6 +616,7 @@ def generate_moon(
     age_years: float, mass_kg: float | None = None, variety: str | None = None, origin: str = "native",
     inclination_deg: float | None = None, known: dict[str, Any] | None = None, stellar_density: float = 1.0,
     tidal_melt_myr: float | None = None, formation_myr: float = 0.0, belt_supply: BeltSupply | None = None,
+    eccentricity: float | None = None,
 ) -> Body:
     """A moon at a given orbit. History plans supply mass, origin and, for captured vagrants, the
     composition class of the reservoir they came from; otherwise procgen's tables draw them."""
@@ -638,7 +639,8 @@ def generate_moon(
     orbit = Orbit(
         semi_major_axis_km=semi_major_axis_km,
         period_days=inputs.pick("orbital_period_days", lambda: orbital_period_days(semi_major_axis_km, planet.mass_kg)),
-        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.01, 0.3)),
+        eccentricity=inputs.pick("eccentricity", lambda: eccentricity if eccentricity is not None
+                                 else rayleigh(rng, 0.01, 0.3)),
         inclination_deg=inputs.pick("inclination_deg", lambda: inclination_deg if inclination_deg is not None
                                     else abs(rng.gauss(0, 1))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
@@ -712,7 +714,8 @@ def realize_moons(rng: SeededRandom, planet: Body, star: Star, age_years: float,
             moon_rng, planet, star, spec.semi_major_axis_planet_radii * planet.radius_km,
             f"{planet.name} {roman(index + 1)}", age_years=age_years, mass_kg=spec.mass_kg, variety=spec.variety,
             stellar_density=stellar_density, origin=spec.origin, inclination_deg=spec.inclination_deg,
-            tidal_melt_myr=spec.tidal_melt_myr, formation_myr=spec.formation_myr, belt_supply=belt_supply))
+            tidal_melt_myr=spec.tidal_melt_myr, formation_myr=spec.formation_myr, belt_supply=belt_supply,
+            eccentricity=spec.eccentricity))
     return tuple(moons)
 
 
