@@ -1118,12 +1118,11 @@ function setBiosphere(on) {
 function biosphereToggle(onChange) {
   const label = document.createElement('label');
   label.className = 'biosphere-toggle';
-  label.title = 'How often life arises is unmeasured. On: planets whose draw gives them oxygenic life show it ' +
-    '(oxygen air, biosphere). Off: every world as abiotic physics leaves it.';
+  label.title = 'Show modeled biospheres and their atmospheres.';
   const box = document.createElement('input');
   box.type = 'checkbox'; box.id = 'biosphereToggle'; box.checked = biosphereOn;
   box.onchange = () => { setBiosphere(box.checked); onChange(); };
-  label.append(box, ' Biosphere layer (speculative)');
+  label.append(box, ' Biosphere layer');
   return label;
 }
 

@@ -288,13 +288,13 @@ function renderFinder() {
   const done = rows => {
     if (!currentRequest()) return;
     const list = $('results'); list.replaceChildren();
-    $('resultInfo').textContent = `${rows.total} matching bodies${rows.total > RESULT_LIMIT ? ` · showing the nearest ${RESULT_LIMIT}` : ''}${living ? ' · speculative biospheres included' : ''}`;
+    $('resultInfo').textContent = `${rows.total} matching bodies${rows.total > RESULT_LIMIT ? ` · showing the nearest ${RESULT_LIMIT}` : ''}`;
     rows.bodies.slice(0, RESULT_LIMIT).forEach(b => {
       const item = document.createElement('li'), button = document.createElement('button');
       const water = b.ocean_fraction > .01 ? (b.ice_fraction > .01 ? 'liquid water + ice' : 'liquid water') : b.ice_fraction > .01 ? 'ice' : 'dry';
       const where = b.distance_pc != null ? ` · ${b.distance_pc.toFixed(1)} pc` : '';
       const rings = b.has_rings ? ' · rings' : '';
-      const biosphere = living && b.biosphere ? ' · speculative biosphere' : '';
+      const biosphere = living && b.biosphere ? ' · biosphere' : '';
       button.innerHTML = `${briefEscape(b.display_name || b.name)}<br><span class="meta">${briefEscape(`${bodyType(b)} · ${b.gravity_g.toFixed(2)}g · ${(b.temperature_k - 273.15).toFixed(0)}°C · ${AIR_NAMES[b.atmosphere] || b.atmosphere} · ${water}${rings}${biosphere}${where}`)}</span>`;
       const entry = library.find(s => key(s) === b.system_code || s.name === b.system_name) || { code: b.system_code, name: b.system_name, source: 'generated' };
       button.onclick = () => openSystem(entry, b.name);

@@ -122,7 +122,7 @@ function systemBrief(b, system) {
   const lockedName = b.spin.tidal_lock === 'star' ? starName : parentName;
   const spin = spinObliquity(b);
   let html = briefSection(bodyType(b), [
-    ['Life', s?.biosphere ? 'Biosphere' : c.ocean_fraction > 0.01 ? 'Liquid surface water, no biosphere' : 'No biosphere'],
+    ['Water & life', s?.biosphere ? 'Biosphere' : c.ocean_fraction > 0.01 ? 'Liquid surface water, no biosphere' : 'No biosphere'],
     ['Landing', b.giant ? 'No solid landing surface' :
       c.melt_fraction > 0.05 ? `Molten surface, ${percent(c.melt_fraction)} lava` : 'Solid surface'],
     b.parent ? ['Parent planet', parentName] : null,

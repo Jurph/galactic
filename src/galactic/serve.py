@@ -54,7 +54,7 @@ MAX_STAR_RADIUS_PC = 40.0
 BADGE_PRESETS = ("earth-like", "habitable", "magma", "ringed-giant", "triton", "oxygen-desert")
 BADGE_LABELS = {
     "earth-like": "temperate N₂/O₂ ocean world",
-    "habitable": "liquid surface water (not evidence of life)",
+    "habitable": "liquid surface water",
     "magma": "molten surface",
     "ringed-giant": "opaque rings",
     "triton": "captured retrograde moon",

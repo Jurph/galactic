@@ -320,8 +320,8 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   discarding completed models. No exhaustive scan or automatic continuation.
 - **Notable features** is the fresh-view default: liquid surface water, captured/retrograde
   bodies, opaque rings, molten surfaces, and abiotic oxygen. Category colours have a visible
-  legend; hover or select a highlight for its reasons. Water is not a claim of life, and these
-  are feature matches, not measured rarity. The CLI retains its statistical rarity ranking.
+  legend; hover or select a highlight for its reasons. These are feature matches, not measured
+  rarity. The CLI retains its statistical rarity ranking.
 - Chart position, filter, selection and continuation cursor are saved in the browser. Matching
   systems are reloaded from SQLite on return; they are not an ephemeral search-results list.
 - **System Browser**, **View system** and **Sandbox** links preserve the current system and body,
@@ -331,8 +331,8 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
 - The sandbox library sorts by **Variety / Habitable worlds / Total bodies / Name / Star class**.
   Variety counts distinct planet/moon types; body counts exclude stars and belt placeholders.
   Feature checkboxes require every selected feature, and an excluded current system stays
-  explicitly pinned rather than replacing the displayed body. Habitable means liquid surface
-  water, not life. Metadata comes from saved body summaries; sorting/filtering generates nothing.
+  explicitly pinned rather than replacing the displayed body. Habitable worlds have liquid surface
+  water. Metadata comes from saved body summaries; sorting/filtering generates nothing.
 - Sol remains an explicit catalog landmark; procedural neighbours are not the real Solar neighbourhood.
 - SQLite connections belong to individual requests; two worker processes can be selected with
   `--workers 2`. Settling on a local chart focus preloads up to six nearby systems; newer focus
