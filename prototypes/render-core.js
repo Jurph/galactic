@@ -149,16 +149,21 @@ const probit = p => Math.SQRT2 * erfinv(2 * clamp(p, 0.001, 0.999) - 1);
 // ============================================================================
 // cloudHours sets the clouds' drift against the surface; holding it fixed makes them turn with the
 // surface (the GIF export does this so the loop closes).
-function viewGeometry(b, K, hours, cloudHours = hours) {
-  const s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
-  let c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                          // body → camera
-  c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
+function viewGeometry(b, K, hours, cloudHours = hours, view = null) {
   const spin = b.spin, tilt = rad(spin.axial_tilt_deg), poleLon = rad(spin.pole_longitude_deg);
   const pole = [Math.sin(tilt) * Math.cos(poleLon), Math.sin(tilt) * Math.sin(poleLon), Math.cos(tilt)];
-  // Camera choice: with rings, look at their sunlit face (mirror the camera across the ring plane).
-  if (b.rings && Math.sign(dot(c, pole)) !== Math.sign(dot(s, pole))) c = sub(c, mul(pole, 2 * dot(c, pole)));
-  const up = norm(sub([0, 0, 1], mul(c, c[2])));
-  const right = cross(up, c);
+  let s, c, up, right;
+  if (view) {
+    ({ s, c, up, right } = view);
+  } else {
+    s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
+    c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                       // body → camera
+    c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
+    // Portraits choose the sunlit face of a ring; a sprite must keep the map's actual viewpoint.
+    if (b.rings && Math.sign(dot(c, pole)) !== Math.sign(dot(s, pole))) c = sub(c, mul(pole, 2 * dot(c, pole)));
+    up = norm(sub([0, 0, 1], mul(c, c[2])));
+    right = cross(up, c);
+  }
   const toView = v => [dot(v, right), dot(v, up), dot(v, c)];
 
   let meridian; // the body-fixed prime meridian, before projecting onto the equator plane
@@ -231,7 +236,7 @@ function interpretDebris(body, hours) {
   };
 }
 
-function interpret(b, K, hours, cloudHours = hours) {
+function interpret(b, K, hours, cloudHours = hours, view = null) {
   const C = {}; for (const k in K) if (typeof K[k] === 'string' && K[k][0] === '#') C[k] = hex(K[k]);
   const U = { uSeed: b.view_seed >>> 0 };
   const rel = clamp((Math.log10(b.radius_km) - 3) / (Math.log10(150000) - 3), 0, 1);
@@ -245,7 +250,7 @@ function interpret(b, K, hours, cloudHours = hours) {
     return { U, palette: [U.uStarCol, [1, 1, 1]] };
   }
 
-  const geo = viewGeometry(b, K, hours, cloudHours);
+  const geo = viewGeometry(b, K, hours, cloudHours, view);
   const ill = b.illumination;
   U.uRot = geo.rot; U.uCloudRot = geo.cloudRot; U.uL = geo.L;
   U.uScale = 0.86 * (1 - K.sizeByRadius) + (0.22 + 0.64 * rel) * K.sizeByRadius;
@@ -1020,7 +1025,7 @@ function renderBody(body, w, h, opts) {
   const K = opts.K || knobs;
   const { U, palette } = body.belt
     ? interpretDebris(body, opts.hours ?? 0)
-    : interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours);
+    : interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours, opts.view);
   if (opts.skyOnly) U.uScale = 1e-6;  // the body shrinks to nothing: only its system's sky remains
   const global = {
     uRes: [w, h], uZero: 0,

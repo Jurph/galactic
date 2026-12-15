@@ -199,12 +199,13 @@ function moonPoint(m, planet, pPos, E) {
 const moonPos = (m, planet, pPos) => moonPoint(m, planet, pPos, anomalyNow(m.orbit));
 
 // ============================================================================
-// Camera: perspective around a target; screen up is the projection of north (as in the sandbox).
+// Camera: perspective around a target, with yaw fixing screen orientation even at the pole.
 // ============================================================================
 function camera() {
-  const c = [Math.cos(cam.pitch) * Math.cos(cam.yaw), Math.cos(cam.pitch) * Math.sin(cam.yaw), Math.sin(cam.pitch)];
+  const x = Math.cos(cam.yaw), y = Math.sin(cam.yaw), horizontal = Math.cos(cam.pitch);
+  const c = [horizontal * x, horizontal * y, Math.sin(cam.pitch)];
   const pos = [cam.target[0] + cam.dist * c[0], cam.target[1] + cam.dist * c[1], cam.target[2] + cam.dist * c[2]];
-  const up = norm(sub([0, 0, 1], mul(c, c[2]))), right = cross(up, c);
+  const right = [-y, x, 0], up = cross(c, right);
   const f = (map.height / 2) / Math.tan(FOV / 2);
   return { pos, c, up, right, f };
 }
@@ -237,12 +238,12 @@ function tileScale(b) {
   return b.rings ? Math.min(0.86, 0.95 / b.rings.outer_radius_planet_radii) : 0.86;
 }
 
-// Light from the star's real direction: the sandbox's camera is described by the phase angle (camera
-// azimuth from the star direction, around north) and elevation, both read off the 3D geometry here.
-function spriteKnobs(pos, cv) {
-  const toStar = norm(sub([0, 0, 0], pos)), toCam = norm(sub(cv.pos, pos));
-  const phase = Math.atan2(toCam[1], toCam[0]) - Math.atan2(toStar[1], toStar[0]);
-  return { ...knobs, phase: phase * 180 / Math.PI, viewEl: Math.asin(clamp(toCam[2], -1, 1)) * 180 / Math.PI, sizeByRadius: 0, stars: 0, neb: 0 };
+// Keep the map's screen orientation around the line of sight to each sprite. Reprojecting
+// north from that line instead would flip the sprite as the camera passes directly above it.
+function spriteView(pos, cv) {
+  const s = norm(mul(pos, -1)), c = norm(sub(cv.pos, pos));
+  const up = norm(cross(c, cv.right)), right = cross(up, c);
+  return { s, c, up, right };
 }
 
 function drawSprite(b, pos, cv) {
@@ -250,9 +251,10 @@ function drawSprite(b, pos, cv) {
   const r = bodyW(b) * s.k;
   const tile = Math.round(clamp(2 * r / tileScale(b), 3, 384));
   if (s.x + tile < 0 || s.y + tile < 0 || s.x - tile > map.width || s.y - tile > map.height) return;
-  const body = b.kind === 'star' ? b : { ...b, helioLon: Math.atan2(pos[1], pos[0]) * 180 / Math.PI };
-  if (b.spin?.spin_orbit_ratio) body.meanAnomaly = meanAnomalyNow(b.orbit);
-  renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, K: b.kind === 'star' ? knobs : spriteKnobs(pos, cv) });
+  const view = b.kind === 'star' ? null : spriteView(pos, cv);
+  const body = b.spin?.spin_orbit_ratio ? { ...b, meanAnomaly: meanAnomalyNow(b.orbit) } : b;
+  renderBody(body, tile, tile, { bg: 0, alpha: true, hours: spinHours, keepCanvas: true, view,
+    K: view ? { ...knobs, sizeByRadius: 0, stars: 0, neb: 0 } : knobs });
   blitRendered(mctx, tile, tile, Math.round(s.x - tile / 2), Math.round(s.y - tile / 2));
   drawn.push({ b, x: s.x, y: s.y, r: Math.max(r, 3), depth: s.depth });
   if (document.getElementById('labels').value === '1') {
@@ -404,7 +406,7 @@ addEventListener('mousemove', ev => {
   if (!drag) return;
   const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-  cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.006, rad(3), rad(89));
+  cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.006, rad(3), Math.PI / 2);
   drag.x = ev.clientX; drag.y = ev.clientY;
 });
 addEventListener('mouseup', ev => {
