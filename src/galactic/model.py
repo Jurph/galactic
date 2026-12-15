@@ -207,6 +207,7 @@ EventKind = Literal[
     "disruptive_capture",  # amber: a capture large enough to wreck the native moons (Triton)
     "partial_capture",  # green→amber: vagrant tidally shredded, debris captured (Mars, Kegerreis 2025)
     "near_encounter",  # green: gravitational shove, may strip distant moons
+    "planetary_scatter", "planetary_ejection", "planetary_merger",
     "moon_loss",  # internal: native moons migrate into the planet, one survives (Saturn)
     "destabilization",  # internal: a moon is destabilized and torn apart (Chrysalis)
 ]
@@ -230,6 +231,8 @@ class Event:
     note: str
     capture_orbit: CaptureOrbit | None = None
     primordial_exchange: bool = False
+    disk_mass_kg: float = 0.0  # merger material available for satellites, excluded from the remnant
+    ejecta_mass_kg: float = 0.0  # solid star-bound merger debris, also excluded from the remnant
 
 
 @dataclass(frozen=True, slots=True)

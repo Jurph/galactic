@@ -18,7 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, replace
 from itertools import count
 from typing import Any
@@ -35,7 +35,8 @@ from .bombardment import (
 from .climate import TRACE_FRACTION, WATER_TRIPLE_POINT_BAR, derive_climate, derive_sky
 from .galaxy import MILKY_WAY, GalaxySpec, draw_setting, setting_at
 from .history import (
-    SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, poisson, roll_events, with_resonance_gaps,
+    IMPACT_DISK_MASS_RATIO, SatellitePlan, apply_impacts_to_spin, log_uniform, plan_satellites, poisson,
+    roll_events, with_resonance_gaps,
 )
 from .model import (
     BELT_TYPE, Atmosphere, Belt, Body, Climate, Composition, Event, GalacticSetting, Illumination, Orbit, Spin, Star,
@@ -44,7 +45,7 @@ from .model import (
 from .names import letters, roman
 from .orbits import (
     AU_KM, EARTH_IRRADIANCE_W_M2, G, TidalSpinBudget, generate_spin, irradiance_w_m2,
-    orbital_period_days, planetshine_ratio, rayleigh, star_angular_diameter_deg,
+    orbital_period_days, planetshine_ratio, rayleigh, regular_moon_plane, star_angular_diameter_deg,
     subsolar_latitude_deg, terminator_width_deg,
 )
 from .procgen import SeededRandom
@@ -67,6 +68,8 @@ VOLATILE_TYPES = frozenset({"TE", "SE"})
 MOON_ATMOSPHERE_CHANCE = {"O": 0.5, "T": 0.3}  # from solar's generate_moon_properties
 NO_ATMOSPHERE = Atmosphere("NONE", 0.0, 0.0, 0.0, 0.0)
 MUTUAL_HILL_SPACING = 10  # same conservative clearance used for fill-ins around known planets
+COLD_HILL_SPACING = 2 * math.sqrt(3)  # circular pair benchmark, not a long-term stability guarantee
+COLD_PRECURSOR_EXCESS = 0.10  # extra RV/imaging and microlensing draws before encounter losses
 # Bond albedo of global cloud decks: Venus 0.76 (sulfuric acid), Titan 0.22–0.27 (organic haze).
 CLOUD_DECK_ALBEDO = {"CO2_THICK": 0.75, "H2O": 0.7, "N2_CH4": 0.24}
 SPACE_WEATHERING = (0.4, 0.6)  # airless silicate surfaces darken (Moon 0.12, Mercury 0.09)
@@ -393,6 +396,7 @@ def generate_planet(
     stellar_density: float = 1.0, history: tuple[Event, ...] = (), metallicity_dex: float = 0.0,
     mass_prior_kg: float | None = None, system_eccentricity: bool = False, belt_supply: BeltSupply | None = None,
     survey_prior: population.DrawnPlanet | None = None, host: RemnantHost | None = None,
+    eccentricity_prior: float | None = None,
 ) -> Body:
     """``host``: around a white dwarf, the progenitor its planet lived with first (volatile history)."""
     inputs = _Inputs(known)
@@ -462,6 +466,8 @@ def generate_planet(
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
+    if eccentricity_prior is not None:
+        orbit = replace(orbit, eccentricity=eccentricity_prior)
     initial_spin = generate_spin(rng, kind="planet", type_code=ptype)
     giant = ptype in GAS_TYPES
     hill = pg.calculate_hill_sphere_radius_km(mass, star.mass_kg, distance_au, orbit.eccentricity)
@@ -472,6 +478,8 @@ def generate_planet(
                             stellar_density=stellar_density, icy=composition.ice >= 0.3, supply=belt_supply)
     if not inputs.is_catalog and ptype != "AB":
         events = roll_events(rng, planet_type=ptype, target=target, hill_radius_km=hill)
+        if history:
+            events = tuple(sorted((*history, *events), key=lambda event: event.time_myr))
     impacts = present = biotic = None
     spin = initial_spin
     if volatile:
@@ -647,6 +655,11 @@ def generate_moon(
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
         ascending_node_deg=inputs.pick("ascending_node_deg", lambda: rng.uniform(0, 360)),
     )
+    if not inputs.is_catalog and inclination_deg is None and origin in (
+        "native", "impact_debris", "ring_spawned", "disruption_debris",
+    ):
+        inclination, node = regular_moon_plane(orbit, planet, star.mass_kg)
+        orbit = replace(orbit, inclination_deg=inclination, ascending_node_deg=node)
     initial_spin = generate_spin(rng, kind="moon", type_code=variety)
     budget = _spin_budget(orbit, mass, radius, star, planet, distance_au, albedo,
                           atmosphere, composition, initial_spin)
@@ -773,9 +786,14 @@ class _Slot:
     mass_prior_kg: float | None
     system_eccentricity: bool
     survey_prior: population.DrawnPlanet | None = None
+    eccentricity: float | None = None
+    encounters: tuple[Event, ...] = ()
 
 
-def _plan_orbits(seed: int, name: str, star: Star, metallicity_dex: float, *, temperate: bool = True) -> list[_Slot]:
+def _plan_orbits(
+    seed: int, name: str, star: Star, metallicity_dex: float, *, temperate: bool = True,
+    precursor_excess: float = COLD_PRECURSOR_EXCESS,
+) -> list[_Slot]:
     """Plan the inner chain, cold planets and calibrated temperate population."""
     spacing = SeededRandom(seed, f"{name}/planets")
     inner_count = population.extrapolated_inner_count(SeededRandom(seed, f"{name}/incidence"), star.temperature_k)
@@ -799,12 +817,36 @@ def _plan_orbits(seed: int, name: str, star: Star, metallicity_dex: float, *, te
         outer = population.cold_m_dwarfs(outer_rng, mass_solar, period_floor, orbital_period_days(AU_KM, star.mass_kg))
     else:
         outer = population.cold_giants(outer_rng, star.temperature_k, mass_solar, metallicity_dex)
-    for distance, mass in outer:
-        slots.append(_Slot(next_index, distance, None if cool_grid else "GG", mass * M_EARTH, True))
-        next_index += 1
+
+    def add(worlds: Iterable[tuple[float, float]]) -> None:
+        nonlocal next_index
+        for distance, mass in worlds:
+            slots.append(_Slot(next_index, distance, None, mass * M_EARTH, True))
+            next_index += 1
+
+    add(outer)
+    snow_line = SNOW_LINE_EQUIVALENT_AU * math.sqrt(star.luminosity_solar)
+    if not cool_grid:
+        _, last_inner_day = population.period_bounds(star.temperature_k)
+        year_days = orbital_period_days(AU_KM, star.mass_kg)
+        cold_min_au = max(snow_line, (last_inner_day / year_days)**(2 / 3))
+        disk_edge = DISK_EDGE_AU * mass_solar**0.7
+        add(population.cold_microlensing_planets(
+            SeededRandom(seed, f"{name}/cold microlensing"), star.temperature_k, mass_solar, cold_min_au, disk_edge,
+        ))
+        if precursor_excess:
+            add((a, m) for a, m in population.cold_giants(
+                SeededRandom(seed, f"{name}/extra cold giants"), star.temperature_k, mass_solar, metallicity_dex,
+                rate_scale=precursor_excess,
+            ) if a >= snow_line)
+            add(population.cold_microlensing_planets(
+                SeededRandom(seed, f"{name}/extra cold microlensing"), star.temperature_k, mass_solar,
+                cold_min_au, disk_edge, rate_scale=precursor_excess,
+            ))
     # Keep slot indices so filtering a slot does not change any other planet's random stream.
     surface_au = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
-    outside_surface = [slot for slot in slots if slot.distance_au > surface_au]
+    outside_surface = _resolve_cold_encounters(seed, name, star, metallicity_dex,
+                                               [slot for slot in slots if slot.distance_au > surface_au], snow_line)
     # Restrict the dwarf survey prior to FGKM hosts with log(g [cm/s²]) ≥ 4.
     if not temperate or star.spectral_class not in {"F", "G", "K", "M"} or (
         G * star.mass_kg / (star.radius_km * 1000) ** 2 < 100
@@ -814,6 +856,127 @@ def _plan_orbits(seed: int, name: str, star: Star, metallicity_dex: float, *, te
     if survey is None:
         return outside_surface
     return _place_temperate(seed, name, star, outside_surface, survey, surface_au, next_index)
+
+
+def _resolve_cold_encounters(
+    seed: int, name: str, star: Star, metallicity_dex: float, slots: list[_Slot], snow_line: float,
+) -> list[_Slot]:
+    """Resolve close cold giant pairs before building planets, moons, or belts."""
+    beyond = [slot for slot in slots if slot.distance_au >= snow_line]
+    if len(beyond) < 2:
+        return slots
+
+    cold: list[tuple[_Slot, population.DrawnPlanet]] = []
+    for slot in beyond:
+        body = slot.survey_prior
+        if body is None:
+            body, _ = _draw_type(SeededRandom(seed, f"{name}/{slot.index}"), _Inputs(None), star, slot.distance_au,
+                                 planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
+                                 metallicity_dex=metallicity_dex)
+        if body is not None and body.type_code in GAS_TYPES:
+            cold.append((slot, body))
+    if len(cold) < 2:
+        return slots
+
+    # Multis need their eccentricities before any body is built. Draw the same marginal law
+    # on an orbital stream independent of composition, atmosphere, and satellite draws.
+    cold = [(replace(slot, eccentricity=_system_eccentricity(
+        SeededRandom(seed, f"{name}/{slot.index}/cold orbit"), star, body.radius_earth * R_EARTH_KM,
+        orbital_period_days(slot.distance_au * AU_KM, star.mass_kg), slot.distance_au,
+        rv=slot.mass_prior_kg is not None)), body) for slot, body in cold]
+
+    indices = {slot.index for slot, _ in cold}
+    others = [slot for slot in slots if slot.index not in indices]
+    inner_floor = max((slot.distance_au for slot in others if slot.distance_au < snow_line), default=0.0)
+    safe_floor = max(inner_floor, STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM)
+    rng = SeededRandom(seed, f"{name}/planetary encounters")
+    time_myr = 0.0
+
+    def hill_margin(x: float, y: float, mass_earth: float) -> float:
+        hill = (x + y) / 2 * (mass_earth * M_EARTH / (3 * star.mass_kg)) ** (1 / 3)
+        return y - x - COLD_HILL_SPACING * hill
+
+    def clearance(a: tuple[_Slot, population.DrawnPlanet], b: tuple[_Slot, population.DrawnPlanet]) -> float:
+        (p, u), (q, v) = sorted((a, b), key=lambda entry: entry[0].distance_au)
+        x, y = p.distance_au, q.distance_au
+        assert p.eccentricity is not None and q.eccentricity is not None
+        return min(hill_margin(x, y, u.mass_earth + v.mass_earth),
+                   y * (1 - q.eccentricity) - x * (1 + p.eccentricity))
+
+    def moved(slot: _Slot, body: population.DrawnPlanet, a: float, e: float, event: Event) -> _Slot:
+        return replace(slot, distance_au=a, eccentricity=e, survey_prior=body, mass_prior_kg=body.mass_earth * M_EARTH,
+                       encounters=(*slot.encounters, event))
+
+    while True:
+        cold.sort(key=lambda entry: entry[0].distance_au)
+        for i, left in enumerate(cold):
+            # An eccentric interloper can reach past its immediate neighbour.
+            j = next((j for j in range(i + 1, len(cold)) if clearance(left, cold[j]) < 0), None)
+            if j is not None:
+                break
+        else:
+            return sorted(others + [slot for slot, _ in cold], key=lambda slot: slot.index)
+        p, u = left
+        q, v = cold[j]
+        rest = cold[:i] + cold[i + 1:j] + cold[j + 1:]
+        x, y = p.distance_au, q.distance_au
+        energy = u.mass_earth / x + v.mass_earth / y  # binding energy in units of GM★ M⊕/2
+        time_myr += rng.uniform(5, 25)
+
+        # This is an encounter table, not an N-body integration: a bound scatter keeps both bodies
+        # only if it finds a clear configuration with the same aggregate Kepler binding energy.
+        scatter_chance = 0.45 if hill_margin(x, y, u.mass_earth + v.mass_earth) < 0 else 0.65
+        scattered = False
+        if rng.uniform(0, 1) < scatter_chance:
+            e_in, e_out = rng.uniform(0.01, 0.12), rng.uniform(0.03, 0.20)
+            min_inner = max(min(snow_line, x), safe_floor / (1 - e_in))
+            energy_at_limit = energy - u.mass_earth / min_inner
+            max_outer = min(3 * y, v.mass_earth / energy_at_limit) if energy_at_limit > 0 else 3 * y
+            if max_outer > y:
+                # Probe three parts of the permitted energy interval instead of requiring a wide kick.
+                for offset in (1, 2, 0):
+                    outer = y + (max_outer - y) * (offset + rng.uniform(0, 1)) / 3
+                    inner = u.mass_earth / (energy - v.mass_earth / outer)
+                    a = moved(p, u, inner, e_in, Event("planetary_scatter", time_myr, "native",
+                                                      v.mass_earth * M_EARTH, "", "scattered inward by another planet"))
+                    b = moved(q, v, outer, e_out, Event("planetary_scatter", time_myr, "native",
+                                                       u.mass_earth * M_EARTH, "", "scattered outward by another planet"))
+                    if (clearance((a, u), (b, v)) >= 0
+                            and all(clearance(candidate, neighbor) >= 0 for candidate in ((a, u), (b, v))
+                                    for neighbor in rest)):
+                        cold = [*rest, (a, u), (b, v)]
+                        scattered = True
+                        break
+        if scattered:
+            continue
+
+        primary, large, small = (p, u, v) if u.mass_earth >= v.mass_earth else (q, v, u)
+        total = u.mass_earth + v.mass_earth
+        radius_sum = (u.radius_earth + v.radius_earth) * R_EARTH_KM
+        escape_ratio = 2 * total * M_EARTH / star.mass_kg * ((x + y) / 2 * AU_KM / radius_sum)
+        # Li et al. (2021), Fig. 12: ejections gain on mergers at wider orbits. This smooth
+        # Safronov-number proxy is a prior, not their fitted branching ratio.
+        merger_chance = 24 / (24 + escape_ratio)
+        a = large.mass_earth / energy  # marginal escape: the ejected body's final orbital energy is zero
+        e = rng.uniform(0.10, 0.35)
+        if rng.uniform(0, 1) >= merger_chance and a * (1 - e) > safe_floor:
+            event = Event("planetary_ejection", time_myr, "native", small.mass_earth * M_EARTH, "",
+                          "another planet escaped the system")
+            cold = [*rest, (moved(primary, large, a, e, event), large)]
+            continue
+
+        # Treat a tidal disruption that ends in accretion as a merger, not a planet-sized belt.
+        # Only an ice-giant contributor supplies condensable ejecta in this approximation.
+        ice = sum(body.mass_earth for body in (u, v) if body.type_code == "IG")
+        solids = min(0.03 * total, ice * log_uniform(rng, 0.002, 0.02)) if ice else 0.0
+        disk = min(0.75 * solids, total * log_uniform(rng, *IMPACT_DISK_MASS_RATIO)) if solids else 0.0
+        debris = (solids - disk) * rng.uniform(0.1, 0.5) if solids else 0.0
+        merged = population.cold_body(rng, total - disk - debris)
+        a = total / energy
+        e = min(rng.uniform(0.0, 0.08), max(0.0, 1 - safe_floor / a))
+        event = Event("planetary_merger", time_myr, "native", small.mass_earth * M_EARTH, "I" if ice else "",
+                      "merged with another planet", disk_mass_kg=disk * M_EARTH, ejecta_mass_kg=debris * M_EARTH)
+        cold = [*rest, (moved(primary, merged, a, e, event), merged)]
 
 
 def _a_star_short_cells(seed: int, name: str, star: Star, slots: list[_Slot]) -> list[_Slot]:
@@ -929,7 +1092,9 @@ def _build_planets(
                             stellar_density=galaxy.stellar_density, metallicity_dex=metallicity_dex,
                             planet_type=slot.planet_type, mass_prior_kg=slot.mass_prior_kg,
                             system_eccentricity=slot.system_eccentricity, belt_supply=supply,
-                            survey_prior=slot.survey_prior, host=host)
+                            survey_prior=slot.survey_prior, host=host, eccentricity_prior=slot.eccentricity,
+                            history=tuple(replace(e, time_myr=min(e.time_myr, age_years / 1e6))
+                                          for e in slot.encounters))
             for slot, designation in zip(sorted(slots, key=lambda slot: slot.distance_au), _planet_designations())]
 
 

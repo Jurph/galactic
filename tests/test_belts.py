@@ -9,11 +9,9 @@ from galactic.belts import (
     GIANT_IMPACT_EJECTA_KG, KUIPER_BELT_LUMINOSITY, SOL_BELTS, BeltSupply, impact_debris, inner_belt, outer_belt,
 )
 from galactic import bombardment
-from galactic.catalog import find_body, load_catalog
-from galactic.find import star_by_code
 from galactic.galaxy import MILKY_WAY, setting_at
-from galactic.generate import belt_bodies, generate_system_around, generate_system_for
-from galactic.model import Event
+from galactic.generate import M_EARTH, R_EARTH_KM, belt_bodies, generate_planet, generate_system_around
+from galactic.model import Belt, Event
 from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
@@ -46,9 +44,10 @@ def test_outer_belts_match_the_surveyed_population():
 
 
 def test_recent_giant_impacts_leave_one_ring_per_planet():
-    sol = next(s for s in load_catalog() if s.name == "Sol System")
-    earth = find_body((sol,), "Earth")
-    events = tuple(Event("giant_impact", time, "embryo", mass, "", "") for time, mass in
+    sun = main_sequence_star("Sol", 1.0)
+    earth = generate_planet(SeededRandom(5), sun, 1, "Earth", age_years=4.6e9, planet_type="SI",
+                            known={"mass_kg": M_EARTH, "radius_km": R_EARTH_KM}, with_moons=False)
+    events = tuple(Event("giant_impact", time, "native", mass, "", "") for time, mass in
                    ((100, 1e24), (4590, 2e23), (4595, 2e23)))
     impacted = replace(earth, history=events)
     [(planet, ring)] = impact_debris([impacted], 4600)
@@ -56,7 +55,7 @@ def test_recent_giant_impacts_leave_one_ring_per_planet():
     assert ring.mass_kg == pytest.approx(GIANT_IMPACT_EJECTA_KG * 4e23 / 1.4e24)
     assert ring.inner_au < 1 < ring.outer_au
     assert impact_debris([replace(earth, history=events)], 4700) == []
-    [debris] = belt_bodies((), [impacted], {}, seed=5, name=sol.name, star=sol.star, age_years=4.6e9,
+    [debris] = belt_bodies((), [impacted], {}, seed=5, name=sun.name, star=sun, age_years=4.6e9,
                            stellar_density=0.1, supply=BeltSupply())
     assert debris.belt == ring
     assert debris.composition == earth.composition
@@ -70,9 +69,11 @@ def test_massive_belt_remains_a_reservoir_not_a_moon_capture_target(monkeypatch)
         return poisson(rng, mean)
 
     monkeypatch.setattr(bombardment, "_poisson", reject_runaway_encounters)
-    system = generate_system_for(star_by_code("GX 829+1+2-27"))
-    [outer] = [body for body in system.planets if body.type_code == "KB"]
-    assert outer.belt is not None and outer.belt.outer_au > 70
+    star = main_sequence_star("Survey", 1.0)
+    belt = Belt("outer", 60, 100, 100 * M_EARTH)
+    [outer] = belt_bodies((belt,), [], {"outer": "Survey Outer Belt"}, seed=5, name=star.name, star=star,
+                          age_years=4.6e9, stellar_density=1, supply=BeltSupply.of((belt,)))
+    assert outer.type_code == "KB" and outer.belt == belt
     assert outer.history == () and outer.moons == ()
 
 

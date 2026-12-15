@@ -204,8 +204,20 @@ with independent Poisson counts that can exceed one per band. At solar mass and 
 outside the fit. These are separate weighted marginal fits to digitized Fulton [106] Figs. 7–8
 (`tools/fit_cold_occurrence.py`), transferred from 1–5 AU and 100–6000 M⊕ to this overlapping
 band as a modeling assumption. They do not identify a joint slope or an age effect. The 8–32 AU
-band keeps the pooled mean of 0.089 planets per star. Both bands draw log-uniform distance and mass (30–6000 M⊕,
-RV minimum mass as a true-mass proxy), with the fallback giant radius (§4.4.1).
+band keeps the pooled mean of 0.089 planets per star. Both bands draw log-uniform distance and mass
+(30–6000 M⊕, RV minimum mass as a true-mass proxy).
+
+For the same hosts, a separate Poisson sample fills the mass range below 30 M⊕, without duplicating
+the RV draw. It integrates the combined-sample broken power law of
+[Suzuki et al. (2016)](https://doi.org/10.3847/1538-4357/833/2/145), Eq. 5 and Table 4 (free break),
+in planet-to-star mass ratio and projected separation. Use their extended lensing zone
+`0.3 ≤ s ≤ 5` and their Kepler-comparison lower bound `q = 2.6×10⁻⁵`; the latter extends below the
+original survey's smallest detection. Convert `q` with the host mass. Convert `s` using the Einstein
+radius for a representative 6 kpc lens and 8 kpc source, and deproject with a random circular-orbit
+viewing angle. This is a separation prior, not an observed semimajor-axis distribution. Keep orbits
+beyond the inner survey and snow line within the adopted planetesimal disk. The lens sample spans
+different host masses; transferring its rate to the RV hosts does not measure an FGK-only occurrence
+rate or the correlation between cold Neptunes and gas giants.
 
 Above 1.5 and through 5 M☉, use the Nielsen et al. [194] imaging fit instead of the pooled RV bands:
 `0.035 (min(M★/M☉, 1.8)/1.75)^2.03` in 5–13 Jupiter masses and 10–100 AU. Hold the rate
@@ -221,9 +233,12 @@ Clip each band to periods outside the inner radius grid (currently 256 d), scali
 the retained logarithmic width. Draw an independent Poisson count per cell, log-uniformly
 in period and minimum mass. Convert period to orbit size with Kepler's law. This preserves mean
 counts rather than measuring host fractions, and uses minimum mass as a true-mass proxy.
-Forecast radius using Forecaster's Neptunian and Jovian relations and scatter [85], assigning
-IG/GG on either side of the fitted 0.414 M_J transition. HARPS may underestimate long-period
-rates. No cold Earth-mass population, upper-limit-only rate, or >10,000 d extrapolation is inferred.
+HARPS may underestimate long-period rates. No cold Earth-mass population, upper-limit-only rate,
+or >10,000 d extrapolation is inferred for these hosts.
+
+Forecast radius for mass-selected cold planets using Forecaster's Neptunian and Jovian relations
+and scatter [85], assigning IG/GG on either side of the fitted 0.414 M_J mass–radius transition.
+Cold describes the orbit, not the mass class.
 
 **Temperate small planets.** The 400-day Kepler grid does not cover much of the conservative habitable
 zone around Sun-like and hotter stars. Replace the existing grid draws in the overlapping radius–flux
@@ -267,6 +282,20 @@ within about 1σ (Venus–Earth D = 0.32, Jupiter–Saturn 0.59, Uranus–Neptun
 if its last orbit falls outside the radius grid. The legacy host fallback and catalog planets with
 unknown distances use the spacing draw without grid conditioning (§9).
 
+**Cold giant encounters.** Procedural giants beyond the snow line start with a 10% excess in the
+RV/imaging and microlensing draws. Resolve pairs closer than `2√3` mutual Hill radii or with
+overlapping radial ranges before building the surviving worlds. This is a conservative filter,
+not a stability proof or an orbit integration. A bound scatter is attempted 45% of the time
+for a Hill intrusion, or 65% if only the radial ranges overlap. Both new orbits must clear the
+other cold giants. Otherwise a velocity-dependent roll favors mergers
+over ejections when planetary escape speeds are small relative to orbital speeds. This trend
+comes from [Li et al. (2021), Fig. 12](https://academic.oup.com/mnras/article/501/2/1621/6027698);
+the weights are modeling priors, not measured occurrence probabilities. An ejection keeps the
+larger body and moves it inward; if that orbit intrudes into the inner chain, resolve as a merger
+instead. Recheck for further encounters after each outcome. A merger with an ice-giant contributor
+can leave a satellite disk and solid star-bound debris, both subtracted from the remnant's mass.
+Catalog planets are not evolved by this rule.
+
 3.5 **Insolation-equivalent distance.** `d_eq = a/√L` AU: the distance at which a planet around the Sun
 would receive the same flux. Type, atmosphere and reservoir rules use `d_eq` so that they transfer
 between stars [32].
@@ -299,7 +328,9 @@ is Sol's main belt, 4.0×10⁻⁴ M⊕ [129]; no exoplanet measurement constrain
 3.7.3 **Giant-impact debris rings.** A planet whose giant impact (§5.2) happened within the last 25 Myr,
 the time debris from a Moon-forming impact stays detectable [132], gets one ring along its orbit
 (`Δr/r = 0.5`). The ring carries the 0.4 M⊕ a giant-impact stage ejects [133], apportioned by impactor
-mass over the system's giant impacts. Rings are shown but do not feed the bombardment.
+mass over the system's giant impacts. A planetary merger instead uses the star-bound debris mass
+recorded in that encounter, distinct from the mass available to form moons. Rings are shown but
+do not feed the bombardment.
 
 3.7.4 **Belt bodies.** Each belt is one representative body in the planet list, at the belt's middle:
 built by §4 as a small body (AB composition and density) of the belt's mass, without moons or history,
@@ -911,11 +942,12 @@ other types keep their drawn code.
 
 7.1 **Native moons** (GG, IG): total mass `M·logU(5×10⁻⁵, 3×10⁻⁴)` [57].
 
-7.1.1 Without moon loss: 3–5 (GG) or 2–5 (IG) moons with weights `U(0.4 GG/0.2 IG, 1)`, first at
+7.1.1 Without moon loss: Poisson mean 4 (GG) or 3.5 (IG), preserving the previous mean candidate
+count without its minimum or maximum. Moons split the budget with weights `U(0.4 GG/0.2 IG, 1)`, first at
 `U(5, 7)` planet radii, spacing × `U(1.4, 1.8)` [56, 61].
 
-7.1.2 After moon loss: one survivor at 15–25 radii with 85–98% of the mass, plus 2–6 ring-spawned moons
-at 3–12 radii with `logU(3×10⁻⁴, 0.03)` of the budget [60].
+7.1.2 After moon loss: one survivor at 15–25 radii with 85–98% of the mass, plus a Poisson draw of
+mean 4 ring-spawned moons at 3–12 radii with `logU(3×10⁻⁴, 0.03)` of the budget [60], limited by remaining mass.
 
 7.1.3 Moons under 6×10¹⁹ kg (~200 km) are dropped. `[TODO - find source for native moon counts,
 spacing and mass weights]`.
@@ -930,13 +962,14 @@ These are Solar System benchmarks, not a universal spacing prior.
 7.2.1 Rocky giant impact with ratio ≥ 0.02: 60% chance of one impact-debris moon at 10–60 radii with
 `U(0.02, 0.15)` of the impactor mass, replacing older debris moons [58].
 
-7.2.2 Ice-giant giant impact: the native moons are replaced by 3–5 moons from an impact disk of
+7.2.2 Ice-giant giant impact: replace native moons with a Poisson draw of mean 4 from an impact disk of
 `M·logU(3×10⁻⁵, 1.5×10⁻⁴)` at 5–8 radii, spacing × `U(1.4, 1.9)` [62, 66]; 50% chance of a dust ring.
 
 7.2.3 A primordial exchange that brings in a body ≥ half the native moon mass is disruptive 70%
 of the time. It circularizes inward retrograde at 10–20 radii, inclination 140–170°, wrecking the
-native moons but retaining prior captures. One to four re-accreted moonlets at 2.2–5 radii and a
-dust ring follow; tidal melting ends `logU(100, 1000)` Myr later [63, 69, 70]. A non-disruptive
+native moons but retaining prior captures. A Poisson draw of mean 2.5 re-accreted moonlets at
+2.2–5 radii (limited by destroyed moon mass) and a dust ring follow. Tidal melting ends
+`logU(100, 1000)` Myr later [63, 69, 70]. A non-disruptive
 capture retains its calculated semimajor axis and eccentricity; the orientation prior remains
 40% retrograde [64]. Ordinary irregular captures do not invoke this disruption model.
 
@@ -974,10 +1007,18 @@ tables]`.
 8.3 Atmosphere: organic moons 50%, terrestrial 30% chance of N₂/CH₄ or N₂ if Jeans retention holds
 (Titan [81]); `[TODO - find source for moon atmosphere chances]`.
 
-8.4 Orbit around the planet: Kepler period [53], eccentricity Rayleigh σ = 0.01 capped 0.3, inclination
-`|N(0, 1°)|` unless planned. Initial spin is log-normal around 10 h; the parent's torque (§4.9)
-acts from formation or capture to the present, at the current semimajor axis. Native moons and
-catalog moons without a formation date use the system age as an available-time estimate.
+8.4 Orbit around the planet: Kepler period [53], eccentricity Rayleigh σ = 0.01 capped 0.3 unless
+planned. Generated native, ring-spawned and debris moons scatter by `|N(0, 1°)|` about the circular
+[Laplace plane](https://doi.org/10.1088/0004-6256/137/3/3706), with a uniform node in that frame.
+The planet's rotational bulge aligns close orbits with its equator; stellar tides align distant
+orbits with the planet's orbital plane. Inclination and node are stored in the system frame.
+Estimate the bulge using [the first-order hydrostatic relation](https://doi.org/10.1088/0004-637X/698/2/1778)
+`J₂ = k₂ Ω² R³/(3GM)`, with fluid Love number proxies 0.5 for gas giants, 0.4 for ice giants and
+0.9 for solid planets. This estimates an orientation, not secular stability: it neglects massive
+satellite perturbations and does not resolve the unstable transition at high obliquity. Catalog
+orbits and captured-moon inclination draws are unchanged. Initial spin is log-normal around 10 h;
+the parent's torque (§4.9) acts from formation or capture to the present, at the current
+semimajor axis. Native moons and catalog moons without a formation date use the system age.
 
 8.5 The moon runs the full assembly (§6), with tidal heating from its parent and, for disruptive
 captures, a surface clock that starts when tidal melting ended (Triton [69, 70, 71]).

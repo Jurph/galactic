@@ -83,15 +83,19 @@ def inner_belt(planets: list[tuple[float, str]], luminosity_solar: float) -> Bel
 
 
 def impact_debris(planets: list[Body], age_myr: float) -> list[tuple[Body, Belt]]:
-    """One ring per planet whose giant impacts are recent enough to still show."""
-    impacts = [(p, e) for p in planets for e in p.history if e.kind == "giant_impact"]
-    total = sum(e.mass_kg for _, e in impacts)
+    """One ring per planet with debris from a recent giant impact or merger."""
+    total = sum(e.mass_kg for p in planets for e in p.history if e.kind == "giant_impact")
     recent: dict[str, tuple[Body, float, float]] = {}
-    for planet, event in impacts:
-        since = age_myr - event.time_myr
-        if 0 <= since <= IMPACT_DEBRIS_VISIBLE_MYR:
-            _, mass, youngest = recent.get(planet.name, (planet, 0.0, since))
-            recent[planet.name] = (planet, mass + GIANT_IMPACT_EJECTA_KG * event.mass_kg / total, min(youngest, since))
+    for planet in planets:
+        for event in planet.history:
+            since = age_myr - event.time_myr
+            if not 0 <= since <= IMPACT_DEBRIS_VISIBLE_MYR:
+                continue
+            ejecta = (GIANT_IMPACT_EJECTA_KG * event.mass_kg / total if event.kind == "giant_impact"
+                      else event.ejecta_mass_kg)
+            if ejecta:
+                _, mass, youngest = recent.get(planet.name, (planet, 0.0, since))
+                recent[planet.name] = (planet, mass + ejecta, min(youngest, since))
     return [(planet, Belt("impact_debris", planet.heliocentric_distance_au * (1 - BELT_WIDTH / 2),
                           planet.heliocentric_distance_au * (1 + BELT_WIDTH / 2), mass, age_myr=since))
             for planet, mass, since in recent.values()]

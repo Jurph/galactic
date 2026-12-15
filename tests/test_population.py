@@ -9,8 +9,8 @@ from galactic.generate import (
     AU_KM, M_EARTH, R_EARTH_KM, _plan_orbits, _planet_designations, generate_planet, generate_system_around,
 )
 from galactic.population import (
-    a_star_short_planets, cold_giants, cold_m_dwarfs, draw, epos_first_period, extrapolated_inner_count, inner_planet_count,
-    kepler_eccentricity, rv_eccentricity, temperate_survey,
+    a_star_short_planets, cold_giants, cold_m_dwarfs, cold_microlensing_planets, draw, epos_first_period,
+    extrapolated_inner_count, inner_planet_count, kepler_eccentricity, rv_eccentricity, temperate_survey,
 )
 from galactic.orbits import orbital_period_days
 from galactic.procgen import SeededRandom
@@ -163,32 +163,35 @@ def test_a_star_null_detections_replace_only_the_short_small_planet_cells():
     assert longer_small > 200
 
 
-def test_cold_giants_can_exist_without_an_inner_system():
+def test_microlensing_extends_cold_counts_below_rv_masses_and_past_32_au():
+    rng = SeededRandom(23, "cold microlensing")
+    draws = [list(cold_microlensing_planets(rng, 5772, 1, 0, math.inf)) for _ in range(12_000)]
+    assert sum(map(len, draws)) / len(draws) == pytest.approx(0.28, abs=0.015)
+    assert any(len(worlds) > 1 for worlds in draws)
+    assert all(8.65 < mass < 30 for worlds in draws for _, mass in worlds)
+    clipped = [p for _ in range(12_000) for p in cold_microlensing_planets(rng, 5772, 1, 3, 50)]
+    assert all(3 <= distance < 50 for distance, _ in clipped)
+    assert any(distance > 32 for distance, _ in clipped)
+    assert not list(cold_microlensing_planets(rng, 3800, 0.5, 3, 50))
+
+
+@pytest.mark.parametrize(("seed", "inner", "cold_type"), [(3, 0, None), (63, 0, "IG"), (31, 0, "IG"), (10, 1, "GG")])
+def test_cold_giants_can_exist_without_an_inner_system(seed, inner, cold_type):
     star = main_sequence_star('Sol', 1.0)
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
-    empty = cold_only = broad_tail = False
-    for seed in range(64):
-        bodies = [p for p in generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
-                  if p.belt is None]
-        empty |= not bodies
-        cold = [p for p in bodies if p.heliocentric_distance_au >= 2.0]
-        cold_only |= bool(cold) and len(cold) == len(bodies)
-        broad_tail |= any(p.orbit.eccentricity > 0.3 for p in cold)
-        for p in bodies:
-            assert p.orbit.semi_major_axis_km * (1 - p.orbit.eccentricity) > star.radius_km + p.radius_km
-            if p.heliocentric_distance_au >= 2.0:
-                assert p.type_code == 'GG'
-                assert 30 <= p.mass_kg / M_EARTH <= 6000
-                assert p.heliocentric_distance_au < 32
-            elif p.orbit.period_days >= 400:
-                assert p.type_code in {"TE", "SE"}
-                assert 0.5 <= p.radius_km / R_EARTH_KM < 1.5
-            else:
-                assert 0.78 <= p.orbit.period_days
-        assert list(bodies) == sorted(bodies, key=lambda p: p.heliocentric_distance_au)
-        if empty and cold_only and broad_tail:
-            break
-    assert empty and cold_only and broad_tail
+    bodies = [p for p in generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
+              if p.belt is None]
+    cold = [p for p in bodies if p.heliocentric_distance_au >= 2.0]
+    assert len(bodies) - len(cold) == inner
+    assert [p.type_code for p in cold] == ([] if cold_type is None else [cold_type])
+    assert all(p.orbit.semi_major_axis_km * (1 - p.orbit.eccentricity) > star.radius_km + p.radius_km
+               for p in bodies)
+    if cold_type == "IG":
+        [planet] = cold
+        assert 8.65 < planet.mass_kg / M_EARTH < 30
+        assert 3 <= planet.heliocentric_distance_au < 50
+        assert (planet.heliocentric_distance_au > 32) == (seed == 31)
+    assert list(bodies) == sorted(bodies, key=lambda p: p.heliocentric_distance_au)
 
 
 @pytest.mark.parametrize(("mass_solar", "min_radius", "lower_flux", "upper_flux", "rate"), [

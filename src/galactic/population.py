@@ -54,6 +54,16 @@ _KEPLER_MAXIMUM = (0.356, 6.171e-5, 1.698e-9, -3.198e-12, -5.575e-16)
 # Yang, Xie & Zhou (2020), §III.2.1 and Eqs. 15–16.
 # Fulton et al. (2021), §IV.2: planets/star integrated over two cold RV bands.
 COLD_RV_BANDS = ((2.0, 8.0, 0.141), (8.0, 32.0, 0.089))
+_COLD_RV_MIN_MASS_EARTH = 30.0
+# Suzuki et al. (2016), Table 4: combined sample, free break. Occurrence per dex in q and s.
+_LENS_RATE, _LENS_BREAK_Q = 0.62, 1.65e-4
+_LENS_SLOPES = (0.47, -0.92)
+_LENS_SEPARATION_SLOPE = 0.50
+_LENS_SEPARATION = (0.3, 5.0)  # extended lensing zone
+_LENS_MIN_Q = 2.6e-5  # the paper's Kepler comparison; extrapolation below the original sample
+_SOLAR_MASS_EARTH = 332_946.0
+# sqrt(4 G M☉ D_eff / c²) in AU, for a 6 kpc lens and 8 kpc bulge source.
+_SOLAR_EINSTEIN_RADIUS_AU = 3.49
 # Relative slopes from the marginal fits to Fulton Figures 7–8 (tools/fit_cold_occurrence.py).
 # Normalize at solar mass and composition; the pooled 2–8 AU rate remains the reference there.
 COLD_HOST_MASS_INDEX, COLD_HOST_FEH_INDEX = 2.62, 1.77
@@ -111,24 +121,28 @@ def a_star_short_planets(rng: SeededRandom) -> Iterator[tuple[float, float]]:
                    math.exp(rng.uniform(math.log(low_radius), math.log(high_radius))))
 
 
+def _in_cold_rv_domain(temperature_k: float, mass_solar: float) -> bool:
+    return 3900 <= temperature_k < 7300 and 0.3 <= mass_solar <= 1.5
+
+
 def cold_giants(rng: SeededRandom, temperature_k: float, mass_solar: float,
-                metallicity_dex: float) -> Iterator[tuple[float, float]]:
+                metallicity_dex: float, *, rate_scale: float = 1.0) -> Iterator[tuple[float, float]]:
     """Draw (AU, Earth masses) from the RV or imaging occurrence densities."""
-    if 3900 <= temperature_k < 7300 and 0.3 <= mass_solar <= 1.5:
+    if _in_cold_rv_domain(temperature_k, mass_solar):
         mass = max(0.4, min(1.4, mass_solar))
         feh = max(-0.425, min(0.325, metallicity_dex))
         relative = mass**COLD_HOST_MASS_INDEX * 10**(COLD_HOST_FEH_INDEX * feh)
         for i, (low, high, rate) in enumerate(COLD_RV_BANDS):
             # Transfer the 1–5 AU trend only to the overlapping 2–8 AU band.
-            mean = rate * relative if i == 0 else rate
+            mean = rate * rate_scale * (relative if i == 0 else 1)
             for _ in range(poisson(rng, mean)):
                 yield (math.exp(rng.uniform(math.log(low), math.log(high))),
-                       math.exp(rng.uniform(math.log(30), math.log(6000))))
+                       math.exp(rng.uniform(math.log(_COLD_RV_MIN_MASS_EARTH), math.log(6000))))
     elif WIDE_GIANT_HOST_RANGE[0] < mass_solar <= WIDE_GIANT_HOST_RANGE[1]:
         # The same survey saw no hosts above 1.8 M☉ and cautions that the rise may turn over.
         # Hold that edge rather than steeply extrapolating the all-sample slope.
         rate = 0.035 * (min(mass_solar, 1.8) / 1.75)**2.03
-        for _ in range(poisson(rng, rate)):
+        for _ in range(poisson(rng, rate * rate_scale)):
             yield (_power_draw(rng, WIDE_GIANT_AXIS_AU, -1.68),
                    M_JUPITER_EARTH * _power_draw(rng, WIDE_GIANT_MASS_MJ, -2.277))
 
@@ -137,6 +151,36 @@ def _power_draw(rng: SeededRandom, bounds: tuple[float, float], density_index: f
     exponent = density_index + 1
     low, high = (x**exponent for x in bounds)
     return (low + rng.uniform(0, 1) * (high - low))**(1 / exponent)
+
+
+def cold_microlensing_planets(
+    rng: SeededRandom, temperature_k: float, mass_solar: float, min_au: float, max_au: float,
+    *, rate_scale: float = 1.0,
+) -> Iterator[tuple[float, float]]:
+    """Fill the sub-RV-mass part of the cold distribution without counting it twice."""
+    if not _in_cold_rv_domain(temperature_k, mass_solar) or min_au >= max_au:
+        return
+    host_mass = mass_solar * _SOLAR_MASS_EARTH
+    q_hi = _COLD_RV_MIN_MASS_EARTH / host_mass
+    s_lo, s_hi = _LENS_SEPARATION
+    m = _LENS_SEPARATION_SLOPE
+    s_integral = (s_hi**m - s_lo**m) / (m * math.log(10))
+    einstein_au = _SOLAR_EINSTEIN_RADIUS_AU * math.sqrt(mass_solar)
+    for lo, hi, slope in (
+        (_LENS_MIN_Q, min(q_hi, _LENS_BREAK_Q), _LENS_SLOPES[0]),
+        (_LENS_BREAK_Q, q_hi, _LENS_SLOPES[1]),
+    ):
+        if lo >= hi:
+            continue
+        q_integral = ((hi / _LENS_BREAK_Q)**slope - (lo / _LENS_BREAK_Q)**slope) / (slope * math.log(10))
+        for _ in range(poisson(rng, rate_scale * _LENS_RATE * q_integral * s_integral)):
+            projected_au = einstein_au * _power_draw(rng, _LENS_SEPARATION, m - 1)
+            # Approximate circular-orbit deprojection with an isotropic radius vector.
+            mu = 1 - rng.uniform(0, 1)
+            sin_angle = math.sqrt((1 - mu) * (1 + mu))
+            if not min_au * sin_angle <= projected_au < max_au * sin_angle:
+                continue
+            yield projected_au / sin_angle, host_mass * _power_draw(rng, (lo, hi), slope - 1)
 
 
 def cold_m_dwarfs(rng: SeededRandom, mass_solar: float, period_floor_days: float,
@@ -207,7 +251,7 @@ def _rocky_body(rng: SeededRandom, radius: float) -> DrawnPlanet:
 
 
 def cold_body(rng: SeededRandom, mass_earth: float) -> DrawnPlanet:
-    """Forecast type and radius for the HARPS mass domain (Chen & Kipping 2017, Table 1)."""
+    """Forecast type and radius for mass-selected cold planets (Chen & Kipping 2017, Table 1)."""
     terran_end, neptune_end = 2.04, 0.414 * M_JUPITER_EARTH
     neptune_norm = 1.008 * terran_end**(0.2790 - 0.589)
     if mass_earth < neptune_end:

@@ -249,12 +249,22 @@ def _native_moons(rng: SeededRandom, planet_type: str, mass_kg: float, loss: Eve
         return []  # solid planets' moons come from impacts and captures
     budget = mass_kg * log_uniform(rng, *SATELLITE_MASS_RATIO)
     if loss is not None:  # Saturn: one survivor holds nearly everything; a long tail of mid-sized moons
-        moons = [MoonPlan(rng.uniform(15, 25), "native", budget * rng.uniform(0.85, 0.98))]
-        for _ in range(rng.randint(2, 6)):
-            moons.append(MoonPlan(rng.uniform(3, 12), "ring_spawned", budget * log_uniform(rng, 3e-4, 0.03),
-                                  formation_myr=loss.time_myr))
+        survivor_orbit = rng.uniform(15, 25)
+        survivor_mass = budget * rng.uniform(0.85, 0.98)
+        moons = [MoonPlan(survivor_orbit, "native", survivor_mass)]
+        remaining = budget - survivor_mass
+        for _ in range(poisson(rng, 4.0)):
+            distance = rng.uniform(3, 12)
+            mass = min(remaining, budget * log_uniform(rng, 3e-4, 0.03))
+            if mass < MIN_MAJOR_MOON_KG:
+                if remaining < MIN_MAJOR_MOON_KG:
+                    break
+                continue
+            moons.append(MoonPlan(distance, "ring_spawned", mass, formation_myr=loss.time_myr))
+            remaining -= mass
     else:  # Jupiter: a resonant chain of comparable moons; ice giants: a few modest ones
-        count = rng.randint(3, 5) if planet_type == "GG" else rng.randint(2, 5)
+        # Preserve the previous mean candidate supply, not its arbitrary maximum.
+        count = poisson(rng, 4.0 if planet_type == "GG" else 3.5)
         weights = [rng.uniform(0.4 if planet_type == "GG" else 0.2, 1.0) for _ in range(count)]
         distance = rng.uniform(5, 7)
         moons = []
@@ -283,26 +293,35 @@ def plan_satellites(
         rings.append(make_rings(origin, composition, mass, age_myr - event_time,
                                 planet_radius_km=radius_km, planet_density_kg_m3=density_kg_m3))
 
+    def rebuild_disk(budget: float, time_myr: float) -> None:
+        moons[:] = [m for m in moons if m.origin == "captured"]
+        weights = [rng.uniform(0.2, 1.0) for _ in range(poisson(rng, 4.0))]
+        weight_sum = sum(weights)
+        distance = rng.uniform(5, 8)
+        for weight in weights:
+            mass = budget * weight / weight_sum
+            if mass >= MIN_MAJOR_MOON_KG:
+                moons.append(MoonPlan(distance, "impact_debris", mass, formation_myr=time_myr))
+            distance *= rng.uniform(1.4, 1.9)
+
     if loss is not None:
         ring("stripped_mantle", "ice", log_uniform(rng, 3e18, 1e20), loss.time_myr)
 
     for event in events:
-        if event.kind == "giant_impact":
+        if event.kind == "planetary_merger":
+            if event.disk_mass_kg >= MIN_MAJOR_MOON_KG:
+                rebuild_disk(event.disk_mass_kg, event.time_myr)
+            else:
+                moons = [m for m in moons if m.origin == "captured"]
+            final_events.append(event)
+        elif event.kind == "giant_impact":
             ratio = event.mass_kg / mass_kg
             if family == "rocky" and ratio >= MOON_FORMING_IMPACT_RATIO and rng.uniform(0, 1) < 0.6:
                 moons = [m for m in moons if m.origin != "impact_debris"]  # a later impact resets the last disk
                 moons.append(MoonPlan(rng.uniform(10, 60), "impact_debris", event.mass_kg * rng.uniform(0.02, 0.15),
                                       "R", formation_myr=event.time_myr))
             elif planet_type == "IG" and ratio >= MOON_FORMING_IMPACT_RATIO:
-                budget = mass_kg * log_uniform(rng, *IMPACT_DISK_MASS_RATIO)
-                weights = [rng.uniform(0.2, 1.0) for _ in range(rng.randint(3, 5))]
-                distance = rng.uniform(5, 8)
-                moons = [m for m in moons if m.origin == "captured"]
-                for weight in weights:
-                    if budget * weight / sum(weights) >= MIN_MAJOR_MOON_KG:
-                        moons.append(MoonPlan(distance, "impact_debris", budget * weight / sum(weights),
-                                              formation_myr=event.time_myr))
-                    distance *= rng.uniform(1.4, 1.9)
+                rebuild_disk(mass_kg * log_uniform(rng, *IMPACT_DISK_MASS_RATIO), event.time_myr)
                 if rng.uniform(0, 1) < 0.5:
                     ring("impact_debris", "dust", log_uniform(rng, 1e13, 1e16), event.time_myr)
             final_events.append(event)
@@ -319,9 +338,14 @@ def plan_satellites(
                 moons.append(MoonPlan(rng.uniform(10, 20), "captured", event.mass_kg, event.variety,
                                       rng.uniform(140, 170), tidal_melt_myr=min(melted, age_myr),
                                       formation_myr=event.time_myr))
-                for _ in range(rng.randint(1, 4)):
-                    moons.append(MoonPlan(rng.uniform(2.2, 5), "reaccreted", log_uniform(rng, 1e17, 5e19),
-                                          formation_myr=event.time_myr))
+                remaining = native_mass
+                for _ in range(poisson(rng, 2.5)):
+                    distance = rng.uniform(2.2, 5)
+                    mass = min(remaining, log_uniform(rng, 1e17, 5e19))
+                    if mass < 1e17:
+                        break
+                    moons.append(MoonPlan(distance, "reaccreted", mass, formation_myr=event.time_myr))
+                    remaining -= mass
                 ring("capture_debris", "dust", log_uniform(rng, 1e14, 1e17), event.time_myr)
                 final_events.append(replace(event, kind="disruptive_capture",
                                             note=event.note + "; native moons destroyed, debris re-accreted"))
@@ -342,12 +366,12 @@ def plan_satellites(
                 moons.append(MoonPlan(rng.uniform(2, 7), "disruption_debris", event.mass_kg / pieces,
                                       event.variety, abs(rng.gauss(0, 1.5)), formation_myr=event.time_myr))
             final_events.append(event)
-        elif event.kind == "near_encounter":
+        elif event.kind in ("near_encounter", "planetary_scatter", "planetary_ejection"):
             distant = [m for m in moons if m.semi_major_axis_planet_radii > 0.2 * hill_planet_radii]
             if distant and rng.uniform(0, 1) < 0.3:
                 victim = distant[rng.randint(0, len(distant) - 1)]
                 moons.remove(victim)
-                event = replace(event, note="close pass stripped a distant moon")
+                event = replace(event, note=event.note + "; a close pass stripped a distant moon")
             final_events.append(event)
         elif event.kind == "destabilization":
             candidates = sorted((m for m in moons if m.origin != "captured"), key=lambda m: m.mass_kg or 0.0)[:-1]

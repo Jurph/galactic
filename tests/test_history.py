@@ -8,7 +8,10 @@ from galactic.bombardment import (
     MASSIVE_CAPTURE_MIN_KG, Target, _binary_capture_orbit, _primordial_hill_passes, sample_primordial_exchanges,
 )
 from galactic.catalog import find_body, load_catalog
-from galactic.generate import _rename_generated_planet, generate_moon, generate_planet, generate_system, realize_moons
+from galactic.find import star_by_code
+from galactic.generate import (
+    _rename_generated_planet, generate_moon, generate_planet, generate_system, generate_system_for, realize_moons,
+)
 from galactic.history import apply_impacts_to_spin, plan_satellites, roll_events
 from galactic.model import CaptureOrbit, Event
 from galactic.procgen import SeededRandom
@@ -124,6 +127,59 @@ def test_a_warm_giant_cannot_keep_ice_rings():
     warm = {**SATURN, "equilibrium_temperature_k": 345.0}
     plan = plan_satellites(SeededRandom(0, "warm"), events=(loss,), **warm)
     assert plan.rings is not None and plan.rings.composition == "rock"
+
+
+def test_tilted_ice_giants_debris_moons_warp_from_equator_to_orbital_plane():
+    code = "GX 826-2+4-69"
+    system = generate_system_for(star_by_code(code))
+    planet = find_body((system,), f"{code} e")
+    inner, middle, outer = planet.moons
+    assert all(moon.origin == "impact_debris" for moon in planet.moons)
+    assert inner.orbit.inclination_deg == pytest.approx(planet.spin.axial_tilt_deg, abs=10)
+    assert outer.orbit.inclination_deg == pytest.approx(planet.orbit.inclination_deg, abs=5)
+    assert 15 < middle.orbit.inclination_deg < inner.orbit.inclination_deg - 10
+    expected_node = planet.spin.pole_longitude_deg + 90
+    assert (inner.orbit.ascending_node_deg - expected_node + 180) % 360 - 180 == pytest.approx(0, abs=5)
+
+
+@pytest.mark.parametrize(("obliquity", "near_i", "far_i"), [(60, 80, 20), (110, 130, 160)])
+def test_regular_moon_planes_transition_to_the_planets_orbit(obliquity, near_i, far_i):
+    star = main_sequence_star("Sol", 1.0)
+    age = 4.6e9
+    planet = generate_planet(SeededRandom(7, "plane"), star, 5, "Sol b", age_years=age,
+                             planet_type="GG", known={"mass_kg": 1.9e27, "radius_km": 71_000}, with_moons=False)
+    planet = replace(planet, orbit=replace(planet.orbit, inclination_deg=20, ascending_node_deg=90),
+                     spin=replace(planet.spin, axial_tilt_deg=obliquity, pole_longitude_deg=0,
+                                  rotation_period_hours=10))
+    near = generate_moon(SeededRandom(21, "near"), planet, star, 4 * planet.radius_km, "Near",
+                         age_years=age, origin="native", mass_kg=1e21)
+    far = generate_moon(SeededRandom(21, "far"), planet, star, 300 * planet.radius_km, "Far",
+                        age_years=age, origin="native", mass_kg=1e21)
+    assert near.orbit.inclination_deg == pytest.approx(near_i, abs=3)
+    assert far.orbit.inclination_deg == pytest.approx(far_i, abs=3)
+    assert near.orbit.ascending_node_deg == pytest.approx(90, abs=3)
+    captured = generate_moon(SeededRandom(21, "capture"), planet, star, 4 * planet.radius_km, "Capture",
+                             age_years=age, origin="captured", inclination_deg=110, mass_kg=1e21)
+    measured = generate_moon(SeededRandom(21, "measured"), planet, star, 4 * planet.radius_km, "Measured",
+                             age_years=age, origin="native", mass_kg=1e21,
+                             known={"inclination_deg": 8, "ascending_node_deg": 42})
+    assert captured.orbit.inclination_deg == 110
+    assert (measured.orbit.inclination_deg, measured.orbit.ascending_node_deg) == (8, 42)
+
+
+@pytest.mark.parametrize(("parent", "events", "origin", "budget_fraction"), [
+    (SATURN, (), "native", 3e-4),
+    (NEPTUNE, (), "native", 3e-4),
+    (NEPTUNE, (Event("giant_impact", 50, "native", 1e25, "I", ""),), "impact_debris", 1.5e-4),
+])
+def test_giant_satellite_counts_cross_the_old_candidate_ceiling(parent, events, origin, budget_fraction):
+    populations = []
+    for seed in range(512):
+        plan = plan_satellites(SeededRandom(seed, "moon tail"), events=events, **parent)
+        moons = [moon for moon in plan.moons if moon.origin == origin]
+        assert sum(moon.mass_kg for moon in moons) <= parent["mass_kg"] * budget_fraction
+        populations.append(len(moons))
+    assert 0 in populations and max(populations) > 5
 
 
 def test_satellite_plan_keeps_more_than_ten_surviving_captures():

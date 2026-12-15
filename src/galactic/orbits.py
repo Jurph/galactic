@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
-from .model import Atmosphere, Orbit, Spin, Star
+from .model import Atmosphere, Body, Orbit, Spin, Star
 from .procgen import SeededRandom
 
 AU_KM = 1.496e8
@@ -34,6 +34,43 @@ def roche_limit_planet_radii(planet_density_kg_m3: float, satellite_density_kg_m
 def orbital_period_days(semi_major_axis_km: float, primary_mass_kg: float) -> float:
     a_m = semi_major_axis_km * 1000
     return 2 * math.pi * math.sqrt(a_m**3 / (G * primary_mass_kg)) / 86400
+
+
+def _tilt_about_node(pole: tuple[float, float, float], tilt: float,
+                     node: float) -> tuple[float, float, float]:
+    """Rotate a pole from a reference plane into a plane tilted about its ascending node."""
+    nx, ny = math.cos(node), math.sin(node)
+    x, y, z = pole
+    along, across = nx * x + ny * y, nx * y - ny * x
+    c, s = math.cos(tilt), math.sin(tilt)
+    transverse = across * c - z * s
+    return nx * along - ny * transverse, ny * along + nx * transverse, across * s + z * c
+
+
+def regular_moon_plane(moon: Orbit, planet: Body, stellar_mass_kg: float) -> tuple[float, float]:
+    """Return system-frame inclination and node for a disk moon scattered around its Laplace plane."""
+    # Ragozzine & Wolf (2009), §2.2: first-order hydrostatic rotational J2 = k2 q / 3.
+    # Fluid Love number proxies, not measured interiors or dissipative k2/Q.
+    k2 = 0.5 if planet.type_code == "GG" else 0.4 if planet.type_code == "IG" else 0.9
+    spin_rate = math.tau / (3600 * planet.spin.rotation_period_hours)
+    j2 = k2 * spin_rate**2 * (planet.radius_km * 1000)**3 / (3 * G * planet.mass_kg)
+    orbit = planet.orbit
+    a = moon.semi_major_axis_km
+    # Tremaine, Touma & Namouni (2009), eqs. 22–24, circular test particle.
+    # The quadrupole and stellar tide compete with strength ratio 2 (r_L / a)^5.
+    bulge = (2 * j2 * (planet.radius_km / a)**2 * (orbit.semi_major_axis_km / a)**3
+             * (1 - orbit.eccentricity**2)**1.5 * planet.mass_kg / stellar_mass_kg)
+    obliquity = math.radians(planet.spin.axial_tilt_deg)
+    tilt = 0.5 * math.atan2(bulge * math.sin(2 * obliquity), 1 + bulge * math.cos(2 * obliquity))
+    # The torques determine an unoriented plane. Keep the branch prograde with the equator.
+    if obliquity > math.pi / 2:
+        tilt += math.pi
+    local_i, local_node = math.radians(moon.inclination_deg), math.radians(moon.ascending_node_deg)
+    sin_i = math.sin(local_i)
+    pole = (sin_i * math.sin(local_node), -sin_i * math.cos(local_node), math.cos(local_i))
+    pole = _tilt_about_node(pole, tilt, math.radians(planet.spin.pole_longitude_deg) + math.pi / 2)
+    x, y, z = _tilt_about_node(pole, math.radians(orbit.inclination_deg), math.radians(orbit.ascending_node_deg))
+    return math.degrees(math.atan2(math.hypot(x, y), z)), math.degrees(math.atan2(x, -y)) % 360
 
 
 def rayleigh(rng: SeededRandom, sigma: float, cap: float) -> float:
