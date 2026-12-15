@@ -180,7 +180,7 @@ def test_cold_giants_can_exist_without_an_inner_system(seed, inner, cold_type):
     star = main_sequence_star('Sol', 1.0)
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
     bodies = [p for p in generate_system_around(seed, 'Survey', star, age_years=1e9, galaxy=setting).planets
-              if p.belt is None]
+              if p.belt is None and p.type_code != "DW"]
     cold = [p for p in bodies if p.heliocentric_distance_au >= 2.0]
     assert len(bodies) - len(cold) == inner
     assert [p.type_code for p in cold] == ([] if cold_type is None else [cold_type])
@@ -208,7 +208,7 @@ def test_temperate_population_rate_and_orbit_clearance(mass_solar, min_radius, l
     multiple = False
     for seed in range(240):
         system = generate_system_around(seed, "Survey", star, age_years=1e9, galaxy=setting)
-        bodies = [p for p in system.planets if p.belt is None]
+        bodies = [p for p in system.planets if p.belt is None and p.type_code != "DW"]
         assert [p.name for p in bodies] == [f"Survey {chr(ord('b') + i)}" for i in range(len(bodies))]
         temperate = [p for p in bodies if min_radius <= p.radius_km / R_EARTH_KM < 1.5
                      and survey.outer_flux <= star.luminosity_solar / p.heliocentric_distance_au**2 <= survey.inner_flux]
@@ -263,7 +263,7 @@ def test_a_cold_m_dwarf_planet_is_realized_outside_the_inner_system():
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)
     for seed in range(64):
         bodies = [p for p in generate_system_around(seed, "HARPS", star, age_years=1e9, galaxy=setting).planets
-                  if p.belt is None]
+                  if p.belt is None and p.type_code != "DW"]
         periods = [p.orbit.period_days for p in bodies]
         assert periods == sorted(periods)
         for p in bodies:

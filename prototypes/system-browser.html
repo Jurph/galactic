@@ -437,6 +437,7 @@ const BELT_TAGS = { inner: 'Asteroid belt', outer: 'Kuiper belt', impact_debris:
 function worldTag(b) {
   if (b.kind === 'star') return `${b.spectral_class} star`;
   if (b.belt) return BELT_TAGS[b.belt.origin];
+  if (b.type_code === 'DW') return 'Dwarf planet';
   if (b.surface?.biosphere) return 'Biosphere';
   if (b.climate.ocean_fraction > 0.01) return 'Liquid water';
   if (b.climate.melt_fraction > 0.05) return 'Molten surface';

@@ -245,10 +245,10 @@ def _dwarf_planet(node: ET.Element, star: Star, *, seed: int, age: float, densit
     distance = (_float(node, "orbital_distance_km") or 0.0) / AU_KM
     teq = calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance, _float(node, "albedo") or 0.3)
     known = _known_body(node, rng, is_moon=True, temperature_k=teq) | _orbit_elements(name)
-    known["variety"] = known.pop("type_code")
     known.pop("tidal_lock")
-    dwarf = generate_dwarf_planet(rng, star, distance, name, age_years=age, known=known, stellar_density=density,
-                                  belt_supply=supply)
+    dwarf = generate_dwarf_planet(rng, star, distance, name, age_years=age, variety=known.pop("type_code"),
+                                  mass=known["mass_kg"], radius=known["radius_km"], known=known,
+                                  stellar_density=density, belt_supply=supply)
     moons = []
     for moon_known in CATALOG_EXTRA_MOONS.get(name, ()):
         moon_name = moon_known["name"]

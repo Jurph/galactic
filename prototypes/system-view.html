@@ -328,7 +328,7 @@ function drawMap() {
 const cardCanvas = document.getElementById('cardCanvas'), cardCtx = cardCanvas.getContext('2d');
 const term = document.getElementById('term');
 let cardText = '', cardTyped = 0;
-const TYPE_NAMES = { SI: 'SILICATE WORLD', TE: 'TERRESTRIAL', SE: 'SUPER-EARTH', CT: 'CTHONIAN CORE', IG: 'ICE GIANT', GG: 'GAS GIANT', AB: 'ASTEROID BELT', KB: 'KUIPER BELT', DR: 'IMPACT DEBRIS RING' };
+const TYPE_NAMES = { SI: 'SILICATE WORLD', TE: 'TERRESTRIAL', SE: 'SUPER-EARTH', CT: 'CTHONIAN CORE', IG: 'ICE GIANT', GG: 'GAS GIANT', DW: 'DWARF PLANET', AB: 'ASTEROID BELT', KB: 'KUIPER BELT', DR: 'IMPACT DEBRIS RING' };
 const MOON_NAMES = { R: 'ROCKY MOON', I: 'ICY MOON', O: 'ORGANIC-RICH MOON', M: 'METALLIC MOON', T: 'TERRESTRIAL MOON' };
 const pad = (k, v) => (k + ' ').padEnd(14, '.') + ' ' + v;
 const num = (v, d = 2) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-2 && v !== 0)) ? v.toExponential(d) : (+v.toFixed(d)).toString();

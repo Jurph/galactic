@@ -83,6 +83,6 @@ def test_every_system_has_one_outer_belt_and_belts_take_no_planet_letters():
     for seed in range(16):
         system = generate_system_around(seed, "Survey", star, age_years=4e9, galaxy=setting)
         assert [b.name for b in system.planets if b.type_code == "KB"] == ["Survey Outer Belt"]
-        worlds = [b.name for b in system.planets if b.belt is None]
+        worlds = [b.name for b in system.planets if b.belt is None and b.type_code != "DW"]
         assert worlds == [f"Survey {chr(ord('b') + i)}" for i in range(len(worlds))]
         assert list(system.planets) == sorted(system.planets, key=lambda b: b.heliocentric_distance_au)

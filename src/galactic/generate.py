@@ -28,7 +28,7 @@ from . import procgen as pg
 from .atmospheres import (
     OXYGENATION_DELAY_GYR, OXYGENIC_LIFE_CHANCE, retention_probability, solid_atmosphere_type,
 )
-from .belts import BeltSupply, impact_debris, inner_belt, outer_belt
+from .belts import BeltSupply, impact_debris, inner_belt, outer_belt, plan_dwarfs
 from .bombardment import (
     SNOW_LINE_EQUIVALENT_AU, Impact, Target, bombard, crater_record, embryo_impact, sample_impacts,
 )
@@ -677,17 +677,14 @@ def generate_moon(
 
 
 def generate_dwarf_planet(
-    rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float, known: dict[str, Any],
+    rng: SeededRandom, star: Star, distance_au: float, name: str, *, age_years: float, variety: str,
+    mass: float, radius: float, known: dict[str, Any] | None = None, eccentricity: float | None = None,
     stellar_density: float = 1.0, belt_supply: BeltSupply | None = None,
 ) -> Body:
-    """A dwarf planet (Pluto, Ceres): a small body circling the star, built like a moon (its composition
-    class comes from the moon varieties) but lit and bombarded as a planet. Type code DW. Catalog only for
-    now; procgen will make them when belts and reservoirs become bodies (TODO)."""
+    """A small world with moon-like composition, orbiting and lit by the star."""
     inputs = _Inputs(known)
-    variety = known["variety"]
     raw_composition = moon_raw_composition(rng, variety)
     composition = inputs.pick("composition", lambda: composition_from(raw_composition))
-    mass, radius = known["mass_kg"], known["radius_km"]
     density = inputs.pick("density_kg_m3", lambda: mass / (4 / 3 * math.pi * (radius * 1000) ** 3))
     first_teq = pg.calculate_equilibrium_temperature(star.temperature_k, star.radius_km, distance_au, 0.3)
     atmosphere = inputs.pick("atmosphere", lambda: moon_atmosphere(rng, variety, mass, radius, first_teq))
@@ -697,7 +694,7 @@ def generate_dwarf_planet(
     orbit = Orbit(
         semi_major_axis_km=distance_au * AU_KM,
         period_days=inputs.pick("orbital_period_days", lambda: orbital_period_days(distance_au * AU_KM, star.mass_kg)),
-        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.1, 0.6)),
+        eccentricity=inputs.pick("eccentricity", lambda: rayleigh(rng, 0.1, 0.6) if eccentricity is None else eccentricity),
         inclination_deg=inputs.pick("inclination_deg", lambda: abs(rng.gauss(0, 8))),
         longitude_at_epoch_deg=inputs.pick("longitude_at_epoch_deg", lambda: rng.uniform(0, 360)),
         longitude_of_periapsis_deg=inputs.pick("longitude_of_periapsis_deg", lambda: rng.uniform(0, 360)),
@@ -709,7 +706,8 @@ def generate_dwarf_planet(
     spin = inputs.spin(initial_spin, budget.evolve(initial_spin, age_years,
                                                   resonance_rng=inputs.resonance_rng(rng, budget)), budget)
     return assemble(
-        rng=rng, name=name, kind="planet", type_code="DW", source="catalog", star=star, parent=None,
+        rng=rng, name=name, kind="planet", type_code="DW", source="catalog" if inputs.is_catalog else "procgen",
+        star=star, parent=None,
         mass_kg=mass, radius_km=radius, density_kg_m3=density, albedo=albedo, composition=composition,
         atmosphere=atmosphere, orbit=orbit, heliocentric_distance_au=distance_au,
         heliocentric_longitude_deg=orbit.longitude_at_epoch_deg, spin=spin, age_years=age_years,
@@ -1159,6 +1157,38 @@ def _white_dwarf_belts(seed: int, name: str, progenitor: Star, host: RemnantHost
                  if belt.outer_au > reach)
 
 
+def _resolve_belt_members(
+    belts: tuple[Belt, ...], planets: list[Body], *, seed: int, name: str, prefix: str, star: Star,
+    age_years: float, stellar_density: float, supply: BeltSupply,
+) -> tuple[Belt, ...]:
+    """Append explicit dwarf worlds and leave only their belt's unresolved mass."""
+    if not belts:
+        return belts
+    occupied = [(p.heliocentric_distance_au, p.orbit.eccentricity, p.mass_kg) for p in planets]
+    reserved = {p.name for p in planets}
+    stellar_surface = STELLAR_SURFACE_MARGIN * star.radius_km / AU_KM
+    remaining = []
+    dwarf_ids = count(1)
+    for belt in belts:
+        stream = f"{name}/dwarfs/{belt.origin}"
+        exterior_belt = replace(belt, inner_au=stellar_surface) if belt.inner_au < stellar_surface else belt
+        plans = plan_dwarfs(SeededRandom(seed, stream), exterior_belt, star.mass_kg, occupied)
+        mass = belt.mass_kg
+        for i, plan in enumerate(sorted(plans, key=lambda p: p.distance_au)):
+            dwarf_name = f"{prefix} d{next(dwarf_ids)}"
+            while dwarf_name in reserved:
+                dwarf_name = f"{prefix} d{next(dwarf_ids)}"
+            planets.append(generate_dwarf_planet(
+                SeededRandom(seed, f"{stream}/{i}"), star, plan.distance_au, dwarf_name,
+                age_years=age_years, variety=plan.variety, mass=plan.mass_kg, radius=plan.radius_km,
+                eccentricity=plan.eccentricity, stellar_density=stellar_density, belt_supply=supply,
+            ))
+            occupied.append((plan.distance_au, plan.eccentricity, plan.mass_kg))
+            mass -= plan.mass_kg
+        remaining.append(replace(belt, mass_kg=mass) if plans else belt)
+    return tuple(remaining)
+
+
 def belt_bodies(
     belts: tuple[Belt, ...], planets: list[Body], names: dict[str, str], *, seed: int, name: str, star: Star,
     age_years: float, stellar_density: float, supply: BeltSupply, source: str = "procgen",
@@ -1193,6 +1223,8 @@ def generate_system_around(
     supply = BeltSupply.of(belts)
     planets = _build_planets(seed, name, star, slots, prefix=name, age_years=age_years, galaxy=galaxy,
                              metallicity_dex=metallicity_dex, supply=supply, host=host)
+    belts = _resolve_belt_members(belts, planets, seed=seed, name=name, prefix=name, star=star,
+                                  age_years=age_years, stellar_density=galaxy.stellar_density, supply=supply)
     planets += belt_bodies(belts, planets, {"inner": f"{name} Inner Belt", "outer": f"{name} Outer Belt"},
                            seed=seed, name=name, star=star, age_years=age_years,
                            stellar_density=galaxy.stellar_density, supply=supply)
@@ -1338,6 +1370,8 @@ def generate_real_system(record: RealStar, spec: GalaxySpec = MILKY_WAY) -> Star
                 for planet in fill_ins]
     planets = [*known, *fill_ins]
     prefix = record.display_name
+    belts = _resolve_belt_members(belts, planets, seed=record.seed, name=record.code, prefix=prefix, star=star,
+                                  age_years=age_years, stellar_density=setting.stellar_density, supply=supply)
     planets += belt_bodies(belts, planets, {"inner": f"{prefix} Inner Belt", "outer": f"{prefix} Outer Belt"},
                            seed=record.seed, name=record.code, star=star, age_years=age_years,
                            stellar_density=setting.stellar_density, supply=supply)

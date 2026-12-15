@@ -36,7 +36,7 @@ function bodyType(b) {
     return ({ R: 'Rocky Moon', I: 'Icy Moon', O: 'Organic Moon', T: 'Terrestrial Moon', M: 'Metallic Moon' })[b.type_code] || 'Moon';
   }
   return ({ SI: 'Silicate Planet', TE: 'Terrestrial Planet', SE: 'Super-Earth', CT: 'Cthonian Planet',
-    IG: 'Ice Giant', GG: 'Gas Giant' })[b.type_code] || 'Planet';
+    IG: 'Ice Giant', GG: 'Gas Giant', DW: 'Dwarf Planet' })[b.type_code] || 'Planet';
 }
 function compactDuration(value, unit) {
   const rounded = Math.abs(value) < 10 ? Number(value.toFixed(2)) : Math.round(value);

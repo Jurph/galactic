@@ -151,8 +151,8 @@ and the late bombardment streams scale with them. Open items:
   they still get procedural ones. Load measured radius, width, `f` and mass where published.
 - Age: belt brightness should decline with age (steady-state collisional grinding, roughly
   `f_max ∝ t⁻¹`; Spitzer finds a slow decline after 1 Gyr). Today `f` ignores age.
-- Members: composition mix and size distribution as data, and the largest members (Ceres-class) as
-  real small bodies; dwarf planets come only from the catalog.
+- Members below the modeled dwarf-planet size ranges remain an unresolved population. No
+  measured exoplanet occurrence rate constrains the number of dwarf planets per belt.
 - Inner-belt mass is Sol's for every system; no exoplanet measurement constrains it.
 - Warm exozodiacal dust (HOSTS, Mizuki et al. 2024) and stochastic bright warm-dust events beyond
   giant impacts are not modeled; see `docs/research/sources-debris-belts.md`.

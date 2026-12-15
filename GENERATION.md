@@ -332,11 +332,24 @@ mass over the system's giant impacts. A planetary merger instead uses the star-b
 recorded in that encounter, distinct from the mass available to form moons. Rings are shown but
 do not feed the bombardment.
 
-3.7.4 **Belt bodies.** Each belt is one representative body in the planet list, at the belt's middle:
-built by §4 as a small body (AB composition and density) of the belt's mass, without moons or history,
-then typed AB (inner), KB (outer) or DR (debris), with `Body.belt` holding extent, mass, `f` and age.
-Names: `<system> Inner Belt`, `<system> Outer Belt`, `<planet> Debris Ring`. Library counts and the
-body finder skip belts.
+3.7.4 **Belt bodies.** Each belt has a representative body in the planet list, at the belt's middle:
+built by §4 as a small body (AB composition and density) of the unresolved belt mass, without moons
+or history, then typed AB (inner), KB (outer) or DR (debris), with `Body.belt` holding extent, mass,
+`f` and age. Names: `<system> Inner Belt`, `<system> Outer Belt`, `<planet> Debris Ring`. Library
+counts and the body finder skip these representatives.
+
+3.7.5 **Dwarf planets.** Resolve large members of procedural inner and outer belts after placing
+the major planets. Draw rocky Ceres-class members (400–550 km radius) and icy outer dwarfs
+(500–1,250 km). For outer dwarfs, the bright-end slope of the excited Kuiper population
+([Petit et al. 2023, §II.3](https://doi.org/10.3847/2041-8213/acc525)) gives a cumulative radius
+slope of −0.7 at fixed albedo. The size window, density ranges, inner-belt slope, and Poisson supply
+are modeling choices. The candidate means are one and four at the respective Sol belt masses;
+they rise logarithmically with belt mass, a conservative extrapolation rather than an exoplanet
+occurrence fit. A dwarf's orbit must stay in the belt and avoid the radial ranges and mutual Hill
+neighborhoods of larger planets and other dwarfs. Keep at least half the belt's mass unresolved.
+Subtract each surviving dwarf's mass from its belt representative; the bombardment calibration
+still uses the total reservoir as a proxy, and the dust luminosity is unchanged. Impact debris
+does not generate dwarf planets. Individual dwarfs use a separate `d1`, `d2`, … naming sequence.
 
 ## 4. Planet draws (`generate.generate_planet`)
 
@@ -1023,8 +1036,8 @@ semimajor axis. Native moons and catalog moons without a formation date use the 
 8.5 The moon runs the full assembly (§6), with tidal heating from its parent and, for disruptive
 captures, a surface clock that starts when tidal melting ended (Triton [69, 70, 71]).
 
-8.6 Dwarf planets (`generate_dwarf_planet`, catalog only): moon-like body built with planet-like orbit
-draws (Rayleigh σ 0.1, inclination `|N(0, 8°)|`), type DW.
+8.6 Dwarf planets (`generate_dwarf_planet`) have moon-like composition but orbit the star and are
+typed DW. Procedural members use the belt orbit in §3.7.5; catalog values retain their overrides.
 
 ## 9. Catalog systems (`catalog.py`)
 

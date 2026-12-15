@@ -288,7 +288,7 @@ def run(draws: int = 200) -> list[Result]:
     results = []
     for closed_book in (False, True):
         for planet in sol.planets:
-            if planet.type_code == "DW" or planet.belt:  # procgen doesn't make these as worlds: nothing to grade
+            if planet.type_code == "DW" or planet.belt:  # the exam grades the major-planet priors
                 continue
             results.append(exam_planet(planet, sol.star, sol.age_years, draws, closed_book))
         for name in EXAM_MOONS:
