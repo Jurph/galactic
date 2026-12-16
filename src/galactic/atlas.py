@@ -28,7 +28,9 @@ from .galaxy import MILKY_WAY, GalaxySpec
 from .generate import generate_system_for
 from .model import BELT_TYPES, Body, StarSystem
 from .population import GRID_DIR, GRID_FILES
-from .stars import StarLike, sector_stars, sectors_by_distance, sun_position_pc
+from .radiation import TABLE_DIR, TABLE_FILES
+from .stellar_history import TRACKS, WHITE_DWARF_TRACKS
+from .stars import M_SUN_KG, StarLike, sector_stars, sectors_by_distance, sun_position_pc
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 BASELINE_SYSTEMS = 300  # systems nearest the Sun that set how common each feature is
@@ -100,20 +102,26 @@ def features(b: BodySummary) -> list[str]:
 # ============================================================================
 # The index
 # ============================================================================
-SCHEMA = """
+BODY_SCHEMA = """(
+    system_code TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, parent TEXT,
+    type_code TEXT NOT NULL, atmosphere TEXT NOT NULL, gravity_g REAL NOT NULL,
+    temperature_k REAL NOT NULL, ocean_fraction REAL NOT NULL, ice_fraction REAL NOT NULL,
+    biosphere INTEGER NOT NULL, has_rings INTEGER NOT NULL, PRIMARY KEY (system_code, name))"""
+
+BODY_INDEX_VERSION = "biosphere-v1"
+
+SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS systems (
     code TEXT PRIMARY KEY, x REAL, y REAL, z REAL, star_class TEXT, temperature_k REAL,
     mass_solar REAL, age_gyr REAL, metallicity_dex REAL, bodies TEXT NOT NULL, model BLOB,
     name TEXT, age_years REAL, model_version TEXT, replaced_by TEXT);
 CREATE TABLE IF NOT EXISTS feature_counts (feature TEXT PRIMARY KEY, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS bodies (
-    system_code TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, parent TEXT,
-    type_code TEXT NOT NULL, atmosphere TEXT NOT NULL, gravity_g REAL NOT NULL,
-    temperature_k REAL NOT NULL, ocean_fraction REAL NOT NULL, ice_fraction REAL NOT NULL,
-    biosphere INTEGER NOT NULL, PRIMARY KEY (system_code, name));
+CREATE TABLE IF NOT EXISTS bodies {BODY_SCHEMA};
+CREATE TABLE IF NOT EXISTS biosphere_bodies {BODY_SCHEMA};
 CREATE INDEX IF NOT EXISTS bodies_gravity ON bodies(gravity_g);
 CREATE INDEX IF NOT EXISTS bodies_atmosphere ON bodies(atmosphere);
+CREATE INDEX IF NOT EXISTS bodies_temperature ON bodies(temperature_k);
 CREATE INDEX IF NOT EXISTS bodies_water ON bodies(ocean_fraction, ice_fraction);
 -- Given names (galactic.names). Never written by generation or rebuilds; rows outlive model changes.
 CREATE TABLE IF NOT EXISTS names (
@@ -121,6 +129,10 @@ CREATE TABLE IF NOT EXISTS names (
     source TEXT NOT NULL CHECK (source IN ('user', 'procedural')), updated_at TEXT NOT NULL,
     PRIMARY KEY (system_code, body));
 """
+
+INSERT_BODIES = """INSERT INTO {table}
+    (system_code, name, kind, parent, type_code, atmosphere, gravity_g, temperature_k,
+     ocean_fraction, ice_fraction, biosphere, has_rings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"""
 
 
 def _compact(value):
@@ -161,26 +173,33 @@ def decode_model(blob) -> dict:
     return payload
 
 
-def body_rows(system: dict, system_code: str | None = None) -> list[tuple]:
-    """Derive finder rows from an asdict StarSystem payload."""
+def body_rows(system: dict, system_code: str | None = None) -> tuple[list[tuple], list[tuple]]:
+    """Derive base finder rows and sparse biosphere replacements from a saved system."""
     code = system_code or system.get("code") or system["name"]
-    rows = []
+    rows, biospheres = [], []
     for planet in system.get("planets", []):
         for body in (planet, *planet.get("moons", [])):
             if body["type_code"] in BELT_TYPES:  # belt placeholder, not a world
                 continue
-            atmosphere = body.get("atmosphere") or {}
-            climate = body.get("climate") or {}
-            surface = body.get("surface") or {}
-            rows.append((
-                code, body["name"], body["kind"], body.get("parent"),
-                body["type_code"], atmosphere.get("kind", "NONE"),
-                body["surface_gravity_m_s2"] / 9.80665,
-                climate.get("surface_temperature_k", body.get("equilibrium_temperature_k", 0.0)),
-                climate.get("ocean_fraction", 0.0), climate.get("ice_cover_fraction", 0.0),
-                int(bool(surface.get("biosphere", False))),
-            ))
-    return rows
+            rows.append(_body_row(code, body, body))
+            if body is planet and (living := planet.get("with_life")) is not None:
+                biospheres.append(_body_row(code, planet, living))
+    return rows, biospheres
+
+
+def _body_row(code: str, body: dict, state: dict) -> tuple:
+    atmosphere = state.get("atmosphere") or {}
+    climate = state.get("climate") or {}
+    surface = state.get("surface") or {}
+    return (
+        code, body["name"], body["kind"], body.get("parent"),
+        state["type_code"], atmosphere.get("kind", "NONE"),
+        state["surface_gravity_m_s2"] / 9.80665,
+        climate.get("surface_temperature_k", state.get("equilibrium_temperature_k", 0.0)),
+        climate.get("ocean_fraction", 0.0), climate.get("ice_cover_fraction", 0.0),
+        int(bool(surface.get("biosphere", False))),
+        int(body.get("rings") is not None),  # rings belong to the planet in both views
+    )
 
 def default_path(spec: GalaxySpec = MILKY_WAY) -> Path:
     slug = re.sub(r"[^a-z0-9]+", "-", spec.name.lower()).strip("-")
@@ -192,8 +211,10 @@ def model_inputs() -> list[Path]:
     catalog tables."""
     package = Path(__file__).parent
     code = ("generate.py", "procgen.py", "atmospheres.py", "belts.py", "bombardment.py", "climate.py",
-            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py")
+            "galaxy.py", "history.py", "model.py", "orbits.py", "stars.py", "surface.py", "population.py",
+            "volatiles.py", "energy_balance.py", "radiation.py", "reflectance.py", "stellar_history.py")
     return ([package / name for name in code] + [GRID_DIR / name for name in GRID_FILES]
+            + [TABLE_DIR / name for name in TABLE_FILES] + [TRACKS, WHITE_DWARF_TRACKS]
             + [DATA_DIR / name for name in ("real-stars.csv", "real-planets.csv")])
 
 
@@ -225,24 +246,55 @@ class Atlas:
         ):
             if name not in columns:
                 self.db.execute(f"ALTER TABLE systems ADD COLUMN {name} {definition}")
+        if self._body_index_needs_rebuild():
+            # Extend the finder index from saved models, without rerunning generation.
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                if self._body_index_needs_rebuild():
+                    if not self._body_index_has_rings():
+                        self.db.execute("ALTER TABLE bodies ADD COLUMN has_rings INTEGER NOT NULL DEFAULT 0")
+                    self.reindex_bodies()
         stored = self.db.execute("SELECT value FROM meta WHERE key='model_version'").fetchone()
-        if stored and stored[0] != MODEL_VERSION:
-            self.db.execute("UPDATE systems SET model_version=NULL")
-        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('model_version', ?)", (MODEL_VERSION,))
+        if stored != (MODEL_VERSION,):
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                stored = self.db.execute("SELECT value FROM meta WHERE key='model_version'").fetchone()
+                if stored != (MODEL_VERSION,):
+                    if stored:
+                        self.db.execute("UPDATE systems SET model_version=NULL")
+                    self.db.execute("INSERT OR REPLACE INTO meta VALUES ('model_version', ?)", (MODEL_VERSION,))
 
     def __enter__(self):
         return self
 
     def __exit__(self, *_):
         self.db.close()
+    def _body_index_has_rings(self) -> bool:
+        return any(row[1] == "has_rings" for row in self.db.execute("PRAGMA table_info(bodies)"))
+
+    def _body_index_needs_rebuild(self) -> bool:
+        version = self.db.execute("SELECT value FROM meta WHERE key='body_index_version'").fetchone()
+        return version != (BODY_INDEX_VERSION,) or not self._body_index_has_rings()
+
+    def _insert_body_rows(self, bodies: list[tuple], biospheres: list[tuple]) -> None:
+        self.db.executemany(INSERT_BODIES.format(table="bodies"), bodies)
+        if biospheres:
+            self.db.executemany(INSERT_BODIES.format(table="biosphere_bodies"), biospheres)
+
+    def _delete_body_rows(self, code: str) -> None:
+        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (code,))
+        self.db.execute("DELETE FROM biosphere_bodies WHERE system_code = ?", (code,))
+
     def reindex_bodies(self) -> int:
         """Rebuild the body finder index from cached model JSON."""
         self.db.execute("DELETE FROM bodies")
+        self.db.execute("DELETE FROM biosphere_bodies")
         total = 0
         for code, payload in self.db.execute("SELECT code, model FROM systems WHERE model IS NOT NULL"):
-            rows = body_rows(decode_model(payload), code)
-            self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+            rows, biospheres = body_rows(decode_model(payload), code)
+            self._insert_body_rows(rows, biospheres)
             total += len(rows)
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('body_index_version', ?)", (BODY_INDEX_VERSION,))
         self.db.commit()
         return total
 
@@ -269,7 +321,7 @@ class Atlas:
                WHERE code=?""",
             (MODEL_VERSION, replacement, code),
         )
-        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (code,))
+        self._delete_body_rows(code)
 
     def mark_retired(self, code: str) -> None:
         """Retire a cached system whose star is no longer eligible for planetary generation."""
@@ -278,7 +330,7 @@ class Atlas:
                WHERE code=?""",
             (MODEL_VERSION, code),
         )
-        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (code,))
+        self._delete_body_rows(code)
 
     def systems(self) -> list[dict]:
         """Compact library metadata derived from persisted body summaries.
@@ -349,8 +401,8 @@ class Atlas:
                (code,x,y,z,star_class,temperature_k,mass_solar,age_gyr,metallicity_dex,bodies,model,name,
                 age_years,model_version,replaced_by)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)""", prepared.row)
-        self.db.execute("DELETE FROM bodies WHERE system_code = ?", (prepared.code,))
-        self.db.executemany("INSERT INTO bodies VALUES (?,?,?,?,?,?,?,?,?,?,?)", prepared.body_rows)
+        self._delete_body_rows(prepared.code)
+        self._insert_body_rows(prepared.body_rows, prepared.biosphere_rows)
 
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM systems").fetchone()[0]
@@ -402,6 +454,7 @@ class Prepared:
     bodies: list[BodySummary]
     row: tuple
     body_rows: list[tuple]
+    biosphere_rows: list[tuple]
 
 
 def prepare(record: StarLike, bodies: list[BodySummary], system: object | None = None) -> Prepared:
@@ -409,10 +462,11 @@ def prepare(record: StarLike, bodies: list[BodySummary], system: object | None =
     payload = asdict(system) if system is not None and not isinstance(system, dict) else system
     model_blob = encode_model(payload) if payload is not None else None
     row = (record.code, record.x_pc, record.y_pc, record.z_pc, star.spectral_class, star.temperature_k,
-           record.mass_solar, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
+           star.mass_kg / M_SUN_KG, record.age_gyr, record.metallicity_dex, json.dumps([asdict(b) for b in bodies]),
            model_blob, payload.get("name") if payload else None, payload.get("age_years") if payload else None,
            MODEL_VERSION if model_blob is not None else None)
-    return Prepared(record.code, bodies, row, body_rows(payload, record.code) if payload is not None else [])
+    rows, biospheres = body_rows(payload, record.code) if payload is not None else ([], [])
+    return Prepared(record.code, bodies, row, rows, biospheres)
 
 
 def _build(record: StarLike) -> Prepared:
@@ -436,11 +490,10 @@ def ensure_built(atlas: Atlas, records: list[StarLike], pool: ProcessPoolExecuto
 
 def nearby_sectors(center: tuple[float, float, float], radius_pc: float,
                    spec: GalaxySpec) -> Iterable[tuple[float, list[tuple[float, StarLike]]]]:
-    """(sector's nearest distance, its main-sequence stars within radius_pc with their distances), nearest
-    sectors first."""
+    """Each sector's nearest distance and its stars within the search radius, nearest sectors first."""
     for sector_distance, sector in sectors_by_distance(center, radius_pc):
         stars = [(r.distance_pc(center), r) for r in sector_stars(sector, spec)]
-        yield sector_distance, [(d, r) for d, r in stars if d <= radius_pc and not r.remnant]
+        yield sector_distance, [(d, r) for d, r in stars if d <= radius_pc]
 
 
 def ensure_baseline(atlas: Atlas, pool: ProcessPoolExecutor | None = None) -> tuple[dict[str, int], int]:

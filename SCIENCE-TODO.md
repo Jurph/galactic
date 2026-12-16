@@ -27,13 +27,14 @@ Solar System anchor; record which it is when citing.
 - We generate star ages uniformly over 10 Gyr, which assumes a constant star-formation rate. We need to
   know *What is the true observed ratio of disk stars by age bin (the Milky Way's star-formation
   history)?* [2.3.4]
-- We generate no planets around stellar remnants. We need to know *What is the true observed ratio of
-  white dwarfs with surviving planets to white dwarfs overall?* [2.4.6]
+- White-dwarf survivors are modeled by engulfment and expansion. What is their observed
+  occurrence by mass and orbit, separate from debris accretion and close-in migration? [2.4.6; 4.13]
 
 ## System architecture (§3)
 
-- Yang calibrates multiplicity for Kepler-like systems; outside its host temperature range we still
-  use uniform counts. What are the host and planet counts outside the calibrated survey domains? [3.2]
+- Inner occurrence outside Yang's hot and cool boundaries holds the nearest fitted edge.
+  Cold-giant priors have separate RV and imaging domains. What are the missing occurrence and
+  multiplicity rates, and their joint dependence on host mass, metallicity, and age? [3.2]
 - EPOS calibrates innermost periods for Kepler-like F/G/K multis. What sets the first orbit for the
   remaining hosts and singleton systems, and how does it relate to the dust-sublimation radius? [3.3]
 

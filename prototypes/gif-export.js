@@ -9,12 +9,12 @@ const GIF_EXPORT_SIZES = [
 ];
 
 function gifExportPlan(body, K) {
-  if (body.spin.tidal_lock === 'star') return { mode: 'orbit', seconds: 10 };
-  const periodHours = body.spin.tidal_lock === 'parent'
+  if (!body.belt && body.spin.tidal_lock === 'star') return { mode: 'orbit', seconds: 10 };
+  const periodHours = body.belt ? DEBRIS_LOOP_HOURS : body.spin.tidal_lock === 'parent'
     ? body.orbit.period_days * 24
     : Math.abs(body.spin.rotation_period_hours);
   const onScreen = K.timeScale > 0 ? periodHours / K.timeScale : Infinity;
-  return { mode: 'spin', periodHours, seconds: onScreen > 20 ? 10 : Math.max(2, onScreen) };
+  return { mode: body.belt ? 'belt' : 'spin', periodHours, seconds: onScreen > 20 ? 10 : Math.max(2, onScreen) };
 }
 
 function captionGifFrame(rgba, w, h, caption) {
@@ -37,12 +37,11 @@ function captionGifFrame(rgba, w, h, caption) {
 }
 
 function renderGifFrame(body, plan, k, n, w, h, startHours, K, debug, caption) {
-  // Frames sit at k/n of a turn, k < n, so frame n would be frame 0 again. Clouds keep their starting
-  // drift and turn with the surface, which closes the loop without a cloud jump.
+  // The endpoint is excluded: frame n would repeat frame 0. Keep cloud drift fixed for a spin cycle.
   const turn = k / n;
-  const opts = plan.mode === 'spin'
-    ? { hours: startHours + turn * plan.periodHours }
-    : { hours: startHours, K: { ...K, phase: K.phase + 360 * turn } };
+  const opts = plan.mode === 'orbit'
+    ? { hours: startHours, K: { ...K, phase: K.phase + 360 * turn } }
+    : { hours: startHours + turn * plan.periodHours, K };
   renderBody(body, w, h, { bg: 1, debug, cloudHours: startHours, ...opts });
   const px = new Uint8Array(w * h * 4);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);

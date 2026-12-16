@@ -24,7 +24,9 @@ import math
 from dataclasses import dataclass
 
 from .bombardment import SNOW_LINE_EQUIVALENT_AU
+from .history import poisson
 from .model import Belt, Body
+from .orbits import rayleigh
 from .procgen import SeededRandom
 
 M_EARTH_KG = 5.972e24
@@ -40,6 +42,8 @@ LUMINOSITY_SPREAD_DEX = 1.14  # [127, 136]
 RESONANCE_EDGES = (4 ** (-2 / 3), 2 ** (-2 / 3))  # 4:1 and 2:1 semi-major axes relative to the giant
 IMPACT_DEBRIS_VISIBLE_MYR = 25.0  # [132]
 GIANT_IMPACT_EJECTA_KG = 0.4 * M_EARTH_KG  # [133]
+DWARF_MASS_FRACTION = 0.5  # reserve at least half the belt mass for unresolved members
+DWARF_HILL_SPACING = 2 * math.sqrt(3)  # radial clearance proxy, not an integration
 
 SOL_BELTS = (
     Belt("inner", 5.2026 * RESONANCE_EDGES[0], 5.2026 * RESONANCE_EDGES[1], MAIN_BELT_MASS_KG),
@@ -82,16 +86,99 @@ def inner_belt(planets: list[tuple[float, str]], luminosity_solar: float) -> Bel
     return Belt("inner", low, high, MAIN_BELT_MASS_KG)
 
 
+@dataclass(frozen=True, slots=True)
+class DwarfPlan:
+    distance_au: float
+    eccentricity: float
+    radius_km: float
+    mass_kg: float
+    variety: str
+
+
+def plan_dwarfs(
+    rng: SeededRandom, belt: Belt, star_mass_kg: float, occupied: list[tuple[float, float, float]],
+) -> list[DwarfPlan]:
+    """Resolve the biggest members of a belt; `occupied` entries are (AU, eccentricity, kg)."""
+    if belt.origin == "impact_debris":
+        return []
+    rocky = belt.origin == "inner"
+    # Ceres-class for the main belt. For the excited Kuiper population, Petit et al. (2023)
+    # §II.3 gives a bright-end slope of 0.14 → cumulative radius slope −0.7 at fixed albedo.
+    # Use it only in the dwarf-size regime, not for unresolved asteroids or a galaxy-wide fit.
+    low, high, slope = (400, 550, -2.0) if rocky else (500, 1250, -0.7)
+    density_low, density_high = (1900, 2500) if rocky else (1300, 2400)
+    min_mass = (4 * math.pi / 3) * (low * 1000)**3 * density_low
+    budget = DWARF_MASS_FRACTION * belt.mass_kg
+    if budget < min_mass:
+        return []
+    reference, solar_mean = (MAIN_BELT_MASS_KG, 1.0) if rocky else (KUIPER_BELT_MASS_KG, 4.0)
+    # Dust brightness is a noisy proxy for the large-body reservoir. The log scaling limits
+    # extrapolation from Sol's order-of-magnitude counts without putting a ceiling on multiplicity.
+    attempts = poisson(rng, solar_mean * math.log2(1 + belt.mass_kg / reference))
+    if not attempts:
+        return []
+    residents = occupied.copy()
+    dwarfs = []
+    for _ in range(attempts):
+        r = rng.uniform(high**slope, low**slope)**(1 / slope)
+        mass = (4 * math.pi / 3) * (r * 1000)**3 * rng.uniform(density_low, density_high)
+        if mass > budget:
+            continue
+        e = rayleigh(rng, 0.05 if rocky else 0.09, 0.25)
+        distance = _dwarf_orbit(rng, belt, e, mass, star_mass_kg, residents)
+        if distance is None:
+            continue
+        dwarfs.append(DwarfPlan(distance, e, r, mass, "R" if rocky else "I"))
+        residents.append((distance, e, mass))
+        budget -= mass
+        if budget < min_mass:
+            break
+    return dwarfs
+
+
+def _dwarf_orbit(
+    rng: SeededRandom, belt: Belt, e: float, mass: float, star_mass: float,
+    occupied: list[tuple[float, float, float]],
+) -> float | None:
+    # The whole orbit stays in the belt. A neighbour excludes its periapsis-to-apoapsis range
+    # plus mutual Hill clearance, solved here for the candidate's semi-major axis.
+    low, high = belt.inner_au / (1 - e), belt.outer_au / (1 + e)
+    if low >= high:
+        return None
+    spans = [(low, high)]
+    for a, neighbor_e, neighbor_mass in occupied:
+        k = DWARF_HILL_SPACING / 2 * ((mass + neighbor_mass) / (3 * star_mass))**(1 / 3)
+        before = a * (1 - neighbor_e - k) / (1 + e + k)
+        after = a * (1 + neighbor_e + k) / (1 - e - k) if 1 - e > k else math.inf
+        if before >= high or after <= low:
+            continue
+        spans = [(lo, hi) for start, end in spans
+                 for lo, hi in ((start, min(end, before)), (max(start, after), end)) if lo < hi]
+        if not spans:
+            return None
+    widths = [math.log(end / start) for start, end in spans]
+    pick = rng.uniform(0, sum(widths))
+    for (start, _), width in zip(spans, widths):
+        if pick < width:
+            return start * math.exp(pick)
+        pick -= width
+    return spans[-1][1]
+
+
 def impact_debris(planets: list[Body], age_myr: float) -> list[tuple[Body, Belt]]:
-    """One ring per planet whose giant impacts are recent enough to still show."""
-    impacts = [(p, e) for p in planets for e in p.history if e.kind == "giant_impact"]
-    total = sum(e.mass_kg for _, e in impacts)
+    """One ring per planet with debris from a recent giant impact or merger."""
+    total = sum(e.mass_kg for p in planets for e in p.history if e.kind == "giant_impact")
     recent: dict[str, tuple[Body, float, float]] = {}
-    for planet, event in impacts:
-        since = age_myr - event.time_myr
-        if 0 <= since <= IMPACT_DEBRIS_VISIBLE_MYR:
-            _, mass, youngest = recent.get(planet.name, (planet, 0.0, since))
-            recent[planet.name] = (planet, mass + GIANT_IMPACT_EJECTA_KG * event.mass_kg / total, min(youngest, since))
+    for planet in planets:
+        for event in planet.history:
+            since = age_myr - event.time_myr
+            if not 0 <= since <= IMPACT_DEBRIS_VISIBLE_MYR:
+                continue
+            ejecta = (GIANT_IMPACT_EJECTA_KG * event.mass_kg / total if event.kind == "giant_impact"
+                      else event.ejecta_mass_kg)
+            if ejecta:
+                _, mass, youngest = recent.get(planet.name, (planet, 0.0, since))
+                recent[planet.name] = (planet, mass + ejecta, min(youngest, since))
     return [(planet, Belt("impact_debris", planet.heliocentric_distance_au * (1 - BELT_WIDTH / 2),
                           planet.heliocentric_distance_au * (1 + BELT_WIDTH / 2), mass, age_myr=since))
             for planet, mass, since in recent.values()]

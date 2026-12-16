@@ -228,6 +228,74 @@ def test_system_library_metadata_comes_from_body_summaries(monkeypatch, isolated
         _close(server)
 
 
+def test_finder_filters_oxygen_rings_and_inclusive_celsius_bounds(isolated_atlas):
+    record = StarRecord("test-finder", (0, 0, 0), 1.0, 0.0, 0.0, 1.0, 4.0, 0.0, 1)
+
+    def world(name, temperature, rings, atmosphere="O2"):
+        return {"kind": "planet", "type_code": "TE", "name": name, "surface_gravity_m_s2": 9.80665,
+                "climate": {"surface_temperature_k": temperature}, "atmosphere": {"kind": atmosphere},
+                "rings": {"optical_depth": 0.001} if rings else None, "moons": []}
+
+    worlds = [world("Lower bound", 293.15, True), world("Upper bound", 303.15, True),
+              world("Ringless", 300, False), world("Cold", 292, True), world("Hot", 304, True),
+              world("Nitrogen", 300, True, "N2")]
+    atlas_server = GalaxyServer(1, no_refresh=True)
+    try:
+        with atlas_server._atlas() as atlas:
+            atlas.store_model(record, {"name": record.code, "age_years": 4e9, "planets": worlds}, [])
+            atlas.db.commit()
+        filters = {"atmosphere": "O2", "min_temp_c": 20, "max_temp_c": 30}
+        result = atlas_server.bodies(**filters, rings="yes")
+        assert [b["name"] for b in result["bodies"]] == ["Lower bound", "Upper bound"]
+        assert all(b["has_rings"] for b in result["bodies"])
+        assert [b["name"] for b in atlas_server.bodies(**filters, rings="no")["bodies"]] == ["Ringless"]
+        # Older atlases have the saved models but no rings column; reopening must backfill it.
+        with atlas_server._atlas() as atlas:
+            atlas.db.execute("ALTER TABLE bodies DROP COLUMN has_rings")
+            atlas.db.commit()
+        assert atlas_server.bodies(**filters, rings="yes") == result
+        for invalid in ({"rings": "maybe"}, {"min_temp_c": 50, "max_temp_c": 10},
+                        {"max_temp_c": "inf"}, {"min_temp_c": -274}):
+            with pytest.raises(ValueError):
+                atlas_server.bodies(**invalid)
+    finally:
+        _close(atlas_server)
+
+
+def test_finder_biosphere_layer_replaces_the_abiotic_row_before_filtering(isolated_atlas):
+    record = StarRecord("test-biospheres", (0, 0, 0), 1.0, 0.0, 0.0, 1.0, 4.0, 0.0, 1)
+    base = {
+        "name": "Brink", "type_code": "TE", "kind": "planet", "surface_gravity_m_s2": 9.80665,
+        "atmosphere": {"kind": "N2"}, "climate": {"surface_temperature_k": 250},
+        "moons": [], "rings": {"optical_depth": 0.001},
+    }
+    living = {**base, "atmosphere": {"kind": "N2_O2"}, "surface": {"biosphere": True}, "rings": None,
+              "climate": {"surface_temperature_k": 295, "ocean_fraction": 0.4}}
+    unchanged = {**base, "name": "Dry twin", "rings": None}
+    system = {"name": record.code, "age_years": 4e9, "planets": [{**base, "with_life": living}, unchanged]}
+    server = GalaxyServer(1, no_refresh=True)
+    try:
+        with server._atlas() as atlas:
+            atlas.store_model(record, system, [])
+            # Simulate an existing atlas whose body index predates biosphere rows.
+            atlas.db.execute("DELETE FROM biosphere_bodies")
+            atlas.db.execute("DELETE FROM meta WHERE key='body_index_version'")
+            atlas.db.commit()
+        assert server.bodies(atmosphere="N2_O2")["total"] == 0
+        results = server.bodies(biosphere=True, atmosphere="N2_O2", water="liquid", rings="yes", min_temp_c=20)
+        assert results["total"] == 1
+        assert [(b["name"], b["biosphere"], b["temperature_k"]) for b in results["bodies"]] == [
+            ("Brink", True, 295)]
+        assert [b["name"] for b in server.bodies(biosphere=True, atmosphere="N2")["bodies"]] == ["Dry twin"]
+        assert server.bodies(biosphere=True)["total"] == 2
+        with server._atlas() as atlas:
+            atlas.store_model(record, {**system, "planets": [base, unchanged]}, [])
+            atlas.db.commit()
+        assert server.bodies(biosphere=True, atmosphere="N2_O2")["total"] == 0
+    finally:
+        _close(server)
+
+
 def test_stale_system_regenerates_on_request(monkeypatch, isolated_atlas, template):
     record = _record()
     atlas = serve.Atlas()

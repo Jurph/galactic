@@ -46,14 +46,15 @@ from .catalog import load_catalog
 from .find import star_by_code
 from .galaxy import MILKY_WAY, arm_paths, gas_portrait, stellar_density
 from .generate import generate_system_for
-from .stars import ReplacedStar, StarLike, sun_position_pc
+from .procgen import ATMOSPHERE_MOLECULAR_MASSES
+from .stars import M_SUN_KG, ReplacedStar, StarLike, sun_position_pc
 
 PROTOTYPES = Path(__file__).resolve().parents[2] / "prototypes"
 MAX_STAR_RADIUS_PC = 40.0
 BADGE_PRESETS = ("earth-like", "habitable", "magma", "ringed-giant", "triton", "oxygen-desert")
 BADGE_LABELS = {
     "earth-like": "temperate N₂/O₂ ocean world",
-    "habitable": "liquid surface water (not evidence of life)",
+    "habitable": "liquid surface water",
     "magma": "molten surface",
     "ringed-giant": "opaque rings",
     "triton": "captured retrograde moon",
@@ -148,10 +149,7 @@ class GalaxyServer:
                 except (ValueError, IndexError, SystemExit):
                     atlas.mark_retired(code)
                     continue
-                if record.remnant:
-                    atlas.mark_retired(code)
-                else:
-                    records.append(record)
+                records.append(record)
             atlas.db.commit()
         pending = [(record.code, self.pool.submit(_build, record).result if self.pool else partial(_prepare_here, record))
                    for record in records]
@@ -193,7 +191,7 @@ class GalaxyServer:
                 star = r.star()
                 rows.append({"code": r.code, "name": r.display_name, "x": r.x_pc, "y": r.y_pc, "z": r.z_pc,
                              "class": star.spectral_class, "teff": round(star.temperature_k),
-                             "lum": star.luminosity_solar, "mass": r.mass_solar, "age": r.age_gyr,
+                             "lum": star.luminosity_solar, "mass": star.mass_kg / M_SUN_KG, "age": r.age_gyr,
                              "feh": r.metallicity_dex, "rgb": star.chromaticity_rgb})
         with self._atlas() as atlas:
             given = atlas.star_names([row["code"] for row in rows])
@@ -228,16 +226,24 @@ class GalaxyServer:
             atlas.db.commit()
             return atlas.model(code)
 
-    def bodies(self, gravity_g=None, tolerance=0.15, atmosphere=None, water=None):
+    def bodies(self, gravity_g=None, tolerance=0.15, atmosphere=None, water=None, *, rings=None,
+               min_temp_c=None, max_temp_c=None, biosphere=False):
         if gravity_g is not None:
             gravity_g = float(gravity_g)
             tolerance = float(tolerance)
             if not math.isfinite(gravity_g) or gravity_g <= 0 or not math.isfinite(tolerance) or tolerance < 0:
                 raise ValueError("gravity_g must be positive and tolerance must be nonnegative")
-        if atmosphere is not None and atmosphere not in {"NONE", "CO2_THIN", "CO2_THICK", "N2_O2", "N2", "H2_HE", "N2_CH4", "SO2", "H2O"}:
+        if atmosphere is not None and atmosphere not in ATMOSPHERE_MOLECULAR_MASSES:
             raise ValueError("unknown atmosphere")
         if water not in (None, "none", "liquid", "ice", "liquid_ice"):
             raise ValueError("water must be none, liquid, ice, or liquid_ice")
+        if rings not in (None, "yes", "no"):
+            raise ValueError("rings must be yes or no")
+        low, high = (float(v) if v is not None else None for v in (min_temp_c, max_temp_c))
+        if any(v is not None and (not math.isfinite(v) or v < -273.15) for v in (low, high)):
+            raise ValueError("Temperature bounds must be finite and at least −273.15 °C")
+        if low is not None and high is not None and low > high:
+            raise ValueError("Minimum temperature cannot exceed maximum temperature")
         clauses, args = [], []
         if gravity_g is not None:
             clauses.append("b.gravity_g BETWEEN ? AND ?")
@@ -253,15 +259,32 @@ class GalaxyServer:
             clauses.append("b.ice_fraction > 0.01")
         elif water == "liquid_ice":
             clauses.append("b.ocean_fraction > 0.01 AND b.ice_fraction > 0.01")
+        if rings is not None:
+            clauses.append("b.has_rings = ?")
+            args.append(int(rings == "yes"))
+        if low is not None:
+            clauses.append("b.temperature_k >= ?")
+            args.append(low + 273.15)
+        if high is not None:
+            clauses.append("b.temperature_k <= ?")
+            args.append(high + 273.15)
         where = " AND ".join(clauses) or "1"
+        source = "bodies"
+        if biosphere:
+            # Choose the variant before filtering and limit only the final result. Each planet appears once.
+            source = """(SELECT * FROM biosphere_bodies
+                         UNION ALL
+                         SELECT base.* FROM bodies base WHERE NOT EXISTS (
+                             SELECT 1 FROM biosphere_bodies alt
+                             WHERE alt.system_code=base.system_code AND alt.name=base.name))"""
         with self._atlas() as atlas:
-            total = atlas.db.execute(f"SELECT COUNT(*) FROM bodies b WHERE {where}", args).fetchone()[0]
+            total = atlas.db.execute(f"SELECT COUNT(*) FROM {source} b WHERE {where}", args).fetchone()[0]
             sun = sun_position_pc(MILKY_WAY)
             rows = atlas.db.execute(
                 f"""SELECT b.system_code,b.name,b.kind,b.parent,b.type_code,b.atmosphere,b.gravity_g,
                            b.temperature_k,b.ocean_fraction,b.ice_fraction,b.biosphere,
-                           s.name,s.x,s.y,s.z
-                    FROM bodies b JOIN systems s ON s.code=b.system_code
+                           s.name,s.x,s.y,s.z,b.has_rings
+                    FROM {source} b JOIN systems s ON s.code=b.system_code
                     WHERE {where}
                     ORDER BY (s.x-?)*(s.x-?)+(s.y-?)*(s.y-?)+(s.z-?)*(s.z-?), b.system_code, b.name
                     LIMIT 250""", [*args, sun[0], sun[0], sun[1], sun[1], sun[2], sun[2]]).fetchall()
@@ -274,8 +297,9 @@ class GalaxyServer:
         for row in rows:
             result.append(dict(zip(("system_code", "name", "kind", "parent", "type_code", "atmosphere",
                                     "gravity_g", "temperature_k", "ocean_fraction", "ice_fraction",
-                                    "biosphere", "system_name", "x", "y", "z"), row)))
+                                    "biosphere", "system_name", "x", "y", "z", "has_rings"), row)))
             result[-1]["biosphere"] = bool(result[-1]["biosphere"])
+            result[-1]["has_rings"] = bool(result[-1]["has_rings"])
             result[-1]["distance_pc"] = math.dist((row[12], row[13], row[14]), sun)
             result[-1].pop("x"); result[-1].pop("y"); result[-1].pop("z")
             names = shown.get(row[0], {})
@@ -286,6 +310,11 @@ class GalaxyServer:
     def _named_system(self, key):
         """Canonical names key and model payload for catalog systems and star aliases."""
         key = "Sol System" if key == "Sol" else key
+        # Finder links already carry the atlas key. Use its saved model instead of
+        # generating the whole bundled catalog just to resolve that key.
+        with self._atlas() as atlas:
+            if not atlas.is_stale(key) and (cached := atlas.model(key)) is not None:
+                return key, cached
         catalog = _catalog()
         if key in catalog:
             return key, deepcopy(catalog[key])
@@ -372,7 +401,7 @@ class GalaxyServer:
             "code": record.code, "name": record.display_name,
             "x": record.x_pc, "y": record.y_pc, "z": record.z_pc,
             "distance_pc": distance, "class": star.spectral_class, "teff": round(star.temperature_k),
-            "age": record.age_gyr, "mass": record.mass_solar, "feh": record.metallicity_dex,
+            "age": record.age_gyr, "mass": star.mass_kg / M_SUN_KG, "feh": record.metallicity_dex,
             "explored": True, "bodies": [asdict(b) for b in bodies[:3]],
         }
 
@@ -591,7 +620,12 @@ def handler_for(server: GalaxyServer) -> type[SimpleHTTPRequestHandler]:
                     gravity = q.get("gravity_g")
                     if gravity is None and "tolerance" in q:
                         raise ValueError("tolerance requires gravity_g")
-                    body = server.bodies(gravity, q.get("tolerance", 0.15), q.get("atmosphere"), q.get("water"))
+                    biosphere = q.get("biosphere", "off")
+                    if biosphere not in ("on", "off"):
+                        raise ValueError("biosphere must be on or off")
+                    body = server.bodies(gravity, q.get("tolerance", 0.15), q.get("atmosphere"), q.get("water"),
+                                         rings=q.get("rings"), min_temp_c=q.get("min_temp_c"), max_temp_c=q.get("max_temp_c"),
+                                         biosphere=biosphere == "on")
                 elif url.path.startswith("/api/jobs/"):
                     body = server.job(unquote(url.path[len("/api/jobs/"):]))
                     if body is None:

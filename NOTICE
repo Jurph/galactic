@@ -10,6 +10,21 @@ Images and GIFs generated with this tool are also licensed CC BY-NC-SA 4.0.
 Exception: prototypes/vendor/ contains gifenc 1.0.3 (Matt DesLauriers), MIT licence, with its own licence
 text in that directory.
 
+Exception: src/galactic/radiation_tables/ holds radiation lookup tables converted from HEXTOR
+(Copyright (c) 2020 Blue Marble Space; Haqq-Misra & Hayworth 2022), MIT licence, with its licence text in
+that directory as LICENSE-HEXTOR. The water Fresnel reflectance table in src/galactic/reflectance.py comes
+from the same source under the same licence.
+
+src/galactic/stellar_tracks/bhac15.csv is extracted from the BHAC15 solar-metallicity evolutionary tracks
+(Baraffe, Homeier, Allard & Chabrier 2015, A&A 577, A42), published by the authors without a stated
+licence; they remain the authors' work and are acknowledged here. src/galactic/calibration/
+rocky-thermal-emission.csv compiles measured dayside temperatures from the published papers cited on
+each row.
+
+src/galactic/spectra/usgs-splib07a.csv resamples records of the USGS Spectral Library Version 7 (Kokaly et al.
+2017, U.S. Geological Survey data release, doi:10.5066/F7RR1WDJ), a U.S. Government work with no restriction
+stated on the release; its record names are listed in the file and in tools/convert_usgs_spectra.py.
+
 data/real-stars.csv, data/real-planets.csv and data/real-star-ages.csv are compiled from public
 astronomical data and the published literature (each age row cites its paper), which remain under their
 providers' terms and are acknowledged here:

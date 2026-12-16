@@ -30,6 +30,14 @@ Source research for the two below, with verified DOIs and quotes, is in `docs/re
   metallicity dependence for cold giants, and remnant survivors (Robert et al. bounds transiting systems
   around polluted white dwarfs, not all survivors).
 
+## Planet history in the browser
+
+- **Planet history blurb.** Prototype a short, chronological summary from dated model events and
+  climate history: formation, major impacts and captures, stellar evolution, and when oceans froze
+  or thawed. Group repetitive encounters and distinguish generated history from catalog facts.
+  Try an aging time-lapse only after deciding which intermediate climate and surface states the
+  generator can record; don't animate transitions the model never calculated.
+
 ## Planetary dynamics
 
 - **Check dynamical stability of generated eccentric systems** (GENERATION §4.8). Distinguish
@@ -71,6 +79,10 @@ rings' shadow on the planet. Sol's four ring systems are in the catalog.
 
 ## Bombardment follow-ups
 
+- **Late bombardment should be able to remove moons.** A later giant impact on an ice giant
+  currently preserves every captured moon. Evaluate whether an impact can eject or destabilize
+  each existing moon from the impact impulse and the moon's orbit at that time. Record any loss
+  in the event history and distinguish moons ever captured from those that survive to the present.
 - Mercury's smooth and intercrater plains aren't modelled, so it keeps oversized early basins
   (single draws up to ~0.8 D; Caloris is 0.32). It still passes the exam, on a wide spread.
 - Callisto's Valhalla: the model makes a palimpsest *or* a ringed basin. The real thing is both, a
@@ -139,8 +151,8 @@ and the late bombardment streams scale with them. Open items:
   they still get procedural ones. Load measured radius, width, `f` and mass where published.
 - Age: belt brightness should decline with age (steady-state collisional grinding, roughly
   `f_max ∝ t⁻¹`; Spitzer finds a slow decline after 1 Gyr). Today `f` ignores age.
-- Members: composition mix and size distribution as data, and the largest members (Ceres-class) as
-  real small bodies; dwarf planets come only from the catalog.
+- Members below the modeled dwarf-planet size ranges remain an unresolved population. No
+  measured exoplanet occurrence rate constrains the number of dwarf planets per belt.
 - Inner-belt mass is Sol's for every system; no exoplanet measurement constrains it.
 - Warm exozodiacal dust (HOSTS, Mizuki et al. 2024) and stochastic bright warm-dust events beyond
   giant impacts are not modeled; see `docs/research/sources-debris-belts.md`.
@@ -312,8 +324,8 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   discarding completed models. No exhaustive scan or automatic continuation.
 - **Notable features** is the fresh-view default: liquid surface water, captured/retrograde
   bodies, opaque rings, molten surfaces, and abiotic oxygen. Category colours have a visible
-  legend; hover or select a highlight for its reasons. Water is not a claim of life, and these
-  are feature matches, not measured rarity. The CLI retains its statistical rarity ranking.
+  legend; hover or select a highlight for its reasons. These are feature matches, not measured
+  rarity. The CLI retains its statistical rarity ranking.
 - Chart position, filter, selection and continuation cursor are saved in the browser. Matching
   systems are reloaded from SQLite on return; they are not an ephemeral search-results list.
 - **System Browser**, **View system** and **Sandbox** links preserve the current system and body,
@@ -323,8 +335,8 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
 - The sandbox library sorts by **Variety / Habitable worlds / Total bodies / Name / Star class**.
   Variety counts distinct planet/moon types; body counts exclude stars and belt placeholders.
   Feature checkboxes require every selected feature, and an excluded current system stays
-  explicitly pinned rather than replacing the displayed body. Habitable means liquid surface
-  water, not life. Metadata comes from saved body summaries; sorting/filtering generates nothing.
+  explicitly pinned rather than replacing the displayed body. Habitable worlds have liquid surface
+  water. Metadata comes from saved body summaries; sorting/filtering generates nothing.
 - Sol remains an explicit catalog landmark; procedural neighbours are not the real Solar neighbourhood.
 - SQLite connections belong to individual requests; two worker processes can be selected with
   `--workers 2`. Settling on a local chart focus preloads up to six nearby systems; newer focus
@@ -357,6 +369,30 @@ that origin (not `file://`). The existing standalone sandbox and orrery still wo
   273 K, ~198 K below the triple point, ~110 K airless (`climate.ice_line_k`). Earth 13.6%;
   Mars 1.7% from its polar layered deposits. Seasonal CO2 frost renders on the winter hemisphere
   at the epoch's season.
+
+## Surface model: one general model instead of per-body rules
+
+Surface cover is built one compound at a time, each scaled to one measured body (sulfur to Mars,
+tholins to Titan, ice to Europa). Replace that with a general model; the anchor bodies become a
+validation suite (`tools/validate_surfaces.py`) scored all at once, not calibration points.
+
+- **Materials table.** Every cover material (~25: basalt, ultramafic, granitoid, clay, carbonate,
+  sulfate, chloride salts, Fe-oxide, sulfide, metal, graphite/organics; H₂O, CO₂, CO, N₂, CH₄, NH₃, SO₂,
+  sulfur allotropes, C₂H₆, liquid hydrocarbons) with spectrum (USGS v7), density, melting point and
+  vapour-pressure curve (Fray & Schmitt 2009, PSS 57:2053, for ices; NIST otherwise).
+- **Stability solver.** One loop over species and belts: a volatile condenses where its vapour pressure
+  is below its partial pressure, generalising today's CO₂ condensation and H₂O cold trap. Run it for
+  moons and dwarf planets too, which have no volatile history today.
+- **Cover law.** Area from condensed mass per unit area through an opacity thickness scale
+  (`1 − exp(−h/h₀)`), replacing the Europa and Titan scales; deposition order decides what lies on top.
+  Sourcing h₀ (grain size) is open.
+- **Inventory.** How much of each species reaches the surface: the volatile ledger covers CO₂, N₂, O₂
+  and H₂O; bulk sulfur, carbon, ice and haze are unsourced procedural draws.
+- **Processes the equilibrium model misses.** Volcanic resurfacing (Io's sulfur area is a design choice),
+  photochemical haze fallout (Titan), space weathering of airless regolith, sublimation lags (Callisto).
+- **Optics gaps.** Mixing by mass assumes equal grain sizes (Hapke weights by cross-section, so fine
+  graphite darkens more); no graphite or tholin spectrum (carbon black and a palette colour stand in);
+  lab spectra are fresh powders at one geometry, not phase-integrated Bond albedos.
 
 ## Physics follow-ups
 

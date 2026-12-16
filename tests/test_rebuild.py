@@ -103,7 +103,7 @@ def test_migrate_applies_and_rolls_back_on_mismatch(tmp_path):
         assert db.execute("SELECT model FROM systems").fetchone()[0] == before
 
 
-def test_in_place_rebuild_resumes_without_side_files(tmp_path, monkeypatch):
+def test_in_place_rebuild_resumes_and_reports_committed_progress(tmp_path, monkeypatch, capsys):
     path = tmp_path / "resume.sqlite"
     atlas = Atlas(path)
     records = [r for _, stars in nearby_sectors(sun_position_pc(), 4, MILKY_WAY)
@@ -114,12 +114,15 @@ def test_in_place_rebuild_resumes_without_side_files(tmp_path, monkeypatch):
     atlas.db.close()
     import galactic.rebuild as rebuild_module
     original = rebuild_module._build
+    monkeypatch.setattr(rebuild_module, "_PROGRESS_INTERVAL", 0)
     calls = 0
 
     def interrupted(record):
         nonlocal calls
         calls += 1
         if calls > 1:
+            rebuild_module.main(["--atlas", str(path), "--status"])
+            assert "0/3 committed, 1 generated" in capsys.readouterr().out
             raise RuntimeError("interrupt")
         return original(record)
 
@@ -128,8 +131,16 @@ def test_in_place_rebuild_resumes_without_side_files(tmp_path, monkeypatch):
         rebuild(path, workers=1)
     except RuntimeError:
         pass
+    rebuild_module.main(["--atlas", str(path), "--status"])
+    assert "regenerate: failed — 0/3 — RuntimeError: interrupt" in capsys.readouterr().out
     monkeypatch.setattr(rebuild_module, "_build", original)
-    assert rebuild(path, workers=1) == (len(records), 0)
+    assert rebuild(path, workers=1, vacuum=True) == (len(records), 0)
+    rebuild_module.main(["--atlas", str(path), "--status"])
+    output = capsys.readouterr().out
+    assert "scan: in progress — 3/3" in output
+    assert "regenerate: in progress — 3/3" in output
+    assert "vacuum: in progress" in output
+    assert "finished: complete — 3/3 [checkpoint" in output
     assert not (tmp_path / "resume.sqlite.rebuild").exists()
     assert not (tmp_path / "resume.sqlite.bak").exists()
     with Atlas(path) as atlas:
@@ -156,15 +167,15 @@ def test_rebuild_retires_replaced_codes_without_deleting_their_names(tmp_path):
         assert atlas.summary(original.code) == []
 
 
-def test_rebuild_retires_remnant_systems_instead_of_trying_to_generate_them(tmp_path):
+def test_rebuild_keeps_white_dwarf_systems(tmp_path):
     path = tmp_path / "remnant.sqlite"
     sun = sun_position_pc()
     sector = sector_of((sun[0] + 40, sun[1], sun[2]))
-    remnant = next(star for star in sector_stars(sector) if star.remnant)
+    remnant = next(star for star in sector_stars(sector) if star.remnant_kind == "white_dwarf")
     with Atlas(path) as atlas:
         atlas.store(remnant, [])
         atlas.db.commit()
-    assert rebuild(path, workers=1) == (0, 1)
+    assert rebuild(path, workers=1) == (1, 0)
     with Atlas(path) as atlas:
-        assert atlas.model(remnant.code) is None
+        assert atlas.model(remnant.code)["star"]["spectral_class"] == "D"
         assert not atlas.is_stale(remnant.code)

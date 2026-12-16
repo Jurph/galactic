@@ -24,10 +24,11 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from .model import Basin, BasinFill, Climate, Composition
+from .model import Basin, BasinFill, CaptureOrbit, Climate, Composition
+from .orbits import SATELLITE_HILL_FRACTION, roche_limit_planet_radii
 from .procgen import SeededRandom
 
 G = 6.674e-11
@@ -61,6 +62,22 @@ RESERVOIR_VARIETIES = {
 }
 CROSS_SNOW_LINE_SHARE = 0.15  # local reservoirs carry some bodies scattered from the other side
 VARIETY_DENSITY = {"R": 2700.0, "M": 5300.0, "O": 1700.0, "I": 1000.0}
+# The old rare-encounter normalization is an uncalibrated prior, not a measured binary fraction.
+# Apply it to the non-colliding encounter annulus; speed suitability is computed separately.
+BINARY_EXCHANGE_SCALE = 1.86e-9
+BINARY_COMPANION_MASS_RATIO = 3.0  # representative Triton exchange case, not a population fit
+BINARY_SEPARATION_DIAMETERS = 5.0
+MASSIVE_CAPTURE_MIN_KG = 1e22  # separate the large-binary population from ordinary irregulars
+_MASSIVE_CAPTURE_MAX_KG = 3e22
+_COLD_BINARY_EPOCH_MYR = 100.0
+_KUIPER_BINARY_FRACTION = 42 / 198  # HST SSOLS (2024), doi:10.3847/PSJ/ad3f19, systems not components
+# Vokrouhlický et al. (2008), Table 1 run 1 and §2.3. Post-crossing Solar disk used as a proxy
+# for cold-disk exposure; Hill entries include repeat passes and are not an observed cold-phase rate.
+_NEPTUNE_HILL_ENTRIES_PER_SYSTEM = 615_985 / 3_583
+_REFERENCE_DISK_MASS_KG = 12.4 * M_EARTH
+_DISK_BREAK_MASS_KG = math.pi / 6 * 2_000 * 50_000**3
+_DISK_LARGE_DIAMETER_SLOPE, _DISK_SMALL_DIAMETER_SLOPE = 4.5, 2.8
+_COLD_BINARY_SPEED_FRACTION = 0.05  # dynamically cold disk prior, not a measured velocity dispersion
 # Massive wanderers that can strip moons: field stars (0.1 pc⁻³ near the Sun) and free-floating
 # planets (~20 Earth-mass rogues per star; Sumi et al. 2023), passing at ~40 km/s.
 STARS_PER_CUBIC_PC = 0.1
@@ -279,6 +296,160 @@ def sample_encounters(
     return tuple(sorted(encounters, key=lambda e: e.time_myr))
 
 
+def _binary_capture_orbit(
+    mu: float, approach_km: float, v_inf: float, kick: tuple[float, float, float],
+    inner_km: float, outer_km: float,
+) -> CaptureOrbit | None:
+    """Impulse at the incoming periapsis; kick components are radial, tangential, and normal."""
+    if not inner_km < approach_km < outer_km:
+        return None
+    radial, tangential, normal = kick
+    transverse_sq = (math.sqrt(v_inf**2 + 2 * mu / approach_km) + tangential)**2 + normal**2
+    inverse_axis = 2 / approach_km - (radial**2 + transverse_sq) / mu
+    if inverse_axis <= 0:
+        return None
+    semilatus_rectum = approach_km**2 * transverse_sq / mu
+    eccentricity = math.sqrt(max(0.0, 1 - semilatus_rectum * inverse_axis))
+    if semilatus_rectum / (1 + eccentricity) <= inner_km or (1 + eccentricity) >= outer_km * inverse_axis:
+        return None
+    return CaptureOrbit(1 / inverse_axis, eccentricity)
+
+
+@dataclass(frozen=True, slots=True)
+class _ExchangeWindow:
+    target: Target
+    outer: float
+    lo: float
+    hi: float
+    roche: float
+    mean_speed: float
+
+    @property
+    def mu(self) -> float:
+        return G * self.target.mass_kg / 1e9
+
+    def cross_sections(self) -> tuple[float, float]:
+        width = self.hi - self.lo
+        return width * (self.hi + self.lo), width * 2 * self.mu / self.mean_speed**2
+
+    def attempt(self, rng: SeededRandom, diameter: float, mass: float,
+                geometric: float, weighted: float) -> tuple[float, CaptureOrbit | None]:
+        energy = -math.log1p(-rng.uniform(0, 1))
+        if rng.uniform(0, weighted) < geometric:
+            energy -= math.log1p(-rng.uniform(0, 1))
+            approach = math.sqrt(rng.uniform(self.lo**2, self.hi**2))
+        else:
+            approach = rng.uniform(self.lo, self.hi)
+        v_inf = self.mean_speed * math.sqrt(math.pi * energy / 4)
+        ratio = BINARY_COMPANION_MASS_RATIO
+        separation = BINARY_SEPARATION_DIAMETERS * diameter / 1000
+        recoil = ratio / (1 + ratio) * math.sqrt(G * (1 + ratio) * mass / (1e9 * separation))
+        along = rng.uniform(-1, 1)
+        azimuth = rng.uniform(0, math.tau)
+        across = recoil * math.sqrt(1 - along**2)
+        kick = (across * math.cos(azimuth), recoil * along, across * math.sin(azimuth))
+        inner = max(self.roche, self.target.radius_km + diameter / 2000)
+        return v_inf, _binary_capture_orbit(self.mu, approach, v_inf, kick, inner, self.outer)
+
+
+def _exchange_window(target: Target, outer: float, density: float, min_diameter: float,
+                     mean_speed: float) -> _ExchangeWindow | None:
+    # Fixed relative separation and companion mass make the breakup distance independent of
+    # the incoming component's mass at a given density.
+    breakup = (BINARY_SEPARATION_DIAMETERS / 1000
+               * (6 * target.mass_kg / (math.pi * density * (1 + BINARY_COMPANION_MASS_RATIO)))**(1 / 3))
+    hi = min(breakup, outer)
+    roche = roche_limit_planet_radii(target.density_kg_m3, density) * target.radius_km
+    lo = max(roche, target.radius_km + min_diameter / 2000)
+    return _ExchangeWindow(target, outer, lo, hi, roche, mean_speed) if hi > lo else None
+
+
+def _diameter_for_mass(mass: float, density: float) -> float:
+    return (6 * mass / (math.pi * density))**(1 / 3)
+
+
+def sample_binary_captures(
+    rng: SeededRandom, target: Target, *, hill_radius_km: float, min_mass_kg: float, max_mass_kg: float,
+) -> Iterator[tuple[Encounter, CaptureOrbit]]:
+    """Sample ordinary irregulars from the background flyby reservoir, not the early binary episode."""
+    outer = SATELLITE_HILL_FRACTION * hill_radius_km
+    age_myr = target.age_years / 1e6
+    max_mass_kg = min(max_mass_kg, MASSIVE_CAPTURE_MIN_KG)
+    for source in sources(target):
+        if not source.share:
+            continue
+        mean_speed = source.v_inf_km_s
+        for variety, fraction in source.varieties.items():
+            density = VARIETY_DENSITY[variety]
+            min_diameter = _diameter_for_mass(min_mass_kg, density)
+            max_diameter = min(source.largest_m, _diameter_for_mass(max_mass_kg, density))
+            if max_diameter <= min_diameter:
+                continue
+            window = _exchange_window(target, outer, density, min_diameter, mean_speed)
+            if window is None:
+                continue
+            # For Maxwellian speeds, encounter flux weights the geometric term by v and the
+            # focused term by 1/v. E[1/v] / (1/E[v]) = 4/pi. Periapsis is uniform in q² or q,
+            # respectively, for the two terms of the focused cross section.
+            geometric, focused = window.cross_sections()
+            weighted = geometric + (4 / math.pi) * focused
+            passes = (_passes(target, source, window.hi, min_diameter, max_diameter)
+                      - _passes(target, source, window.lo, min_diameter, max_diameter))
+            mean = passes * weighted / (geometric + focused) * fraction * BINARY_EXCHANGE_SCALE
+            for _ in range(_poisson(rng, mean)):
+                diameter = _truncated_power_law(rng, min_diameter, max_diameter)
+                mass = math.pi / 6 * density * diameter**3
+                v_inf, orbit = window.attempt(rng, diameter, mass, geometric, weighted)
+                if orbit is not None:
+                    yield Encounter(_encounter_time(rng, source, age_myr), diameter, mass,
+                                    source.name, variety, v_inf), orbit
+
+
+def _primordial_hill_passes(min_component_mass: float, max_component_mass: float) -> float:
+    """Reference-episode Hill entries by binaries in the given component mass interval."""
+    large, small = _DISK_LARGE_DIAMETER_SLOPE, _DISK_SMALL_DIAMETER_SLOPE
+    # Equation (6) of Vokrouhlický et al. normalizes the number above the size break.
+    above_break = (_REFERENCE_DISK_MASS_KG / _DISK_BREAK_MASS_KG
+                   * (large - 4) * (4 - small) / ((large - 1) * (large - small)))
+    mass_ratio = (1 + BINARY_COMPANION_MASS_RATIO) / _DISK_BREAK_MASS_KG
+    exponent = (1 - large) / 3
+    disk_systems = above_break * ((min_component_mass * mass_ratio)**exponent
+                                  - (max_component_mass * mass_ratio)**exponent)
+    return disk_systems * _KUIPER_BINARY_FRACTION * _NEPTUNE_HILL_ENTRIES_PER_SYSTEM
+
+
+def sample_primordial_exchanges(
+    rng: SeededRandom, target: Target, *, hill_radius_km: float,
+) -> Iterator[tuple[Encounter, CaptureOrbit]]:
+    """Sample large binary encounters during one cold-disk episode of an eligible ice giant."""
+    if not target.inside_disk or target.insolation_equivalent_au < SNOW_LINE_EQUIVALENT_AU:
+        return
+    epoch_myr = min(_COLD_BINARY_EPOCH_MYR, target.age_years / 1e6)
+    outer = SATELLITE_HILL_FRACTION * hill_radius_km
+    mean_speed = target.orbital_speed_km_s * _COLD_BINARY_SPEED_FRACTION
+    # Only the fraction of Hill entries that reach the breakup annulus becomes a trial.
+    # Normalize both cross sections with the same velocity distribution.
+    hill_cross_section = hill_radius_km * (hill_radius_km + (8 / math.pi) * G * target.mass_kg / (1e9 * mean_speed**2))
+    for variety, fraction in RESERVOIR_VARIETIES["outer"].items():
+        density = VARIETY_DENSITY[variety]
+        lo = _diameter_for_mass(MASSIVE_CAPTURE_MIN_KG, density)
+        hi = min(OUTER_MAX_VAGRANT_KM * 1000, _diameter_for_mass(_MASSIVE_CAPTURE_MAX_KG, density))
+        window = _exchange_window(target, outer, density, lo, mean_speed)
+        if window is None or hi <= lo:
+            continue
+        geometric, focused = window.cross_sections()
+        weighted = geometric + (4 / math.pi) * focused
+        largest_component = math.pi / 6 * density * hi**3
+        mean = (_primordial_hill_passes(MASSIVE_CAPTURE_MIN_KG, largest_component) * fraction
+                * (epoch_myr / _COLD_BINARY_EPOCH_MYR) * (weighted / hill_cross_section))
+        for _ in range(_poisson(rng, mean)):
+            diameter = _truncated_power_law(rng, lo, hi, slope=_DISK_LARGE_DIAMETER_SLOPE - 1)
+            mass = math.pi / 6 * density * diameter**3
+            speed, orbit = window.attempt(rng, diameter, mass, geometric, weighted)
+            if orbit is not None:
+                yield Encounter(rng.uniform(0, epoch_myr), diameter, mass, "native", variety, speed), orbit
+
+
 def flyby_mean(target: Target, pass_radius_km: float) -> float:
     """Expected passes of massive wanderers (stars, rogue planets) inside this radius over the body's life."""
     per_cubic_pc = STARS_PER_CUBIC_PC * (1 + ROGUE_PLANETS_PER_STAR) * target.stellar_density
@@ -295,11 +466,11 @@ def weighted_choice(rng: SeededRandom, weights: dict[str, float]) -> str:
     return next(reversed(weights))
 
 
-def _truncated_power_law(rng: SeededRandom, low: float, high: float) -> float:
+def _truncated_power_law(rng: SeededRandom, low: float, high: float, *, slope: float = IMPACTOR_SLOPE) -> float:
     if high <= low:
         return low
-    span = 1 - (high / low) ** -IMPACTOR_SLOPE
-    return low * (1 - rng.uniform(0, 1) * span) ** (-1 / IMPACTOR_SLOPE)
+    span = 1 - (high / low) ** -slope
+    return low * (1 - rng.uniform(0, 1) * span) ** (-1 / slope)
 
 
 def _poisson(rng: SeededRandom, mean: float) -> int:

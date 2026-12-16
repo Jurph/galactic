@@ -47,7 +47,7 @@ const KNOBS = [
     ['craterK', 'Craters ×', 0, 3, 0.05, 1, 'Multiplies the model’s crater_density.'],
     ['basinDepth', 'Basin depth', 0, 0.4, 0.01, 0.14, 'Relief of the model’s impact basins (floor, rim, ring scarps). 0 hides their relief; fills still show.'],
     ['lineaeK', 'Ice lineae ×', 0, 2, 0.05, 0.6, 'Crack networks, scaled by the water-ice surface fraction.'],
-    ['rust', 'Rust pigment', 0.5, 4, 0.05, 4, 'Hematite tints far beyond its area fraction.'],
+    ['rust', 'Rust pigment', 0.5, 4, 0.05, 4, 'Oxidised iron tints far beyond its area fraction.'],
     ['vegK', 'Vegetation strength', 0, 1, 0.05, 1, 'Only on bodies the model gives a biosphere.'],
     ['albedoK', 'Albedo influence', 0, 1, 0.05, 0.6, 'Pulls surface brightness toward the body’s Bond albedo.'],
     ['highland', 'Highland contrast', 0, 0.8, 0.02, 0.25],
@@ -89,9 +89,8 @@ const KNOBS = [
     ['stars', 'Starfield ×', 0, 3, 0.05, 0.18, 'Multiplies the system’s starfield density (local star density).'],
   ]],
   ['Material palette', [
-    ['mRock', 'Silicate', '#8a8378'], ['mRust', 'Hematite', '#a8522e'], ['mIron', 'Metal', '#4a4542'],
-    ['mIce', 'Water ice', '#dfe8ee'], ['mSulfur', 'Sulfur', '#d8c040'], ['mCarbon', 'Carbon', '#2e2a26'],
-    ['mTholin', 'Tholins', '#9a5a2c'], ['mDeep', 'Ocean deep', '#0d2448'], ['mShallow', 'Ocean shallow', '#24609a'],
+    ['mIce', 'Water ice', '#dfe8ee'], ['mTholin', 'Tholins', '#9a5a2c'],
+    ['mDeep', 'Ocean deep', '#0d2448'], ['mShallow', 'Ocean shallow', '#24609a'],
     ['mVeg', 'Vegetation', '#3f6b2e'], ['mSand', 'Desert sand', '#c8ac74'], ['mSnow', 'Snow', '#f2f5f7'],
     ['mCo2', 'CO2 frost', '#f4f0ee'], ['mLava', 'Lava', '#ff5a10'],
     ['cWater', 'Cloud: water', '#f0f0ec'], ['cSulfuric', 'Cloud: sulfuric acid', '#e8d8a0'], ['cHaze', 'Cloud: organic haze', '#c08038'],
@@ -106,6 +105,15 @@ const KNOBS = [
 
 const DEFAULT_KNOBS = {};
 for (const [, items] of KNOBS) for (const k of items) DEFAULT_KNOBS[k[0]] = k.length === 3 ? k[2] : Array.isArray(k[2]) ? k[3] : k[5];
+
+const DEBRIS_LOOP_HOURS = 16;  // visual loop, not the belt's orbital period
+const DEBRIS_MATERIALS = [
+  [0.68, 0.57, 0.44], // silicate
+  [0.54, 0.57, 0.59], // metal
+  [0.85, 0.93, 1.0],  // ice
+  [0.28, 0.22, 0.19], // carbon-rich material
+  [0.87, 0.72, 0.31], // sulfur
+];
 
 // ============================================================================
 // Math helpers
@@ -141,16 +149,21 @@ const probit = p => Math.SQRT2 * erfinv(2 * clamp(p, 0.001, 0.999) - 1);
 // ============================================================================
 // cloudHours sets the clouds' drift against the surface; holding it fixed makes them turn with the
 // surface (the GIF export does this so the loop closes).
-function viewGeometry(b, K, hours, cloudHours = hours) {
-  const s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
-  let c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                          // body → camera
-  c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
+function viewGeometry(b, K, hours, cloudHours = hours, view = null) {
   const spin = b.spin, tilt = rad(spin.axial_tilt_deg), poleLon = rad(spin.pole_longitude_deg);
   const pole = [Math.sin(tilt) * Math.cos(poleLon), Math.sin(tilt) * Math.sin(poleLon), Math.cos(tilt)];
-  // Camera choice: with rings, look at their sunlit face (mirror the camera across the ring plane).
-  if (b.rings && Math.sign(dot(c, pole)) !== Math.sign(dot(s, pole))) c = sub(c, mul(pole, 2 * dot(c, pole)));
-  const up = norm(sub([0, 0, 1], mul(c, c[2])));
-  const right = cross(up, c);
+  let s, c, up, right;
+  if (view) {
+    ({ s, c, up, right } = view);
+  } else {
+    s = [Math.cos(rad(b.helioLon) + Math.PI), Math.sin(rad(b.helioLon) + Math.PI), 0]; // body → star
+    c = rotateAbout(s, [0, 0, 1], rad(K.phase));                                       // body → camera
+    c = norm([c[0] * Math.cos(rad(K.viewEl)), c[1] * Math.cos(rad(K.viewEl)), Math.sin(rad(K.viewEl))]);
+    // Portraits choose the sunlit face of a ring; a sprite must keep the map's actual viewpoint.
+    if (b.rings && Math.sign(dot(c, pole)) !== Math.sign(dot(s, pole))) c = sub(c, mul(pole, 2 * dot(c, pole)));
+    up = norm(sub([0, 0, 1], mul(c, c[2])));
+    right = cross(up, c);
+  }
   const toView = v => [dot(v, right), dot(v, up), dot(v, c)];
 
   let meridian; // the body-fixed prime meridian, before projecting onto the equator plane
@@ -181,7 +194,7 @@ function viewGeometry(b, K, hours, cloudHours = hours) {
 // Interpretation: model values → render parameters. No physics is computed here.
 // ============================================================================
 const CONSTANTS = (window.GALAXY && window.GALAXY.constants) || { water_freeze_k: 273.15, rock_solidus_k: 1150 };
-const MATERIAL_COLOR = { silicate: 'mRock', hematite: 'mRust', metal: 'mIron', water_ice: 'mIce', sulfur: 'mSulfur', carbon: 'mCarbon', tholins: 'mTholin' };
+const MATERIAL_COLOR = { tholins: 'mTholin' };  // materials without a measured spectrum
 // Cloud type → [palette key, texture contrast, latitudinal stretch]. Overcast decks are smooth and banded.
 const CLOUD_LOOK = { water: ['cWater', 1, 1], sulfuric_acid: ['cSulfuric', 0.25, 4], organic_haze: ['cHaze', 0.15, 3], dust: ['cDust', 1, 1], steam: ['cSteam', 0.4, 2], sulfur_dioxide: ['cSO2', 1, 1] };
 const RIM_COLOR = { N2_O2: 'mRayleigh', N2: 'mRayleigh', O2: 'mRayleigh', CO2_THIN: 'cDust', CO2_THICK: 'cSulfuric', N2_CH4: 'cHaze', H2O: 'cSteam', SO2: 'cSO2' };
@@ -198,7 +211,32 @@ function packProfile(values) {
   const out = new Float32Array(PROFILE_SLOTS); out.set(values.slice(0, PROFILE_SLOTS)); return out;
 }
 
-function interpret(b, K, hours, cloudHours = hours) {
+function interpretDebris(body, hours) {
+  const { belt, composition = {} } = body;
+  const { iron = 0, ice = 0, carbon = 0, sulfur = 0 } = composition;
+  // Outer-belt planetesimals get an icy bias in the illustration; impact debris uses its source
+  // planet's composition as-is. Surface water and atmospheric constituents aren't bulk solids.
+  const icy = belt.origin === 'outer' ? 0.5 + 0.5 * ice : ice;
+  const fractions = [Math.max(0, 1 - iron - icy - carbon - sulfur), iron, icy, carbon, sulfur];
+  const total = fractions.reduce((sum, f) => sum + f, 0);
+  const tint = [0, 0, 0];
+  for (let i = 0; i < fractions.length; i++) {
+    const weight = fractions[i] / total, material = DEBRIS_MATERIALS[i];
+    for (let c = 0; c < 3; c++) tint[c] += weight * material[c];
+  }
+  // Mass per face-on annulus area is a crowding proxy, not a measurement of optical depth.
+  // Map 10^19–10^23 kg/au² logarithmically to the 3–13 visual layers.
+  const area = Math.PI * (belt.outer_au - belt.inner_au) * (belt.outer_au + belt.inner_au);
+  const density = area > 0 ? belt.mass_kg / area : 0;
+  const layers = 3 + Math.round(10 * clamp((Math.log10(density) - 19) / 4, 0, 1));
+  return {
+    U: { uKind: 3, uScale: 1, uSeed: body.view_seed >>> 0, cDebris: tint,
+         uDebrisLayers: layers, uDebrisTurn: (hours / DEBRIS_LOOP_HOURS) % 1 },
+    palette: [tint],
+  };
+}
+
+function interpret(b, K, hours, cloudHours = hours, view = null) {
   const C = {}; for (const k in K) if (typeof K[k] === 'string' && K[k][0] === '#') C[k] = hex(K[k]);
   const U = { uSeed: b.view_seed >>> 0 };
   const rel = clamp((Math.log10(b.radius_km) - 3) / (Math.log10(150000) - 3), 0, 1);
@@ -212,7 +250,7 @@ function interpret(b, K, hours, cloudHours = hours) {
     return { U, palette: [U.uStarCol, [1, 1, 1]] };
   }
 
-  const geo = viewGeometry(b, K, hours, cloudHours);
+  const geo = viewGeometry(b, K, hours, cloudHours, view);
   const ill = b.illumination;
   U.uRot = geo.rot; U.uCloudRot = geo.cloudRot; U.uL = geo.L;
   U.uScale = 0.86 * (1 - K.sizeByRadius) + (0.22 + 0.64 * rel) * K.sizeByRadius;
@@ -260,7 +298,7 @@ function interpret(b, K, hours, cloudHours = hours) {
   U.uIceLine = cl.ice_cover_fraction > 0 && cl.ice_line_k != null ? cl.ice_line_k : 0;
   U.uBoil = cl.water_boiling_point_k || 0; U.uLiquid = cl.ocean_fraction > 0 ? 1 : 0;
   U.uHasWater = b.composition.water_coverage > 0.01 ? 1 : 0;
-  U.uSnowLand = U.uIceLine > 0 ? 1 : 0;
+  U.uIceCover = cl.ice_cover_fraction;
   U.uCo2Frost = cl.co2_frost_point_k || 0;
   // Seasonal CO2 frost lies in the winter hemisphere: +0.5 at northern summer solstice, -0.5 at southern.
   const obliquity = Math.min(b.spin.axial_tilt_deg, 180 - b.spin.axial_tilt_deg);
@@ -271,8 +309,10 @@ function interpret(b, K, hours, cloudHours = hours) {
   let land = [0, 0, 0];
   let weight = 0;
   for (const [material, fraction] of Object.entries(s.materials)) {
-    const w = fraction * (material === 'hematite' ? K.rust : 1);
-    land = land.map((v, i) => v + C[MATERIAL_COLOR[material]][i] * w); weight += w;
+    // Measured spectra give most materials their colour (surface.colours); the palette covers the rest.
+    const colour = s.colours[material] || C[MATERIAL_COLOR[material]];
+    const w = fraction * (material === 'fe_oxidized' ? K.rust : 1);
+    land = land.map((v, i) => v + colour[i] * w); weight += w;
   }
   land = mul(land, 1 / weight);
   const target = Math.pow(clamp(b.albedo, 0.02, 0.98), 0.6);
@@ -343,6 +383,7 @@ precision highp int;
 out vec4 outColor;
 
 uniform vec2 uRes; uniform uint uSeed; uniform int uKind; uniform int uDebug; uniform int uBg;
+uniform float uDebrisTurn; uniform vec3 cDebris; uniform int uDebrisLayers;
 uniform mat3 uRot; uniform mat3 uCloudRot; uniform float uScale;
 uniform vec3 uL; uniform vec3 uLightCol; uniform float uAmb, uWrap, uExposure;
 uniform float uFreq, uLac, uGain, uWarp, uRidge; uniform int uOct;
@@ -351,7 +392,7 @@ uniform vec3 cB0, cB1, cB2, cB3, cGasEmit, cChromo; uniform float uBands, uBandW
 uniform float uBeltLat, uBeltWidth, uBeltStrength; uniform int uVortexN;
 uniform vec4 uVortexGeo[4], uVortexFx[4];
 uniform vec4 uProfile[10], uProfileCold[10]; uniform int uProfileN, uProfileAxis; uniform float uProfileSpan;
-uniform float uSea, uLapse, uFreeze, uIceLine, uBoil, uLiquid, uHasWater, uCo2Frost, uSeason, uSnowLand, uLavaK, uLavaGlow;
+uniform float uSea, uLapse, uFreeze, uIceLine, uBoil, uLiquid, uHasWater, uCo2Frost, uSeason, uIceCover, uLavaK, uLavaGlow;
 uniform vec3 cHigh, cLow, cBasin, cDeep, cShallow, cIce, cSnow, cCo2, cVeg, cDesert, cLava, cMare;
 uniform vec4 uBasin[8], uBasinInfo[8]; uniform int uBasinN; uniform float uBasinDepth;
 uniform float uVeg, uRelief, uCrater, uCraterFreq, uLineae, uShell, uInk, uSpec, uShine;
@@ -497,17 +538,28 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
   float angle = profileAngle(d, nW) + 14.0 * fbm(d * 2.5, uSeed ^ 0x7F4A7C15u, 4, 0.0);
   float T = profileAt(uProfile, angle) - uLapse * max(e - uSea, 0.0) * 200.0; s.T = T;
   float Tcold = profileAt(uProfileCold, angle);
-  // Seasonal frost only on the winter side; both hemispheres share it near equinox.
-  float winter = uProfileAxis == 0 ? smoothstep(0.25, 0.75, clamp(0.5 - sign(d.y) * uSeason, 0.0, 1.0)) : 1.0;
+  // Annual cold supports frost in either hemisphere; the seasonal contribution fades through the equator.
+  float winter = uProfileAxis == 0
+    ? smoothstep(0.25, 0.75, 0.5 - (2.0 * smoothstep(-0.25, 0.25, d.y) - 1.0) * uSeason)
+    : 1.0;
+  float frost = 0.0;
+  if (uCo2Frost > 0.0){
+    float perennial = 1.0 - smoothstep(uCo2Frost - 3.0, uCo2Frost + 3.0, T);
+    float seasonal = 1.0 - smoothstep(uCo2Frost - 3.0, uCo2Frost + 3.0, Tcold);
+    frost = max(perennial, winter * seasonal);
+  }
+  // A flat temperature profile can equal its ice line after export rounding. Honor global coverage.
+  float snow = uIceCover >= 1.0 ? 1.0
+    : (uIceLine > 0.0 ? 1.0 - smoothstep(uIceLine - 4.0, uIceLine + 4.0, T) : 0.0);
   float lava = smoothstep(uLavaK - 150.0, uLavaK + 100.0, T);
   float coast = abs(e - uSea) * 40.0;
   s.edge = coast;
   if (e < uSea){
     float depth = smoothstep(uSea - 0.15, uSea, e);
-    if (uIceLine > 0.0 && T < uIceLine) s.col = mix(cIce, cSnow, 0.5);
-    else if (uHasWater > 0.5 && uLiquid > 0.5 && T < uBoil){ s.col = mix(cDeep, cShallow, depth); s.ocean = 1.0; }
+    if (uHasWater > 0.5 && uLiquid > 0.5 && T < uBoil){ s.col = mix(cDeep, cShallow, depth); s.ocean = 1.0 - snow; }
     else s.col = cBasin * (0.85 + 0.3 * depth);
-    if (uCo2Frost > 0.0 && Tcold < uCo2Frost) s.col = mix(s.col, cCo2, 0.85 * winter);
+    s.col = mix(s.col, mix(cIce, cSnow, 0.5), snow);
+    s.col = mix(s.col, cCo2, 0.85 * frost);
     s.col = mix(s.col, cLava, lava); s.emit = lava; s.ocean *= 1.0 - lava;
     return s;
   }
@@ -524,8 +576,6 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
     float l = clamp(1.0 - abs(fbm(d * uFreq * 3.0, uSeed ^ 0x3C6EF372u, 4, 0.0)) * 14.0, 0.0, 1.0);
     land = mix(land, land * 0.5, uLineae * l);
   }
-  float snow = uSnowLand > 0.5 ? smoothstep(uIceLine + 4.0, uIceLine - 4.0, T) : 0.0;
-  float frost = uCo2Frost > 0.0 ? winter * smoothstep(uCo2Frost + 3.0, uCo2Frost - 3.0, Tcold) : 0.0;
   if (max(snow, frost) > 0.5) s.cls = 3;
   land = mix(land, cSnow, snow);
   land = mix(land, cCo2, frost);
@@ -533,7 +583,7 @@ Surf rockyBase(vec3 d, vec3 nW, float e){
   land = mix(land, cLava, lava * crack);
   s.emit = lava * crack;
   s.col = land;
-  if (uSnowLand > 0.5) s.edge = min(s.edge, abs(T - uIceLine) / 6.0);
+  if (uIceLine > 0.0 && uIceCover < 1.0) s.edge = min(s.edge, abs(T - uIceLine) / 6.0);
   return s;
 }
 // Basin floors hold what the model filled them with: seas (frozen where it's cold), ice, mare basalt, or
@@ -771,11 +821,62 @@ vec4 sprite(vec3 c, bool solid){
   return a > 0.0 ? vec4(c / a, a) : vec4(0.0);
 }
 
+// First-pass belt close-up: a diagonal stream, with nearer fragments overtaking fine dust.
+// Scatter sparsely on staggered rows with wide jitter. Check adjacent cells where a rock can overlap
+// their edge instead of clipping particles to cell interiors. Only the cell identity wraps.
+vec3 debrisField(vec2 frag, vec3 col){
+  vec2 p = (frag - 0.5 * uRes) / min(uRes.x, uRes.y);
+  p.y -= 0.23 * p.x;
+  float lane = exp(-36.0 * p.y * p.y);
+  float crowding = float(uDebrisLayers - 3) / 10.0;
+  float haze = mix(0.05, 0.14, crowding) * lane * (0.8 + 0.2 * cos(6.2831853 * (p.x - uDebrisTurn)));
+  col += cDebris * haze;
+  for (int i = 0; i < uDebrisLayers; i++){
+    float layer = float(i), depth = layer / float(uDebrisLayers - 1);
+    float cells = 38.0 / (1.0 + depth * 3.4);
+    // The same scatter kernel serves every plane. Longer tiles give foreground planes a higher
+    // scroll speed, and one tile per turn preserves the loop. Mirror alternate planes.
+    uint tile = uint(round(cells * mix(1.7, 5.1, depth)));
+    vec2 q = vec2(p.x, p.y / 0.8660254) * cells
+           - vec2(uDebrisTurn * float(tile), layer * 0.37);
+    q.x *= (i & 1) == 0 ? 1.0 : -1.0;
+    float aa = min(0.06, 0.45 * cells / min(uRes.x, uRes.y));
+    for (float y = floor(q.y - 0.30); y <= floor(q.y + 0.30); y++){
+      float x = q.x - 0.5 * mod(y, 2.0);
+      for (float colId = floor(x - 0.30); colId <= floor(x + 0.30); colId++){
+        // Float mod can miswrap exact negative multiples on the GPU. Keep the hash index integral
+        // and take remainders only of nonnegative values.
+        int column = int(colId);
+        uint wrapped = column < 0 ? tile - 1u - uint(-1 - column) % tile : uint(column) % tile;
+        uvec3 hash = pcg3d(uvec3(wrapped, uint(int(y) + 128), uSeed ^ uint(i + 71)));
+        vec3 r = vec3(hash & 0xFFFFu) / 65535.0;
+        vec3 style = vec3(hash >> 16u) / 65535.0;
+        vec2 center = 0.15 + 0.70 * r.xy;
+        float across = (y + center.y + layer * 0.37) * 0.8660254 / cells * mix(6.5, 4.5, depth);
+        if (r.z > mix(0.72, 0.38, crowding) * exp(-across * across)) continue;
+        vec2 d = (vec2(x - colId, q.y - y) - center) * vec2(1.0, 0.8660254);
+        d.x += (style.y - 0.5) * d.y;
+        float radius = mix(0.045, 0.21, style.x * sqrt(style.x)) * mix(0.75, 0.99, depth);
+        float shape = max(abs(d.x) * 0.8 + abs(d.y) * 0.48, abs(d.y + 0.24 * d.x));
+        float coverage = 1.0 - smoothstep(max(0.0, radius - aa), radius + aa, shape);
+        float facet = smoothstep(-aa, aa, d.y - d.x * 0.45) * 0.44
+                    + smoothstep(-aa, aa, d.x + d.y) * 0.16;
+        col = mix(col, cDebris * mix(0.55, 1.0, depth) * (0.15 + facet + 0.48 * style.z), coverage);
+      }
+    }
+  }
+  return col;
+}
+
 void main(){
   vec2 frag = gl_FragCoord.xy;
   vec2 xy = (frag - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y) * uScale);
   float r2 = dot(xy, xy);
   vec3 col = background(frag);
+  if (uKind == 3){
+    outColor = sprite(post(uScale > 0.01 ? debrisField(frag, col) : col), false);
+    return;
+  }
   if (uKind == 0){  // the photosphere is opaque; only the corona outside it adds to the background
     vec3 star = renderStar(xy, r2);
     outColor = sprite(post(r2 < 1.0 ? star : col + star), r2 < 1.0);
@@ -861,7 +962,7 @@ function whenProgramReady(onReady) {
   onReady();
 }
 
-const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN', 'uVortexN', 'uAlpha']);
+const INT_UNIFORMS = new Set(['uKind', 'uOct', 'uDebug', 'uBg', 'uColorMode', 'uDither', 'uPalN', 'uProfileN', 'uProfileAxis', 'uZero', 'uRingGapN', 'uBasinN', 'uVortexN', 'uAlpha', 'uDebrisLayers']);
 const locCache = {};
 const loc = n => (n in locCache ? locCache[n] : (locCache[n] = gl.getUniformLocation(prog, n)));
 function setUniform(name, v) {
@@ -884,7 +985,7 @@ const ZERO_BODY = {
   cB0: [0, 0, 0], cB1: [0, 0, 0], cB2: [0, 0, 0], cB3: [0, 0, 0], cGasEmit: [0, 0, 0], cChromo: [0, 0, 0], uBands: 1, uBandWarp: 0, uBandStretch: 1, uTurb: 0, uGasEmit: 0,
   uBeltLat: 0, uBeltWidth: 0.1, uBeltStrength: 0, uVortexGeo: new Float32Array(16), uVortexFx: new Float32Array(16), uVortexN: 0,
   uProfile: new Float32Array(40), uProfileCold: new Float32Array(40), uProfileN: 2, uProfileAxis: 0, uProfileSpan: 90,
-  uSea: 0, uLapse: 0, uFreeze: 273.15, uIceLine: 0, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSeason: 0, uSnowLand: 0, uLavaK: 1e9, uLavaGlow: 0,
+  uSea: 0, uLapse: 0, uFreeze: 273.15, uIceLine: 0, uBoil: 0, uLiquid: 0, uHasWater: 0, uCo2Frost: 0, uSeason: 0, uIceCover: 0, uLavaK: 1e9, uLavaGlow: 0,
   cHigh: [0, 0, 0], cLow: [0, 0, 0], cBasin: [0, 0, 0], cDeep: [0, 0, 0], cShallow: [0, 0, 0], cIce: [0, 0, 0], cSnow: [0, 0, 0], cCo2: [0, 0, 0], cVeg: [0, 0, 0], cDesert: [0, 0, 0], cLava: [0, 0, 0], cMare: [0, 0, 0],
   uBasin: new Float32Array(32), uBasinInfo: new Float32Array(32), uBasinN: 0, uBasinDepth: 0,
   uVeg: 0, uRelief: 0, uCrater: 0, uCraterFreq: 1, uLineae: 0, uSpec: 0, uShine: 8,
@@ -922,7 +1023,9 @@ function renderBody(body, w, h, opts) {
   } else if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
   gl.viewport(0, 0, w, h);
   const K = opts.K || knobs;
-  const { U, palette } = interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours);
+  const { U, palette } = body.belt
+    ? interpretDebris(body, opts.hours ?? 0)
+    : interpret(body, K, opts.hours, opts.cloudHours ?? opts.hours, opts.view);
   if (opts.skyOnly) U.uScale = 1e-6;  // the body shrinks to nothing: only its system's sky remains
   const global = {
     uRes: [w, h], uZero: 0,
@@ -983,6 +1086,15 @@ function blitRendered(ctx, w, h, dx, dy, dw = w, dh = h) {
 // ============================================================================
 const systems = [];
 const allBodies = [];
+// The biosphere layer is speculative (how often life arises is unmeasured), so it is off unless the viewer
+// turns it on. A planet the layer gives life carries `with_life`: itself as it would be, oxygenated.
+const BIOSPHERE_KEY = 'galactic.biosphere';
+let biosphereOn = (() => { try { return localStorage.getItem(BIOSPHERE_KEY) === 'on'; } catch { return false; } })();
+function planetEntry(sys, galaxy, p) {
+  const shown = biosphereOn && p.with_life
+    ? { ...p.with_life, moons: p.moons, rings: p.rings, history: p.history, with_life: p.with_life } : p;
+  return { ...shown, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg };
+}
 // Add one exported system (bodies.js entries, or one fetched from `python -m galactic.serve`).
 function addSystem(sys) {
   if (systems.some(s => s.name === sys.name)) return;
@@ -990,11 +1102,34 @@ function addSystem(sys) {
   const galaxy = sys.galaxy;  // night-sky setting, separate from each body's atmospheric sky
   allBodies.push({ ...sys.star, kind: 'star', system: sys.name, galaxy, view_seed: (sys.seed * 2654435761) >>> 0 });
   for (const p of sys.planets) {
-    allBodies.push({ ...p, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
+    allBodies.push(planetEntry(sys, galaxy, p));
     for (const m of p.moons) allBodies.push({ ...m, system: sys.name, galaxy, starObj: sys.star, helioLon: p.orbit.longitude_at_epoch_deg });
   }
 }
 ((window.GALAXY && window.GALAXY.systems) || []).forEach(addSystem);
+// Swap every planet the layer touches between its abiotic and living states, keeping given names.
+function setBiosphere(on) {
+  biosphereOn = on;
+  try { localStorage.setItem(BIOSPHERE_KEY, on ? 'on' : 'off'); } catch { /* private mode: this page only */ }
+  for (const sys of systems) for (const p of sys.planets) {
+    if (!p.with_life) continue;
+    const i = allBodies.findIndex(b => b.system === sys.name && b.kind === 'planet' && b.name === p.name);
+    if (i < 0) continue;
+    const { display_name, name_source } = allBodies[i];
+    allBodies[i] = { ...planetEntry(sys, sys.galaxy, p), display_name, name_source };
+  }
+}
+// The visible switch for the layer; `onChange` redraws whatever the page shows.
+function biosphereToggle(onChange) {
+  const label = document.createElement('label');
+  label.className = 'biosphere-toggle';
+  label.title = 'Show modeled biospheres and their atmospheres.';
+  const box = document.createElement('input');
+  box.type = 'checkbox'; box.id = 'biosphereToggle'; box.checked = biosphereOn;
+  box.onchange = () => { setBiosphere(box.checked); onChange(); };
+  label.append(box, ' Biosphere layer');
+  return label;
+}
 
 // ============================================================================
 // Names: given names (galactic.names) shown over the permanent generated names.

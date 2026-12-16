@@ -156,6 +156,10 @@ itself (above). Without it:
    (about 100 systems per second on a 4-core machine, resumable if interrupted), then compacts the file.
    Stop any `--no-refresh` server first: a server on older code marks the rebuilt systems stale
    again. `--all` regenerates current systems too.
+   The command reports scan counts, committed rebuild counts and ETA, and the vacuum phase.
+   Run `uv run python -m galactic.rebuild --status` from another terminal to read the latest
+   checkpoint without opening the atlas database. Use the same `--atlas` argument if you
+   selected a different file. Checkpoint age is not a liveness check.
 
 Changing the stellar density profile can change which procedural star codes exist, not just the
 worlds they generate. To try a new census without modifying an existing atlas, launch the server

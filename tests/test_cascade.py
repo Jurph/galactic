@@ -57,7 +57,7 @@ def test_mars_is_below_water_triple_point_with_seasonal_co2_caps(catalog):
     mars = find_body(catalog, "Mars")
     assert mars.climate.water_boiling_point_k is None
     assert 0.05 < mars.climate.co2_frost_fraction < 0.35
-    assert mars.surface.oxidizing and "hematite" in mars.surface.materials
+    assert mars.surface.oxidizing and "fe_oxidized" in mars.surface.materials
 
 
 def test_moon_locked_to_parent_rotates_once_per_orbit_around_the_parent(catalog):

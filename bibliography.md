@@ -11,7 +11,8 @@ otherwise title and venue.
 
 - **[1] Baraffe, I., Homeier, D., Allard, F. & Chabrier, G. (2015).** New evolutionary models for pre-main
   sequence and main sequence low-mass stars down to the hydrogen-burning limit. *A&A* 577, A42.
-  Used in: `procgen.py` (stellar mass ranges by class).
+  [DOI](https://doi.org/10.1051/0004-6361/201425481). Used in: `procgen.py` (stellar mass ranges by class),
+  `stellar_history.py` (solar-metallicity tracks, 0.07–1.4 M☉, as `stellar_tracks/bhac15.csv`).
 - **[2] Bland-Hawthorn, J. & Gerhard, O. (2016).** The Galaxy in Context: Structural, Kinematic, and
   Integrated Properties. *ARA&A* 54, 529. Used in: `galaxy.py` (disk scale length and height).
 - **[3] Adams, F. C. (2010).** The Birth Environment of the Solar System. *ARA&A* 48, 47. Used in:
@@ -97,7 +98,9 @@ otherwise title and venue.
   which Planets Have Atmospheres, and what this May Mean for Proxima Centauri b. *ApJ* 843, 122. Used in:
   `atmospheres.py`, `procgen.py`.
 - **[38] Luger, R. & Barnes, R. (2015).** Extreme Water Loss and Abiotic O2 Buildup on Planets Throughout the
-  Habitable Zones of M Dwarfs. *Astrobiology* 15, 119. Used in: `atmospheres.py` (abiotic O2), `procgen.py`.
+  Habitable Zones of M Dwarfs. *Astrobiology* 15, 119. [DOI](https://doi.org/10.1089/ast.2014.1231).
+  Used in: `stellar_history.py` (XUV saturation fraction and decay, eq. 1 and §3), `volatiles.py`
+  (energy-limited and diffusion-limited hydrogen escape with oxygen drag, eqs. 5, 10–13, A6–A9), `procgen.py`.
 - **[39] Lyons, T. W., Reinhard, C. T. & Planavsky, N. J. (2014).** The rise of oxygen in Earth's early ocean
   and atmosphere. *Nature* 506, 307. Used in: `atmospheres.py` (oxygenation delay).
 - **[40] Sudarsky, D., Burrows, A. & Pinto, P. (2000).** Albedo and Reflection Spectra of Extrasolar Giant
@@ -435,3 +438,159 @@ otherwise title and venue.
 - **[152] Jones, J., White, R. J., Boyajian, T., et al. (2015).** The Ages of A-Stars. I. Interferometric
   Observations and Age Estimates for Stars in the Ursa Major Moving Group. *ApJ* 813, 58.
   [DOI](https://doi.org/10.1088/0004-637X/813/1/58). Used in: `data/real-star-ages.csv` (Mizar).
+
+## Temperate planet occurrence
+
+- **[153] Bryson, S., Kunimoto, M., Kopparapu, R. K., et al. (2021).** The Occurrence of Rocky
+  Habitable-zone Planets around Solar-like Stars from Kepler Data. *AJ* 161, 36.
+  [DOI](https://doi.org/10.3847/1538-3881/abc418). Used in: `population.py` (conservative-HZ small-planet
+  rate, Model 1 with the lower occurrence estimate).
+- **[154] Kopparapu, R. K., Ramirez, R. M., SchottelKotte, J., et al. (2014).** Habitable Zones around
+  Main-sequence Stars: Dependence on Planetary Mass. *ApJL* 787, L29.
+  [DOI](https://doi.org/10.1088/2041-8205/787/2/L29). Used in: `population.py` (Earth-mass runaway and
+  maximum greenhouse flux limits, Table 1).
+
+## Volatile history and climate
+
+- **[155] Haqq-Misra, J. & Hayworth, B. P. C. (2022).** An Energy Balance Model for Rapidly and
+  Synchronously Rotating Terrestrial Planets. *PSJ* 3, 32. [DOI](https://doi.org/10.3847/PSJ/ac49eb).
+  Software: HEXTOR 4.3.0, [DOI](https://doi.org/10.5281/zenodo.20074008), MIT licence, commit
+  45da4556. Used in: `radiation.py` (OLR and albedo lookup tables), `reflectance.py` (ocean Fresnel
+  table), `energy_balance.py` (ice ramp, belt albedo rule, star-locked diffusion coefficient).
+- **[156] Haqq-Misra, J., Kopparapu, R. K., Batalha, N. E., Harman, C. E. & Kasting, J. F. (2016).**
+  Limit Cycles Can Reduce the Width of the Habitable Zone. *ApJ* 827, 120.
+  [DOI](https://doi.org/10.3847/0004-637X/827/2/120). Used in: `volatiles.py` (weathering law eq. 3,
+  Earth outgassing 7.5 Tmol yr⁻¹, limit cycles).
+- **[157] Marty, B. (2012).** The origins and concentrations of water, carbon, nitrogen and noble gases on
+  Earth. *EPSL* 313–314, 56–66. [DOI](https://doi.org/10.1016/j.epsl.2011.10.040). Used in:
+  `volatiles.py` (surface and bulk-mantle carbon and nitrogen, Table 1).
+- **[158] Lodders, K. (2003).** Solar System Abundances and Condensation Temperatures of the Elements.
+  *ApJ* 591, 1220–1247. [DOI](https://doi.org/10.1086/375492). Used in: `volatiles.py` (CI chondrite H,
+  C, N, Table 3).
+- **[159] Shields, A. L., Meadows, V. S., Bitz, C. M., et al. (2013).** The Effect of Host Star Spectral
+  Energy Distribution and Ice-Albedo Feedback on the Climate of Extrasolar Planets. *Astrobiology* 13,
+  715–739. [DOI](https://doi.org/10.1089/ast.2012.0961). Used in: `reflectance.py` (snow and blue-ice
+  broadband albedo by host spectrum, Table 2).
+- **[160] Wyatt, M. C., Kral, Q. & Sinclair, C. A. (2020).** Susceptibility of planetary atmospheres to
+  mass loss and growth by planetesimal impacts: the impact shoreline. *MNRAS* 491, 782.
+  [DOI](https://doi.org/10.1093/mnras/stz3052). Used in: `volatiles.py` (Shuvalov 2009 erosion and
+  retention fits, eqs. 5–8; cometary volatile fraction).
+- **[161] Schlichting, H. E., Sari, R. & Yalinewich, A. (2015).** Atmospheric mass loss during planet
+  formation: The importance of planetesimal impacts. *Icarus* 247, 81–94.
+  [DOI](https://doi.org/10.1016/j.icarus.2014.09.053). Used in: `volatiles.py` (giant-impact global loss).
+- **[162] Williams, D. M. & Kasting, J. F. (1997).** Habitable Planets with High Obliquities. *Icarus*
+  129, 254–267. [DOI](https://doi.org/10.1006/icar.1997.5759). Used in: `energy_balance.py` (diffusion
+  coefficient and its scaling, cloud albedo), `reflectance.py` (ground albedo).
+- **[163] Menou, K. (2013).** Water-trapped Worlds. *ApJ* 774, 51.
+  [DOI](https://doi.org/10.1088/0004-637X/774/1/51). Used in: `volatiles.py` (night-side ice-sheet
+  thickness under geothermal heat, eq. 5).
+- **[164] Sleep, N. H. & Zahnle, K. (2001).** Carbon dioxide cycling and implications for climate on
+  ancient Earth. *JGR Planets* 106, 1373–1399. [DOI](https://doi.org/10.1029/2000JE001247). Used in:
+  `volatiles.py` (early CO₂ buried as seafloor carbonate).
+- **[165] North, G. R. (1975).** Theory of Energy-Balance Climate Models. *J. Atmos. Sci.* 32, 2033–2043.
+  [DOI](https://doi.org/10.1175/1520-0469(1975)032<2033:TOEBCM>2.0.CO;2). Used in: `energy_balance.py`
+  (diffusive latitudinal energy balance).
+- **[166] Robinson, T. D. & Catling, D. C. (2012).** An Analytic Radiative-Convective Model for Planetary
+  Atmospheres. *ApJ* 757, 104. [DOI](https://doi.org/10.1088/0004-637X/757/1/104). Used in: `radiation.py`
+  (air deeper than the tables on an adiabat: eqs. 6, 9–11, 27–28; α = 0.8 from the Venus fit, §4.1).
+- **[167] Sneep, M. & Ubachs, W. (2005).** Direct measurement of the Rayleigh scattering cross section in
+  various gases. *JQSRT* 92, 293–310. [DOI](https://doi.org/10.1016/j.jqsrt.2004.07.025). Used in:
+  `radiation.py` (N₂, CO₂ cross sections at 532.2 nm, Table 2; O₂, §6).
+- **[168] Meador, W. E. & Weaver, W. R. (1980).** Two-Stream Approximations to Radiative Transfer in
+  Planetary Atmospheres: A Unified Description of Existing Methods and a New Improvement. *J. Atmos. Sci.*
+  37, 630–643. [DOI](https://doi.org/10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2). Used in:
+  `radiation.py` (Eddington reflectance of a conservatively scattering layer).
+
+## Surfaces
+
+- **[169] Hu, R., Ehlmann, B. L. & Seager, S. (2012).** Theoretical Spectra of Terrestrial Exoplanet
+  Surfaces. *ApJ* 752, 7. [DOI](https://doi.org/10.1088/0004-637X/752/1/7). Used in: `reflectance.py` (the
+  eight surface types and their mineral mixing ratios, Table 2; intimate mixing by single-scattering albedo,
+  §III), `surface.py` (what forms each crust, §V.4).
+- **[170] Kokaly, R. F., Clark, R. N., Swayze, G. A., et al. (2017).** USGS Spectral Library Version 7 Data.
+  U.S. Geological Survey data release. [DOI](https://doi.org/10.5066/F7RR1WDJ); Data Series 1035,
+  [DOI](https://doi.org/10.3133/ds1035). Used in: `spectra/usgs-splib07a.csv`, `tools/convert_usgs_spectra.py`
+  (mineral and rock reflectance spectra).
+- **[171] Hapke, B. (1981).** Bidirectional reflectance spectroscopy: 1. Theory. *JGR* 86, 3039–3054.
+  [DOI](https://doi.org/10.1029/JB086iB04p03039). Used in: `reflectance.py` (diffusive reflectance and
+  single-scattering albedo of isotropic scatterers).
+- **[172] Mustard, J. F. & Pieters, C. M. (1989).** Photometric phase functions of common geologic minerals
+  and applications to quantitative analysis of mineral mixture reflectance spectra. *JGR* 94, 13619–13634.
+  [DOI](https://doi.org/10.1029/JB094iB10p13619). Used in: `reflectance.py` (mixing by single-scattering
+  albedo, via Hu et al. 2012).
+- **[173] Wyman, C., Sloan, P.-P. & Shirley, P. (2013).** Simple Analytic Approximations to the CIE XYZ Color
+  Matching Functions. *Journal of Computer Graphics Techniques* 2(2), 1–11.
+  [URL](https://jcgt.org/published/0002/02/01/). Used in: `reflectance.py` (CIE 1931 2° observer, multi-lobe
+  fit, eq. 4 and Table 1).
+- **[174] IEC 61966-2-1:1999.** Multimedia systems and equipment — Colour measurement and management —
+  Part 2-1: Default RGB colour space — sRGB. Used in: `reflectance.py` (XYZ to sRGB matrix and transfer
+  function).
+- **[175] Wilde, S. A., Valley, J. W., Peck, W. H. & Graham, C. M. (2001).** Evidence from detrital zircons
+  for the existence of continental crust and oceans on the Earth 4.4 Gyr ago. *Nature* 409, 175–178.
+  [DOI](https://doi.org/10.1038/35051550). Used in: `volatiles.py` (Earth's 4.4 Gyr of liquid water, which
+  builds its land for the cloud fit).
+- **[176] Mansfield, M., Kite, E. S., Hu, R., et al. (2019).** Identifying Atmospheres on Rocky Exoplanets
+  through Inferred High Albedo. *ApJ* 886, 141. [DOI](https://doi.org/10.3847/1538-4357/ab4c90). Used in:
+  `surface.py` (basaltic crust from ~10% melt, ultramafic from >30%, §4.1.2).
+- **[177] Gellert, R., Rieder, R., Brückner, J., et al. (2006).** Alpha Particle X-Ray Spectrometer (APXS):
+  Results from Gusev crater and calibration report. *JGR Planets* 111, E02S05.
+  [DOI](https://doi.org/10.1029/2005JE002555). Used in: `surface.py` (Gusev soil SO₃ 6.61 ± 0.08 wt%,
+  Table 2: surface sulfur per unit bulk sulfur).
+- **[178] Nittler, L. R., Starr, R. D., Weider, S. Z., et al. (2011).** The Major-Element Composition of
+  Mercury's Surface from MESSENGER X-ray Spectrometry. *Science* 333, 1847–1850.
+  [DOI](https://doi.org/10.1126/science.1211567). Used in: `surface.py` (Mercury surface sulfur 1.5–4 wt%,
+  the check on the sulfur scale).
+- **[179] Bond, J. C., O'Brien, D. P. & Lauretta, D. S. (2010).** The Compositional Diversity of
+  Extrasolar Terrestrial Planets. I. In Situ Simulations. *ApJ* 715, 1050–1070.
+  [DOI](https://doi.org/10.1088/0004-637X/715/2/1050). Used in: `surface.py` (graphite-rich surfaces on
+  carbon-rich planets, §4).
+- **[180] Peplowski, P. N., Klima, R. L., Lawrence, D. J., et al. (2016).** Remote sensing evidence for an
+  ancient carbon-bearing crust on Mercury. *Nature Geoscience* 9, 273–276.
+  [DOI](https://doi.org/10.1038/ngeo2669). Used in: `surface.py` (1–3 wt% more carbon in Mercury's
+  low-reflectance material, as graphite).
+- **[181] Lopes, R. M. C., et al. (2020).** A global geomorphologic map of
+  Saturn's moon Titan. *Nature Astronomy* 4, 228–233. [DOI](https://doi.org/10.1038/s41550-019-0917-6).
+  Used in: `surface.py` (organic plains 65% and dunes 17% of Titan: the tholin scale).
+- **[182] King, O., Fletcher, L. N. & Ligier, N. (2022).** Compositional Mapping of Europa Using MCMC
+  Modeling of Near-IR VLT/SPHERE and Galileo/NIMS Observations. *Planetary Science Journal*.
+  [DOI](https://doi.org/10.3847/PSJ/ac596d). Used in: `surface.py` (hydrated salts up to 10% of Europa's
+  surface: the water-ice scale).
+- **[183] Weider, S. Z., et al. (2014).** Variations in the abundance of iron
+  on Mercury's surface from MESSENGER X-Ray Spectrometer observations. *Icarus*.
+  [DOI](https://doi.org/10.1016/j.icarus.2014.03.002). Used in: `surface.py` (1–2 wt% surface iron despite
+  the largest core: bulk iron does not reach the surface).
+- **[184] Douté, S., et al. (2001).** Mapping SO2 frost on Io by the modeling
+  of NIMS hyperspectral images. *Planetary and Space Science* 49, 1135–1154.
+  [DOI](https://doi.org/10.1016/S0032-0633(00)00133-4). Used in: `surface.py` (sulfur and SO₂ frost on Io's
+  surface).
+
+## Stellar remnants
+
+- **[185] Mustill & Villaver (2012).** Foretellings of Ragnarök. *ApJ* 761, 121.
+  [DOI](https://doi.org/10.1088/0004-637X/761/2/121). §VI and eq. 9: engulfment and expansion.
+- **[186] Heger et al. (2003).** How Massive Single Stars End Their Life. *ApJ* 591, 288.
+  [DOI](https://doi.org/10.1086/375341). Fig. 1 and §§II.1, III and IV.1: remnant regimes.
+- **[187] Bédard et al. (2020).** On the Spectral Evolution of Hot White Dwarf Stars. I. *ApJ* 901, 93.
+  [DOI](https://doi.org/10.3847/1538-4357/abafbe).
+  [Montréal evolutionary sequences](https://www.astro.umontreal.ca/~bergeron/CoolingModels/).
+- **[188] Kerr et al. (2015).** Limits on Planet Formation around Young Pulsars and Implications
+  for Supernova Fallback Disks. *ApJL* 809, L11. [DOI](https://doi.org/10.1088/2041-8205/809/1/L11). §3.
+- **[189] Koester, Gänsicke & Farihi (2014).** The frequency of planetary debris around young
+  white dwarfs. *A&A* 566, A34. [DOI](https://doi.org/10.1051/0004-6361/201423691). Abstract, Conclusions.
+- **[190] Blackman et al. (2021).** A Jovian analogue orbiting a white dwarf star. *Nature* 598, 272–275.
+  [DOI](https://doi.org/10.1038/s41586-021-03869-6).
+- **[191] Vanderburg et al. (2020).** A giant planet candidate transiting a white dwarf. *Nature* 585, 363–367.
+  [DOI](https://doi.org/10.1038/s41586-020-2713-y).
+- **[192] Özel & Freire (2016).** Masses, Radii, and the Equation of State of Neutron Stars.
+  *ARA&A* 54, 401–440. [DOI](https://doi.org/10.1146/annurev-astro-081915-023322).
+- **[193] Özel et al. (2010).** The Black Hole Mass Distribution in the Galaxy. *ApJ* 725, 1918.
+  [DOI](https://doi.org/10.1088/0004-637X/725/2/1918). §IV: 7.8 M☉ fit to transient low-mass X-ray binaries.
+
+## Planet occurrence outside the transit grids
+
+- **[194] Nielsen et al. (2019).** The Gemini Planet Imager Exoplanet Survey: Giant Planet and Brown
+  Dwarf Demographics from 10 to 100 au. *AJ* 158, 13. [DOI](https://doi.org/10.3847/1538-3881/ab16e9).
+  §V.4, Table 3 and Fig. 9: companion mass, semimajor axis, host mass, and occurrence normalization.
+- **[195] Giacalone & Dressing (2025).** Small and Close-in Planets are Uncommon Around A-type Stars.
+  *AJ* 169, 45. [DOI](https://doi.org/10.3847/1538-3881/ad9587). Abstract and §2: TESS upper
+  limits over the sub-10-day domain and survey host selection.

@@ -77,6 +77,7 @@ class Atmosphere:
     mean_molecular_mass_amu: float
     scale_height_km: float
     height_km: float
+    gases: tuple[tuple[str, float], ...] = ()  # partial pressures in bar, when a volatile history set them
 
     @property
     def present(self) -> bool:
@@ -102,6 +103,8 @@ class Climate:
     ice_cover_fraction: float  # water ice/snow (caps, sea ice), fraction of total area
     co2_frost_fraction: float
     melt_fraction: float  # surface above rock solidus (lava)
+    radiation_basis: str = "grey"  # grey optical depth, or the HEXTOR radiative-transfer table it came from
+    solver_converged: bool | None = None  # numerical solver status; None for analytic climates
 
 
 BasinFill = Literal["none", "water", "ice", "magma", "lava"]  # magma = solidified mare plains; lava = molten now
@@ -125,7 +128,9 @@ class Surface:
     """Solid-surface character. None for gas and ice giants."""
 
     basin_fraction: float  # lowland area; oceans fill it when water is liquid
-    materials: dict[str, float]  # area fractions: silicate, hematite, metal, water_ice, sulfur, carbon, tholins
+    materials: dict[str, float]  # area fractions: rock types (reflectance.SURFACES), veneers, tholins
+    admixture: dict[str, float]  # mass fractions of minerals mixed through the rock (sulfate or sulfide, carbon)
+    colours: dict[str, tuple[float, float, float]]  # sRGB of each material with a measured spectrum
     oxidizing: bool
     tidal_heating_io: float  # tidal heating relative to Io (moons only; 0 otherwise)
     resurfacing: float  # 0..1 volcanic/hydrologic/tidal renewal
@@ -202,11 +207,18 @@ EventKind = Literal[
     "disruptive_capture",  # amber: a capture large enough to wreck the native moons (Triton)
     "partial_capture",  # green→amber: vagrant tidally shredded, debris captured (Mars, Kegerreis 2025)
     "near_encounter",  # green: gravitational shove, may strip distant moons
+    "planetary_scatter", "planetary_ejection", "planetary_merger",
     "moon_loss",  # internal: native moons migrate into the planet, one survives (Saturn)
     "destabilization",  # internal: a moon is destabilized and torn apart (Chrysalis)
 ]
 VagrantSource = Literal["native", "reservoir", "comet", "interstellar", "internal"]
 MoonOrigin = Literal["native", "impact_debris", "captured", "disruption_debris", "reaccreted", "ring_spawned", "unknown"]
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureOrbit:
+    semi_major_axis_km: float
+    eccentricity: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,6 +229,62 @@ class Event:
     mass_kg: float  # vagrant (or lost moon) mass; 0 when not meaningful
     variety: str  # the vagrant's composition class (moon variety code), "" when not meaningful
     note: str
+    capture_orbit: CaptureOrbit | None = None
+    primordial_exchange: bool = False
+    disk_mass_kg: float = 0.0  # merger material available for satellites, excluded from the remnant
+    ejecta_mass_kg: float = 0.0  # solid star-bound merger debris, also excluded from the remnant
+
+
+@dataclass(frozen=True, slots=True)
+class Reservoirs:
+    """One volatile species, kg: interior (mantle), atmosphere (water: steam during a runaway greenhouse),
+    surface (water: oceans and the ice on them), cold trap (CO2 polar ice; water ice sheets on a locked
+    planet's night side), crust (carbonate for CO2, oxidised rock for O2) and space (escaped).
+
+    Mass moves between them. The tallies record what enters or leaves otherwise: ``delivered`` by
+    impacts, ``produced`` and ``consumed`` by chemistry (water photolysed during a runaway greenhouse;
+    O2 from that photolysis or from photosynthesis). For each species
+    bound + space + consumed = initial + delivered + produced."""
+
+    interior: float = 0.0
+    atmosphere: float = 0.0
+    surface: float = 0.0
+    cold_trap: float = 0.0
+    crust: float = 0.0
+    space: float = 0.0
+    delivered: float = 0.0
+    produced: float = 0.0
+    consumed: float = 0.0
+
+    @property
+    def bound(self) -> float:
+        return self.interior + self.atmosphere + self.surface + self.cold_trap + self.crust
+
+
+@dataclass(frozen=True, slots=True)
+class VolatileEvent:
+    time_myr: float  # after the system formed
+    kind: str  # impact_erosion, giant_impact, froze, thawed, runaway, desiccated, escape, limit_cycle,
+    #            water_trapped, oxygenated
+    note: str
+
+
+@dataclass(frozen=True, slots=True)
+class Volatiles:
+    """A rocky planet's present volatile ledger and the events that shaped it (volatiles.py)."""
+
+    co2: Reservoirs
+    n2: Reservoirs
+    o2: Reservoirs
+    h2o: Reservoirs
+    events: tuple[VolatileEvent, ...] = ()
+    retains_atmosphere: bool = True
+    liquid_since_myr: float | None = None  # surface liquid water continuously since then (after formation)
+    liquid_water_gyr: float = 0.0  # total time surface water has been liquid; it reworks the crust
+    climate_basis: str = "grey"
+
+    def species(self, name: str) -> Reservoirs:
+        return {"CO2": self.co2, "N2": self.n2, "O2": self.o2, "H2O": self.h2o}[name]
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,6 +352,10 @@ class Body:
     origin: MoonOrigin | None = None  # moons only
     estimated: tuple[str, ...] = ()  # catalog bodies: fields filled from procgen tables
     view_seed: int = 0  # hash of the physical parameters; same physics → same view
+    volatiles: Volatiles | None = None  # rocky planets with a volatile history (volatiles.py)
+    # The speculative biosphere layer: this planet as it would be had oxygenic life arisen (no moons, rings or
+    # history of its own). Present only when the layer's draw gives it life; viewers show it on request.
+    with_life: Body | None = None
 
 
 @dataclass(frozen=True, slots=True)
