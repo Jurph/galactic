@@ -10,7 +10,7 @@ import math
 import xml.etree.ElementTree as ET
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Collection
 
 from .belts import SOL_BELTS, BeltSupply
 from .generate import (
@@ -161,11 +161,15 @@ def _star(node: ET.Element) -> Star:
     )
 
 
-def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED) -> tuple[StarSystem, ...]:
+def load_catalog(path: Path = DEFAULT_CATALOG, seed: int = CATALOG_SEED, *,
+                names: Collection[str] | None = None) -> tuple[StarSystem, ...]:
+    """Load catalog systems, optionally limiting generation to the named systems."""
     root = ET.parse(path).getroot()
     systems = []
     for system in root.iter("system"):
         system_name = system.findtext("name") or "?"
+        if names is not None and system_name not in names:
+            continue
         age = _float(system, "system_age_years") or 4.6e9
         coordinates = [_float(system, f"galactic_{axis}_ly") for axis in "xyz"]
         galaxy = setting_from_catalog(*coordinates) if None not in coordinates else None
