@@ -198,6 +198,7 @@ def test_cold_giants_can_exist_without_an_inner_system(seed, inner, cold_type):
     (0.4, 1.0, 0.20, 0.95, 0.16),
     (1.0, 0.5, 0.33, 1.14, 0.38),
 ])
+@pytest.mark.slow
 def test_temperate_population_rate_and_orbit_clearance(mass_solar, min_radius, lower_flux, upper_flux, rate):
     star = main_sequence_star("Survey", mass_solar)
     survey = temperate_survey(star.temperature_k)
