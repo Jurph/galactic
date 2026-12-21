@@ -197,6 +197,7 @@ def test_impact_water_cannot_photolyse_before_it_arrives():
     assert water_history(4.0).consumed > 0  # one Myr of exposure instead of none
 
 
+@pytest.mark.slow
 def test_the_same_impact_late_leaves_less_air_than_early():
     """An early loss has billions of years of outgassing to make up; a late one does not."""
     def nitrogen(time_myr: float) -> float:
@@ -255,6 +256,7 @@ def test_a_locked_planet_freezes_its_water_onto_the_night_side():
     assert run(False).h2o.cold_trap == 0
 
 
+@pytest.mark.slow
 def test_oxygenation_requires_continuous_liquid_water_not_total_wet_time():
     def history(delay: float):
         return volatiles.evolve(SeededRandom(1, "test"), EARTH, retains_atmosphere=True, ledger=earth_ledger(),

@@ -129,6 +129,7 @@ def test_thermal_tide_does_not_override_parent_driven_spin():
     assert budget.evolve(Spin(24, 0, 0, "none"), 1e12).tidal_lock == "parent"
 
 
+@pytest.mark.slow
 def test_planet_cascade_respects_age_orbit_and_observed_rotation(sol, monkeypatch):
     initial = Spin(24, 0, 0, "none")
     monkeypatch.setattr(generate, "generate_spin", lambda *a, **kw: initial)

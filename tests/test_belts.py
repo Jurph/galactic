@@ -77,6 +77,7 @@ def test_massive_belt_remains_a_reservoir_not_a_moon_capture_target(monkeypatch)
     assert outer.history == () and outer.moons == ()
 
 
+@pytest.mark.slow
 def test_every_system_has_one_outer_belt_and_belts_take_no_planet_letters():
     star = main_sequence_star("Sol", 1.0)
     setting = setting_at(MILKY_WAY.sun_radius_kpc, 0, MILKY_WAY.sun_height_pc)

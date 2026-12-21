@@ -233,6 +233,7 @@ def test_catalog_records_published_moon_origins_and_rings(sol):
 
 
 @pytest.mark.parametrize("spectral_class", ["B", "G", "M"])
+@pytest.mark.slow
 def test_one_reservoir_keeps_encounters_sane_around_any_star(spectral_class):
     # Luminous stars' planets sit far out with huge Hill spheres, M dwarfs' close in with dense disks; the
     # reservoir follows disk surface density and ends at the disk edge, so encounters stay tens at most
