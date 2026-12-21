@@ -1,6 +1,7 @@
 # galactic
 
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/Jurph/galactic/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/Jurph/galactic/tree/main)
+[![codecov](https://codecov.io/gh/Jurph/galactic/graph/badge.svg)](https://codecov.io/gh/Jurph/galactic)
 
 Procedural star systems where physics comes first. A star's mass, age and metallicity, and a planet's
 distance from it, set everything else: what the planet is made of, whether it keeps an atmosphere,
