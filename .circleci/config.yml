@@ -14,12 +14,12 @@ jobs:
           command: uv sync --group dev
       - run:
           name: Run tests with coverage
-          command: uv run pytest -m "not slow" --timeout=300 --cov=galactic --cov-report=xml:coverage.xml --cov-report=term
+          command: uv run pytest -m "not slow" --timeout=300 --cov=galactic --cov-report=xml:coverage.xml --cov-report=term --junitxml=test-results/junit.xml
       - run:
           name: Upload coverage to Codecov
-          command: codecovcli upload-process --token "$CODECOV_TOKEN" --sha "$CIRCLE_SHA1" --slug Jurph/galactic --git-service github --file coverage.xml --fail-on-error
+          command: uv run codecovcli upload-process --token "$CODECOV_TOKEN" --sha "$CIRCLE_SHA1" --slug Jurph/galactic --git-service github --file coverage.xml --fail-on-error
       - store_test_results:
-          path: coverage.xml
+          path: test-results
       - store_artifacts:
           path: coverage.xml
 
