@@ -14,11 +14,6 @@ G = 6.674e-11
 MOON = Target(7.342e22, 1737.4, 3344.0, 29.78, 1.0, 4.5e9, 1.0, parent_escape_km_s=1.44)
 
 
-@pytest.fixture(scope="module")
-def sol():
-    return next(s for s in load_catalog() if s.name == "Sol System")
-
-
 def _largest_surviving(target: Target, seed: int) -> float:
     impacts = sample_impacts(SeededRandom(seed, "test"), target)
     resets = [i.time_myr for i in impacts if is_global_reset(i, target)]

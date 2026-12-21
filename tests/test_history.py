@@ -23,11 +23,6 @@ SATURN = dict(planet_type="GG", mass_kg=5.683e26, radius_km=60_268.0, density_kg
               hill_radius_km=6.5e7, age_years=4.6e9, equilibrium_temperature_k=81.0)
 
 
-@pytest.fixture(scope="module")
-def sol():
-    return next(s for s in load_catalog() if s.name == "Sol System")
-
-
 def test_binary_capture_needs_a_safe_pass_and_an_energy_exchange():
     mu, approach, inner, outer = 1.267e8, 200_000, 150_000, 25_000_000
     braking = (0.0, -0.6, 0.0)

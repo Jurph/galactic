@@ -13,11 +13,6 @@ from galactic.generate import generate_system
 from galactic.orbits import AU_KM, star_angular_diameter_deg, terminator_width_deg
 
 
-@pytest.fixture(scope="module")
-def catalog():
-    return load_catalog()
-
-
 def test_sol_has_measured_orbits_and_its_dwarf_planets(catalog):
     sol = next(s for s in catalog if s.name == "Sol System")
     names = [p.name for p in sol.planets if p.belt is None]

@@ -13,11 +13,6 @@ from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
 
-@pytest.fixture(scope="module")
-def sol():
-    return next(s for s in load_catalog() if s.name == "Sol System")
-
-
 def test_budget_scales_with_distance_mass_and_radius():
     orbit = Orbit(AU_KM, 365.25, 0, 0, 0, 0, 0)
 

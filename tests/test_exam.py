@@ -11,11 +11,6 @@ from galactic.exam import exam_moon, exam_planet, resembles, run
 DRAWS = 60
 
 
-@pytest.fixture(scope="module")
-def sol():
-    return next(s for s in load_catalog() if s.name == "Sol System")
-
-
 @pytest.mark.parametrize("name", ["Venus", "Mars", "Jupiter", "Uranus"])
 def test_planet_made_from_star_distance_and_type_brackets_core_properties(sol, name):
     real = find_body((sol,), name)
