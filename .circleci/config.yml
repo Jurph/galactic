@@ -17,7 +17,7 @@ jobs:
           command: uv run pytest --cov=galactic --cov-report=xml:coverage.xml --cov-report=term
       - run:
           name: Upload coverage to Codecov
-          command: codecovcli upload-process --token "$CODECOV_TOKEN" --slug Jurph/galactic --git-service github --file coverage.xml
+          command: codecovcli upload-process --token "$CODECOV_TOKEN" --slug Jurph/galactic --git-service github --file coverage.xml || true
       - store_test_results:
           path: coverage.xml
       - store_artifacts:
