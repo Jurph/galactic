@@ -18,7 +18,7 @@ jobs:
           command: uv run pytest -m "not slow" -n 4 --timeout=300 --cov=galactic --cov-report=xml:coverage.xml --cov-report=term
       - run:
           name: Upload coverage to Codecov
-          command: codecovcli upload-process --token "$CODECOV_TOKEN" --slug Jurph/galactic --git-service github --file coverage.xml || true
+          command: codecovcli upload-process --token "$CODECOV_TOKEN" --sha "$CIRCLE_SHA1" --slug Jurph/galactic --git-service github --file coverage.xml --fail-on-error
       - store_test_results:
           path: coverage.xml
       - store_artifacts:
