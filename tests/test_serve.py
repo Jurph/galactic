@@ -402,6 +402,7 @@ def test_given_names_reach_every_listing(isolated_atlas):
         _close(server)
 
 
+@pytest.mark.slow
 def test_real_star_aliases_use_the_permanent_code_for_names(isolated_atlas):
     server = GalaxyServer(1, no_refresh=True)
     try:
