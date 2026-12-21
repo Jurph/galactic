@@ -2,7 +2,6 @@ version: 2.1
 
 jobs:
   test:
-    resource_class: large
     docker:
       - image: cimg/python:3.12
     steps:
@@ -15,7 +14,7 @@ jobs:
           command: uv sync --group dev
       - run:
           name: Run tests with coverage
-          command: uv run pytest -m "not slow" -n 4 --timeout=300 --cov=galactic --cov-report=xml:coverage.xml --cov-report=term
+          command: uv run pytest -m "not slow" --timeout=300 --cov=galactic --cov-report=xml:coverage.xml --cov-report=term
       - run:
           name: Upload coverage to Codecov
           command: codecovcli upload-process --token "$CODECOV_TOKEN" --sha "$CIRCLE_SHA1" --slug Jurph/galactic --git-service github --file coverage.xml --fail-on-error
