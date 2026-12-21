@@ -1,32 +1,22 @@
 # galactic
 
-Procedural star systems where physics comes first. A star's mass, age and metallicity, and a planet's
-distance from it, set everything else: what the planet is made of, whether it keeps an atmosphere,
-where its oceans and ice caps lie, what hit it over billions of years, which moons it captured, and
+Procedural star systems based on astronomical state-of-the-art circa 2026. We start with star type, age, and metallicity and spawn an appropriate mix of planets. 
+From there we're off to the races: what type of planet we have, what it's made of, whether it keeps an atmosphere,
+where its oceans and ice caps lie, what hit it over billions of years as the system crystallized and settled in, which moons it captured, and
 how its rings darken with age. A browser front end draws the results in the style of 1990s
 pre-rendered space games: dithered, palette-limited, ray-traced per pixel.
 
-The galaxy is the Milky Way at full size: 10,848 catalog stars—including the complete 25 pc census and
-4,848 exoplanet hosts—at measured positions, with the rest generated on demand. About 10¹¹ stars remain
-addressable, and the same star always has the same planets. Systems you open are cached locally.
-Some generated stars have no modeled planets. For Kepler-like hosts, generation draws whether they
-have an inner system and how many planets it contains, then uses host-specific grids for sizes.
-F/G/K inner systems with multiple planets use a Kepler-calibrated first-period distribution.
-Stellar tidal locking accounts for host mass.
-Cold planets are drawn separately from radial-velocity rates: HARPS for M-dwarf hosts and the California
-Legacy Survey for F/G/K giants. Neither survey measures all planets at all separations.
-Generated eccentricities depend on size for Kepler-like planets inside the calibrated domain; cold
-RV planets use a broader fit. Neither draw enforces long-term stability between planets.
+The galaxy is the Milky Way at full size: 10,848 catalog stars—including the complete 25 parsec census and
+4,848 exoplanet hosts. We place the initial catalog stars at their measured positions, and generate other stars & worlds on demand. About 10¹¹ stars remain
+addressable. Each solar system is a set of possible worlds that might have come to exist in our reality. Users can sample the variety and diversity of planets, and begin to marvel at the rarity of nitrogen-oxygen atmospheres. 
 
-- **How generation works, step by step, with references:** [`GENERATION.md`](GENERATION.md)
-- **Every source the code cites, numbered:** [`bibliography.md`](bibliography.md)
+- **How generation works:** [`GENERATION.md`](GENERATION.md)
+- **Works cited in the code:** [`bibliography.md`](bibliography.md)
 - **The dependency graph between generated values** (open in [yEd](https://www.yworks.com/products/yed)):
   [`generation-graph.graphml`](generation-graph.graphml)
 - **Open feature work and design notes:** [`TODO.md`](TODO.md)
 - **Generation steps still looking for a scientific source:** [`SCIENCE-TODO.md`](SCIENCE-TODO.md)
-- **Priors no source states yet, ranked by how much they cascade:** [`MODELING-TODO.md`](MODELING-TODO.md)
 - **In-progress science research (unreviewed drafts, scores, candidate sources):** [`docs/research/`](docs/research/)
-- **Plan for real stars and their known exoplanets:** [`REAL-STARS.md`](REAL-STARS.md)
 
 ## The views
 
