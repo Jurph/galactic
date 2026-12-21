@@ -13,11 +13,6 @@ from galactic.procgen import SeededRandom
 from galactic.stars import main_sequence_star
 
 
-@pytest.fixture(scope="module")
-def sol():
-    return next(s for s in load_catalog() if s.name == "Sol System")
-
-
 def test_budget_scales_with_distance_mass_and_radius():
     orbit = Orbit(AU_KM, 365.25, 0, 0, 0, 0, 0)
 
@@ -134,6 +129,7 @@ def test_thermal_tide_does_not_override_parent_driven_spin():
     assert budget.evolve(Spin(24, 0, 0, "none"), 1e12).tidal_lock == "parent"
 
 
+@pytest.mark.slow
 def test_planet_cascade_respects_age_orbit_and_observed_rotation(sol, monkeypatch):
     initial = Spin(24, 0, 0, "none")
     monkeypatch.setattr(generate, "generate_spin", lambda *a, **kw: initial)

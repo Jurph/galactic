@@ -56,6 +56,7 @@ def test_white_dwarf_cools_and_fades():
     assert young.luminosity_solar > 100 * old.luminosity_solar
 
 
+@pytest.mark.slow
 def test_white_dwarf_history_uses_progenitor_flux_then_freezes():
     """The history replays the brighter progenitor, at the narrower orbit it had then."""
     host = progenitor_host(2.0)
@@ -74,6 +75,7 @@ def test_white_dwarf_history_uses_progenitor_flux_then_freezes():
     assert snapshot.climate.surface_temperature_k < 200
 
 
+@pytest.mark.slow
 def test_white_dwarf_exports_temperature_after_co2_freezes_out():
     system = generate_system_for(star_by_code("GX 794+20-5-17"))
     planet = next(p for p in system.planets if p.name.endswith(" b"))

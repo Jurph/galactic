@@ -1,5 +1,11 @@
 # galactic
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/Jurph/galactic/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/Jurph/galactic/tree/main)
+[![codecov](https://codecov.io/gh/Jurph/galactic/graph/badge.svg)](https://codecov.io/gh/Jurph/galactic)
+
+Procedural star systems where physics comes first. A star's mass, age and metallicity, and a planet's
+distance from it, set everything else: what the planet is made of, whether it keeps an atmosphere,
+where its oceans and ice caps lie, what hit it over billions of years, which moons it captured, and
 Procedural star systems based on astronomical state-of-the-art circa 2026. We start with star type, age, and metallicity and spawn an appropriate mix of planets. 
 From there we're off to the races: what type of planet we have, what it's made of, whether it keeps an atmosphere,
 where its oceans and ice caps lie, what hit it over billions of years as the system crystallized and settled in, which moons it captured, and

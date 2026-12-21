@@ -3,13 +3,15 @@
 import math
 from dataclasses import replace
 
-import pytest
-
 from galactic.catalog import find_body, load_catalog
 from galactic.galaxy import MILKY_WAY, arm_proximity, gas_portrait, setting_at
 from galactic.history import with_resonance_gaps
 
 
+import pytest
+
+
+@pytest.mark.slow
 def test_sol_sky_is_the_reference_and_position_changes_it():
     sol = next(s for s in load_catalog() if s.name == "Sol System")
     assert sol.galaxy.stellar_density == pytest.approx(1.0)
@@ -52,6 +54,7 @@ def test_gas_portrait_samples_the_same_profile_as_the_local_model():
     assert pixels[j * size + i] > pixels[other_j * size + i]
     assert pixels[j * size + i] / pixels[other_j * size + i] == pytest.approx(gas(j) / gas(other_j), rel=.03)
 
+@pytest.mark.slow
 def test_a_mimas_like_moon_opens_the_cassini_division():
     saturn = find_body(load_catalog(), "Saturn")
     bare = replace(saturn.rings, gaps=())

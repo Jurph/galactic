@@ -11,12 +11,8 @@ from galactic.exam import exam_moon, exam_planet, resembles, run
 DRAWS = 60
 
 
-@pytest.fixture(scope="module")
-def sol():
-    return next(s for s in load_catalog() if s.name == "Sol System")
-
-
 @pytest.mark.parametrize("name", ["Venus", "Mars", "Jupiter", "Uranus"])
+@pytest.mark.slow
 def test_planet_made_from_star_distance_and_type_brackets_core_properties(sol, name):
     real = find_body((sol,), name)
     result = exam_planet(real, sol.star, sol.age_years, DRAWS, closed_book=False)
@@ -73,6 +69,7 @@ def test_moon_albedo_grades_use_bond_measurements(sol):
     assert [g.real for g in grades if g.prop.endswith("albedo")] == ["0.32"]
 
 
+@pytest.mark.slow
 def test_exam_skips_triton_without_dropping_neptunes_satellite_grade():
     results = run(draws=2)
     assert all(result.body != "Triton" for result in results)

@@ -177,6 +177,7 @@ def test_known_discoveries_reload_without_generation(monkeypatch, network):
 
 
 @pytest.mark.parametrize("has_planets", [False, True])
+@pytest.mark.slow
 def test_full_model_is_reused_and_listed(monkeypatch, isolated_atlas, has_planets):
     record = _record(has_planets=has_planets)
     server = GalaxyServer(1)
@@ -378,6 +379,7 @@ def test_refresher_retires_unbuildable_stars_and_skips_failures(monkeypatch, iso
         _close(server)
 
 
+@pytest.mark.slow
 def test_given_names_reach_every_listing(isolated_atlas):
     record = _record(has_planets=True)
     server = GalaxyServer(1, no_refresh=True)
@@ -400,6 +402,7 @@ def test_given_names_reach_every_listing(isolated_atlas):
         _close(server)
 
 
+@pytest.mark.slow
 def test_real_star_aliases_use_the_permanent_code_for_names(isolated_atlas):
     server = GalaxyServer(1, no_refresh=True)
     try:

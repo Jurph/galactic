@@ -4,8 +4,6 @@ import math
 from collections import Counter
 from dataclasses import replace
 
-import pytest
-
 from galactic.atlas import PRESETS, Atlas, ensure_built, find, nearby_sectors
 from galactic.galaxy import MILKY_WAY, stellar_density, stellar_profile
 from galactic.procgen import SeededRandom, generate_planet_type
@@ -69,6 +67,10 @@ def test_metal_rich_stars_make_more_giants():
     assert giant_share(0.3) > 1.5 * giant_share(0.0) > 2 * giant_share(-0.3)
 
 
+import pytest
+
+
+@pytest.mark.slow
 def test_search_returns_the_nearest_matches_exactly(tmp_path):
     atlas = Atlas(tmp_path / "atlas.sqlite")
     magma = PRESETS["magma"]
